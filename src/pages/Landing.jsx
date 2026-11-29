@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, go } from '../lib/router.jsx';
-import { useAuth } from '../lib/auth.js';
 import LandingHeader from '../components/LandingHeader.jsx';
 import {
   FiTrendingUp, FiBarChart2, FiZap, FiLayers,
@@ -604,7 +603,6 @@ const LEGAL = {
 /* ─── Main Component ───────────────────────────────────────── */
 
 export default function Landing() {
-  const user = useAuth();
   const [activeTab, setActiveTab] = useState('stocks');
   const [trendingTab, setTrendingTab] = useState('gainers');
   const [tradeCount, setTradeCount] = useState(50);
@@ -822,7 +820,7 @@ export default function Landing() {
 
   const selectedMarket = MARKET_TABS.find((t) => t.id === activeTab) || MARKET_TABS[0];
 
-  const goAction = (path) => () => user ? go(path) : go('/signup');
+  const goAction = (path) => () => go('/signup');
   const scrollTo = (id) => () => {
     const suiteMap = {
       'opinion-desk': 0, 'opinions': 0,
@@ -863,18 +861,10 @@ export default function Landing() {
             </p>
 
             <div className="lp-hero-actions lp-anim lp-anim-4">
-              {user ? (
-                <button className="lp-btn-primary lp-btn-lg" onClick={() => go('/dashboard')}>
-                  Go to Dashboard <FiArrowRight size={16} />
-                </button>
-              ) : (
-                <>
-                  <Link to="/signup" className="lp-btn-primary lp-btn-lg">
-                    Open Free Account <FiArrowRight size={16} />
-                  </Link>
-                  <Link to="/login" className="lp-btn-ghost lp-btn-lg">Log In</Link>
-                </>
-              )}
+              <Link to="/signup" className="lp-btn-primary lp-btn-lg">
+                Open Free Account <FiArrowRight size={16} />
+              </Link>
+              <Link to="/login" className="lp-btn-ghost lp-btn-lg">Log In</Link>
             </div>
 
             <ul className="lp-checks lp-anim lp-anim-5">
@@ -1323,16 +1313,10 @@ export default function Landing() {
             <span className="lp-cta-badge">ZERO RISK · 100% FREE FOREVER</span>
             <h2 className="lp-cta-h2">Start paper trading in 30 seconds.</h2>
             <p className="lp-cta-sub">No money. No KYC. No credit cards. Just real markets, live feeds, and real learning.</p>
-            {user ? (
-              <button className="lp-btn-primary lp-btn-lg" onClick={() => go('/dashboard')}>
-                Go to Dashboard <FiArrowRight size={16} />
-              </button>
-            ) : (
-              <div className="lp-cta-btns">
-                <Link to="/signup" className="lp-btn-primary lp-btn-lg">Create Free Account <FiArrowRight size={16} /></Link>
-                <Link to="/login" className="lp-btn-ghost lp-btn-lg">Log In</Link>
-              </div>
-            )}
+            <div className="lp-cta-btns">
+              <Link to="/signup" className="lp-btn-primary lp-btn-lg">Create Free Account <FiArrowRight size={16} /></Link>
+              <Link to="/login" className="lp-btn-ghost lp-btn-lg">Log In</Link>
+            </div>
             <div className="lp-cta-checks">
               <span><FiCheck size={14} /> ₹10,00,000 Virtual Capital</span>
               <span><FiCheck size={14} /> No PAN or Aadhaar needed</span>
@@ -1408,18 +1392,10 @@ export default function Landing() {
             <div className="lp-footer-top-cta">
               <span className="lp-footer-cta-sub">Ready to master the markets?</span>
               <div className="lp-footer-cta-btns">
-                {user ? (
-                  <button className="lp-btn-primary" onClick={() => go('/dashboard')}>
-                    Open Live Terminal <FiArrowRight size={14} />
-                  </button>
-                ) : (
-                  <>
-                    <Link to="/signup" className="lp-btn-primary">
-                      Open Free Account <FiArrowRight size={14} />
-                    </Link>
-                    <Link to="/login" className="lp-btn-ghost">Log In</Link>
-                  </>
-                )}
+                <Link to="/signup" className="lp-btn-primary">
+                  Open Free Account <FiArrowRight size={14} />
+                </Link>
+                <Link to="/login" className="lp-btn-ghost">Log In</Link>
               </div>
             </div>
           </div>

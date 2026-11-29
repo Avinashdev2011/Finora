@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, go } from '../lib/router.jsx';
-import { useAuth } from '../lib/auth.js';
 import { FiArrowRight, FiMenu, FiX } from 'react-icons/fi';
 
 export default function LandingHeader({ onScrollTo }) {
-  const user = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -59,18 +57,10 @@ export default function LandingHeader({ onScrollTo }) {
 
         {/* Header Right Actions & Mobile Toggle */}
         <div className="lp-hdr-right">
-          {user ? (
-            <button className="lp-btn-primary" onClick={() => { setMenuOpen(false); go('/dashboard'); }}>
-              Dashboard <FiArrowRight size={14} />
-            </button>
-          ) : (
-            <>
-              <Link to="/login" className="lp-btn-ghost">Log In</Link>
-              <Link to="/signup" className="lp-btn-primary">
-                Open Free Account <FiArrowRight size={14} />
-              </Link>
-            </>
-          )}
+          <Link to="/login" className="lp-btn-ghost">Log In</Link>
+          <Link to="/signup" className="lp-btn-primary">
+            Sign Up <FiArrowRight size={14} />
+          </Link>
 
           {/* Mobile Hamburger Toggle */}
           <button
@@ -120,33 +110,22 @@ export default function LandingHeader({ onScrollTo }) {
 
           <div className="lp-mob-divider" />
 
-          {/* Mobile Auth / Dashboard Actions */}
+          {/* Mobile Auth Actions */}
           <div className="lp-mob-actions">
-            {user ? (
-              <button
-                className="lp-btn-primary"
-                onClick={() => { setMenuOpen(false); go('/dashboard'); }}
-              >
-                Go to Live Terminal <FiArrowRight size={14} />
-              </button>
-            ) : (
-              <>
-                <Link
-                  to="/signup"
-                  className="lp-btn-primary"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  Open Free Account <FiArrowRight size={14} />
-                </Link>
-                <Link
-                  to="/login"
-                  className="lp-btn-ghost"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  Log In
-                </Link>
-              </>
-            )}
+            <Link
+              to="/signup"
+              className="lp-btn-primary"
+              onClick={() => setMenuOpen(false)}
+            >
+              Sign Up <FiArrowRight size={14} />
+            </Link>
+            <Link
+              to="/login"
+              className="lp-btn-ghost"
+              onClick={() => setMenuOpen(false)}
+            >
+              Log In
+            </Link>
           </div>
         </div>
       )}
