@@ -235,17 +235,14 @@ const SUITE_SHOWCASE_DATA = [
     subtitle: 'Formulate macro hypotheses, analyze catalysts, and practice basket execution on Dalal Street feeds.',
     points: [
       {
-        icon: <FiTrendingUp size={18} />,
         title: 'Macro Catalysts & Sentiment',
         desc: 'Track sector tailwinds, earnings triggers, and consensus sentiment before taking a position.',
       },
       {
-        icon: <FiPieChart size={18} />,
         title: 'Curated Basket Weightage',
         desc: 'Practice executing balanced multi-stock thematic portfolios with transparent weight distribution.',
       },
       {
-        icon: <FiZap size={18} />,
         title: '1-Click Sandbox Execution',
         desc: 'Deploy simulated capital directly into the paper orderbook with zero financial exposure.',
       },
@@ -253,8 +250,6 @@ const SUITE_SHOWCASE_DATA = [
     ctaText: 'Simulate Basket Desk',
     ctaLink: '/dashboard',
     badge: 'Pre-loaded ₹10,00,000 Capital',
-    svg: '/assets/market-analytics.svg',
-    svgAlt: 'Fiona Market Analytics & Macro Opinion Desk',
   },
   {
     id: 1,
@@ -264,17 +259,14 @@ const SUITE_SHOWCASE_DATA = [
     subtitle: 'Master level-2 market depth, real-time option Greeks, and fast bracket order execution.',
     points: [
       {
-        icon: <FiActivity size={18} />,
         title: 'Real-Time Option Greeks',
         desc: 'Live Delta, Gamma, Theta, and Vega calculated every tick alongside payoff visualizers.',
       },
       {
-        icon: <FiTerminal size={18} />,
         title: 'Sub-Second Depth & Ladder',
         desc: 'Direct-feed simulated ladder trading for ultra-fast scalping and spread entries.',
       },
       {
-        icon: <FiLayers size={18} />,
         title: 'MCX Extended Commodities',
         desc: 'Practice evening sessions on Crude Oil, Gold, Silver, and Natural Gas until 11:30 PM.',
       },
@@ -282,8 +274,6 @@ const SUITE_SHOWCASE_DATA = [
     ctaText: 'Open Pro Simulator',
     ctaLink: '/dashboard',
     badge: 'Zero Commission · Free Forever',
-    svg: '/assets/trading-platform.svg',
-    svgAlt: 'Fiona Pro Workstation & Terminal Desk',
   },
   {
     id: 2,
@@ -293,17 +283,14 @@ const SUITE_SHOWCASE_DATA = [
     subtitle: 'Simulate long-term compounding with institutional thematic baskets and superstar investor portfolios.',
     points: [
       {
-        icon: <FiTarget size={18} />,
         title: 'High-Conviction Themes',
         desc: 'Practice holding curated baskets in Defence, Green Energy, Tech, and Dividend Aristocrats.',
       },
       {
-        icon: <FiAward size={18} />,
         title: 'Superstar Investor Portfolios',
         desc: "Track and test portfolios mirroring India's top marquee value investors with simulated trades.",
       },
       {
-        icon: <FiBarChart2 size={18} />,
         title: 'Simulated CAGR Tracking',
         desc: 'Experience real portfolio rebalancing, dividend accruals, and risk metrics over time.',
       },
@@ -311,8 +298,6 @@ const SUITE_SHOWCASE_DATA = [
     ctaText: 'Explore Thematic Baskets',
     ctaLink: '/dashboard',
     badge: 'Curated Dalal Street Portfolios',
-    svg: '/assets/investment-target.svg',
-    svgAlt: 'Fiona Thematic Baskets and Investment Goals',
   },
   {
     id: 3,
@@ -322,17 +307,14 @@ const SUITE_SHOWCASE_DATA = [
     subtitle: "Dalal Street's most comprehensive simulation environment for traders, students, and systematic quants.",
     points: [
       {
-        icon: <FiShield size={18} />,
         title: 'Zero Financial Exposure',
         desc: 'Experience genuine market volatility without risking real savings or personal funds.',
       },
       {
-        icon: <FiDollarSign size={18} />,
         title: '₹10 Lakh Pre-Funded Wallet',
         desc: 'Ready to deploy immediately across Equities, F&O options, MTF intraday, and commodities.',
       },
       {
-        icon: <FiRefreshCw size={18} />,
         title: '1-Click Portfolio Reset',
         desc: 'Test high-risk strategies boldly and reset your virtual balance to ₹10,00,000 whenever you wish.',
       },
@@ -340,8 +322,6 @@ const SUITE_SHOWCASE_DATA = [
     ctaText: 'Start Free Paper Trading',
     ctaLink: '/auth',
     badge: '100% Free · No Demat Required',
-    svg: '/assets/safe-trading.svg',
-    svgAlt: 'Fiona 100% Risk-Free Paper Trading Ecosystem',
   },
 ];
 
@@ -1058,7 +1038,7 @@ export default function Landing() {
                   >
                     <div className="lp-wrap">
                       <div className="lp-showcase-card">
-                        {/* Left: Text & actionable points with independent staggered entrance */}
+                        {/* Left Side: Category, Headline, Narrative & Primary Action */}
                         <div className="lp-showcase-info">
                           <div className="lp-showcase-header">
                             <span className="lp-sec-pill">{slide.tag}</span>
@@ -1066,24 +1046,9 @@ export default function Landing() {
                             <p className="lp-showcase-sub">{slide.subtitle}</p>
                           </div>
 
-                          <div className="lp-showcase-points">
-                            {slide.points.map((pt, pIdx) => (
-                              <div
-                                key={pt.title}
-                                className={`lp-showcase-point pt-stagger-${pIdx + 1}`}
-                              >
-                                <div className="lp-showcase-ic">{pt.icon}</div>
-                                <div className="lp-showcase-pt-body">
-                                  <strong className="lp-showcase-pt-title">{pt.title}</strong>
-                                  <span className="lp-showcase-pt-desc">{pt.desc}</span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-
                           <div className="lp-showcase-footer">
                             <button className="lp-btn-primary" onClick={goAction(slide.ctaLink)}>
-                              {slide.ctaText} <FiArrowRight size={14} />
+                              {slide.ctaText} &rarr;
                             </button>
                             <span className="lp-showcase-badge">
                               <span className="lp-pulse-dot" /> {slide.badge}
@@ -1091,16 +1056,20 @@ export default function Landing() {
                           </div>
                         </div>
 
-                        {/* Right: Large Vector Graphic Illustration with independent staggered scale & fade */}
-                        <div className="lp-showcase-media">
-                          <div className="lp-showcase-svg-card">
-                            <img
-                              src={slide.svg}
-                              alt={slide.svgAlt}
-                              className="lp-showcase-svg"
-                              loading="eager"
-                            />
-                          </div>
+                        {/* Right Side: Structured Feature Points Cards (Clean Number Badges, Zero SVG) */}
+                        <div className="lp-showcase-points">
+                          {slide.points.map((pt, pIdx) => (
+                            <div
+                              key={pt.title}
+                              className={`lp-showcase-point pt-stagger-${pIdx + 1}`}
+                            >
+                              <div className="lp-showcase-step-num">0{pIdx + 1}</div>
+                              <div className="lp-showcase-pt-body">
+                                <strong className="lp-showcase-pt-title">{pt.title}</strong>
+                                <span className="lp-showcase-pt-desc">{pt.desc}</span>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     </div>

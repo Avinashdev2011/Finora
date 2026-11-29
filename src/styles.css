@@ -9289,19 +9289,6 @@ body {
   transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
-/* Staggered Entrance Animations for Image Side */
-.lp-suite-slide.is-active .lp-showcase-svg-card {
-  opacity: 1;
-  transform: scale(1) translateX(0);
-  transition: opacity 0.65s ease 0.15s, transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
-}
-
-.lp-suite-slide:not(.is-active) .lp-showcase-svg-card {
-  opacity: 0;
-  transform: scale(0.88) translateX(36px);
-  transition: opacity 0.35s ease, transform 0.35s ease;
-}
-
 .lp-suite-slide .lp-wrap {
   width: 100%;
   max-width: 1200px;
@@ -9537,18 +9524,18 @@ body {
 .lp-showcase-card,
 .lp-ecosystem-showcase {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 32px;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 36px;
   align-items: center;
   background: #ffffff;
   border: 1px solid #EAEAF2;
   border-radius: 20px;
-  padding: 24px 30px;
-  box-shadow: 0 10px 32px rgba(110, 82, 250, 0.05);
+  padding: 32px 38px;
+  box-shadow: 0 12px 36px rgba(110, 82, 250, 0.06);
   box-sizing: border-box;
   width: 100%;
-  max-width: 1140px;
-  min-height: 480px;
+  max-width: 1160px;
+  min-height: auto;
   margin: 0 auto;
 }
 
@@ -9556,7 +9543,7 @@ body {
 .lp-ecosystem-content {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
   min-width: 0;
 }
 
@@ -9564,12 +9551,12 @@ body {
 .lp-ecosystem-header {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
 }
 
 .lp-showcase-h2,
 .lp-ecosystem-h2 {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 800;
   line-height: 1.25;
   color: #171717;
@@ -9579,9 +9566,9 @@ body {
 
 .lp-showcase-sub,
 .lp-ecosystem-sub {
-  font-size: 14.5px;
+  font-size: 15px;
   color: #64748B;
-  line-height: 1.5;
+  line-height: 1.55;
   margin: 0;
 }
 
@@ -9589,19 +9576,19 @@ body {
 .lp-ecosystem-points {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 12px;
 }
 
 .lp-showcase-point,
 .lp-eco-point {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 9px 13px;
-  border-radius: 10px;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
   background: #F8FAFD;
   border: 1px solid #ECEEF6;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .lp-showcase-point:hover,
@@ -9609,6 +9596,22 @@ body {
   background: #F1EDFE;
   border-color: #DDD6FE;
   transform: translateX(4px);
+}
+
+.lp-showcase-step-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #EDE9FE;
+  color: #6E52FA;
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .lp-showcase-ic {
@@ -9628,7 +9631,7 @@ body {
 .lp-eco-point-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -9641,7 +9644,7 @@ body {
 
 .lp-showcase-pt-desc,
 .lp-eco-point-text span {
-  font-size: 13.5px;
+  font-size: 13px;
   color: #64748B;
   line-height: 1.45;
 }
@@ -9892,15 +9895,11 @@ body {
 
   .lp-showcase-card,
   .lp-ecosystem-showcase {
-    grid-template-columns: 1fr 0.8fr !important;
-    gap: 20px !important;
-    padding: 18px 22px !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 24px !important;
+    padding: 22px 26px !important;
     max-height: calc(100dvh - 130px) !important;
     min-height: auto !important;
-  }
-
-  .lp-showcase-svg {
-    max-height: 220px !important;
   }
 
   .lp-suite-hd-bar {
@@ -9949,40 +9948,31 @@ body {
   .lp-showcase-card,
   .lp-ecosystem-showcase {
     grid-template-columns: 1fr !important;
-    gap: 10px !important;
-    padding: 12px 14px !important;
+    gap: 16px !important;
+    padding: 16px 18px !important;
     max-height: calc(100dvh - 110px) !important;
     overflow-y: auto !important;
   }
 
-  .lp-showcase-media {
-    order: -1 !important;
-    margin-bottom: 2px !important;
-  }
-
-  .lp-showcase-svg {
-    max-height: 110px !important;
-  }
-
   .lp-showcase-h2 {
-    font-size: 18px !important;
+    font-size: 20px !important;
   }
 
   .lp-showcase-sub {
-    font-size: 12px !important;
+    font-size: 13px !important;
   }
 
   .lp-showcase-point {
-    padding: 6px 10px !important;
-    gap: 8px !important;
+    padding: 8px 12px !important;
+    gap: 10px !important;
   }
 
   .lp-showcase-pt-title {
-    font-size: 12.5px !important;
+    font-size: 13.5px !important;
   }
 
   .lp-showcase-pt-desc {
-    font-size: 11px !important;
+    font-size: 11.5px !important;
   }
 
   .lp-suite-hint {
@@ -9991,97 +9981,5 @@ body {
 
   .lp-suite-bottom-row {
     gap: 8px !important;
-  }
-}
-
-  .lp-showcase-card,
-  .lp-ecosystem-showcase {
-    grid-template-columns: 1fr !important;
-    gap: 20px !important;
-    padding: 24px 18px !important;
-    min-height: auto !important;
-    height: auto !important;
-    border-radius: 20px !important;
-    box-sizing: border-box !important;
-  }
-
-  .lp-showcase-header {
-    text-align: left;
-  }
-
-  .lp-showcase-h2,
-  .lp-ecosystem-h2 {
-    font-size: clamp(20px, 5.5vw, 26px) !important;
-    line-height: 1.25 !important;
-  }
-
-  .lp-showcase-sub {
-    font-size: 13.5px !important;
-    line-height: 1.55 !important;
-  }
-
-  .lp-showcase-points {
-    gap: 10px !important;
-  }
-
-  .lp-showcase-point {
-    padding: 10px 12px !important;
-    gap: 12px !important;
-  }
-
-  .lp-showcase-pt-title {
-    font-size: 13.5px !important;
-  }
-
-  .lp-showcase-pt-desc {
-    font-size: 12px !important;
-  }
-
-  .lp-showcase-media {
-    display: flex !important;
-    justify-content: center !important;
-    width: 100% !important;
-  }
-
-  .lp-showcase-svg-card {
-    width: 100% !important;
-    max-width: 360px !important;
-    padding: 16px !important;
-    border-radius: 16px !important;
-  }
-
-  .lp-showcase-svg,
-  .lp-ecosystem-svg {
-    max-height: 180px !important;
-    width: 100% !important;
-    height: auto !important;
-    object-fit: contain !important;
-  }
-
-  .lp-showcase-footer,
-  .lp-ecosystem-footer {
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
-    gap: 12px !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-  }
-
-  .lp-suite-ft {
-    margin-top: 16px;
-    padding: 0 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .lp-suite-nav-btns {
-    display: flex;
-    gap: 8px;
-  }
-
-  .lp-suite-arrow-btn {
-    padding: 8px 16px;
-    font-size: 13px;
   }
 }
