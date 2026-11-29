@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, go } from '../lib/router.jsx';
 import { login, signup, useAuth } from '../lib/auth.js';
+import LandingHeader from '../components/LandingHeader.jsx';
 import {
   FiUser,
   FiMail,
@@ -113,49 +114,7 @@ export default function AuthPage({ mode = 'login' }) {
       <div className="auth-ambient-glow" />
 
       {/* ── Full Website Navigation Bar ───────────── */}
-      <header className="lp-header">
-        <div className="lp-wrap lp-header-row">
-          <Link to="/" className="lp-logo">
-            <span className="lp-logo-mark">F</span>
-            <span className="lp-logo-name">FIONA</span>
-          </Link>
-
-          <nav className="lp-nav">
-            <Link to="/trending" className="lp-nav-btn">Trending</Link>
-            <Link to="/markets" className="lp-nav-btn">Markets</Link>
-            <Link to="/features" className="lp-nav-btn">Features</Link>
-            <Link to="/platform" className="lp-nav-btn">Platform</Link>
-            <Link to="/academy" className="lp-nav-btn">Academy</Link>
-            <Link to="/pricing" className="lp-nav-btn">Pricing</Link>
-            <Link to="/faq" className="lp-nav-btn">FAQ</Link>
-          </nav>
-
-          <div className="lp-hdr-right">
-            {user ? (
-              <button className="lp-btn-primary" onClick={() => go('/dashboard')}>
-                Dashboard <FiArrowRight size={14} />
-              </button>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="lp-btn-ghost"
-                  onClick={() => { setTab('login'); setErr(''); }}
-                >
-                  Log In
-                </Link>
-                <Link
-                  to="/signup"
-                  className="lp-btn-primary"
-                  onClick={() => { setTab('signup'); setErr(''); }}
-                >
-                  Open Free Account <FiArrowRight size={14} />
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      <LandingHeader />
 
       <div className="auth-center-container">
         {/* Left Side Panel with Business Analyst Illustration */}

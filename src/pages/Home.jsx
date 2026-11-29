@@ -84,9 +84,9 @@ export default function Home() {
       <ClosedBanner seg="EQ" />
 
       {/* Header Greeting & Controls */}
-      <div className="row between wrapr">
+      <div className="row between wrap" style={{ gap: 12 }}>
         <div>
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row wrap" style={{ gap: 8 }}>
             <h1>Trading Terminal Hub</h1>
             <span className="tag buy" style={{ fontSize: 11, alignSelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <span className="live-dot" style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} /> Live Exchange Feed
@@ -94,7 +94,7 @@ export default function Home() {
           </div>
           <div className="mut sm">High-performance paper trading platform with institutional execution speed.</div>
         </div>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row wrap" style={{ gap: 8 }}>
           {posN > 0 && (
             <button
               className="btn sm panic-btn"
@@ -199,7 +199,7 @@ export default function Home() {
             <div className={'mono ' + cl(day)}>
               {arrow(day)} {sg(day)} today · overall {sg(e - S.start)} ({pc(((e - S.start) / S.start) * 100)})
             </div>
-            <div className="row" style={{ marginTop: 14 }}>
+            <div className="row wrap" style={{ marginTop: 14, gap: 8 }}>
               <button className="btn buy" onClick={() => openTicket('RELIANCE', 'BUY')}>Quick Trade</button>
               <button className="btn" onClick={() => go('/scalper')}><FiZap /> Pro Scalper</button>
               <button className="btn" onClick={() => go('/options')}><FiLayers /> Option Chain</button>

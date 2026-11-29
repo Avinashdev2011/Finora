@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, go } from '../lib/router.jsx';
 import { useAuth } from '../lib/auth.js';
+import LandingHeader from '../components/LandingHeader.jsx';
 import { FiHome, FiArrowRight, FiAlertTriangle } from 'react-icons/fi';
 
 export default function Disclaimer() {
@@ -14,39 +15,7 @@ export default function Disclaimer() {
   return (
     <div className="lp">
       {/* ── Proper Website Navbar ─────────────────────── */}
-      <header className="lp-header">
-        <div className="lp-wrap lp-header-row">
-          <Link to="/" className="lp-logo">
-            <span className="lp-logo-mark">F</span>
-            <span className="lp-logo-name">FIONA</span>
-          </Link>
-
-          <nav className="lp-nav">
-            <Link to="/trending" className="lp-nav-btn">Trending</Link>
-            <Link to="/markets" className="lp-nav-btn">Markets</Link>
-            <Link to="/features" className="lp-nav-btn">Features</Link>
-            <Link to="/platform" className="lp-nav-btn">Platform</Link>
-            <Link to="/academy" className="lp-nav-btn">Academy</Link>
-            <Link to="/pricing" className="lp-nav-btn">Pricing</Link>
-            <Link to="/faq" className="lp-nav-btn">FAQ</Link>
-          </nav>
-
-          <div className="lp-hdr-right">
-            {user ? (
-              <button className="lp-btn-primary" onClick={() => go('/dashboard')}>
-                Dashboard <FiArrowRight size={14} />
-              </button>
-            ) : (
-              <>
-                <Link to="/login" className="lp-btn-ghost">Log In</Link>
-                <Link to="/signup" className="lp-btn-primary">
-                  Open Free Account <FiArrowRight size={14} />
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      <LandingHeader />
 
       {/* ── Page Header ───────────────────────────────── */}
       <div className="lp-doc-hero">

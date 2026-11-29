@@ -230,12 +230,12 @@ export default function Scalper() {
           {/* Chart 1: Underlying Spot / Stock */}
           <div className="scalper-chart-pane">
             <div className="scalper-chart-subbar">
-              <div className="row" style={{ gap: 6 }}>
+              <div className="row wrap" style={{ gap: 6 }}>
                 <b>{sym}</b>
                 <span className="mono sm mut">₹{fmt(pM.ltp)}</span>
                 <span className="tag sm">SPOT / UNDERLYING</span>
               </div>
-              <div className="row" style={{ gap: 6 }}>
+              <div className="row wrap" style={{ gap: 6 }}>
                 <div className="seg sm">
                   {['1m', '3m', '5m', '15m'].map((t) => (
                     <button key={t} aria-pressed={tf === t} onClick={() => setTf(t)}>{t}</button>
@@ -271,7 +271,7 @@ export default function Scalper() {
                     <button aria-pressed={strikeOffset === 1} onClick={() => { setStrikeOffset(1); setSecSym(''); }}>OTM</button>
                   </div>
                 </div>
-                <div className="row" style={{ gap: 6 }}>
+                <div className="row wrap" style={{ gap: 6 }}>
                   <div className="seg sm">
                     {['1m', '3m', '5m'].map((t) => (
                       <button key={t} aria-pressed={tf2 === t} onClick={() => setTf2(t)}>{t}</button>

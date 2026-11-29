@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, go } from '../lib/router.jsx';
 import { useAuth } from '../lib/auth.js';
+import LandingHeader from '../components/LandingHeader.jsx';
 import {
   FiTrendingUp, FiBarChart2, FiZap, FiLayers,
   FiShield, FiBook, FiArrowRight, FiCheck,
@@ -632,6 +633,21 @@ export default function Landing() {
     };
   }, []);
 
+  const touchStartX = useRef(null);
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+  const handleTouchEnd = (e) => {
+    if (touchStartX.current === null) return;
+    const diff = touchStartX.current - e.changedTouches[0].clientX;
+    if (diff > 45) {
+      changeSuiteSlideWithDelay((activeSuiteSlide + 1) % SUITE_SLIDES.length, 600);
+    } else if (diff < -45) {
+      changeSuiteSlideWithDelay((activeSuiteSlide - 1 + SUITE_SLIDES.length) % SUITE_SLIDES.length, 600);
+    }
+    touchStartX.current = null;
+  };
+
   useEffect(() => {
     activeSlideRef.current = activeSuiteSlide;
   }, [activeSuiteSlide]);
@@ -829,39 +845,7 @@ export default function Landing() {
     <div className="lp">
 
       {/* ── Header ─────────────────────────────────── */}
-      <header className="lp-header">
-        <div className="lp-wrap lp-header-row">
-
-          <Link to="/" className="lp-logo">
-            <span className="lp-logo-mark">F</span>
-            <span className="lp-logo-name">FIONA</span>
-          </Link>
-
-          <nav className="lp-nav">
-            <button className="lp-nav-btn" onClick={scrollTo('trending')}>Trending</button>
-            <button className="lp-nav-btn" onClick={scrollTo('markets')}>Markets</button>
-            <button className="lp-nav-btn" onClick={scrollTo('features')}>Features</button>
-            <button className="lp-nav-btn" onClick={scrollTo('platform')}>Platform</button>
-            <button className="lp-nav-btn" onClick={scrollTo('academy')}>Academy</button>
-            <button className="lp-nav-btn" onClick={scrollTo('pricing')}>Pricing</button>
-            <button className="lp-nav-btn" onClick={scrollTo('faq')}>FAQ</button>
-          </nav>
-
-          <div className="lp-hdr-right">
-            {user ? (
-              <button className="lp-btn-primary" onClick={() => go('/dashboard')}>
-                Dashboard <FiArrowRight size={14} />
-              </button>
-            ) : (
-              <>
-                <Link to="/login" className="lp-btn-ghost">Log In</Link>
-                <Link to="/signup" className="lp-btn-primary">Open Free Account <FiArrowRight size={14} /></Link>
-              </>
-            )}
-          </div>
-
-        </div>
-      </header>
+      <LandingHeader onScrollTo={scrollTo} />
 
       {/* ── Hero with Investment Target SVG Illustration ── */}
       <section className="lp-hero">
@@ -993,8 +977,12 @@ export default function Landing() {
             </div>
           </div>
 
-          {/* Slide Stage Track */}
-          <div className="lp-suite-stage">
+          {/* Slide Stage Track with Touch Swipe */}
+          <div
+            className="lp-suite-stage"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
             <div
               className="lp-suite-track"
               style={{ transform: 'translateX(-' + (activeSuiteSlide * 100) + '%)' }}

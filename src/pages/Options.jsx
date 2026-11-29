@@ -280,12 +280,12 @@ export default function Options() {
   return (
     <div className="page">
       {/* Top Header */}
-      <div className="row between wrapr">
+      <div className="row between wrap" style={{ gap: 12 }}>
         <div>
           <h1>Derivatives, Option Chain & Strategy Hub</h1>
           <div className="mut sm">Advanced 3-Mode Option Chain, Black-Scholes Greeks, 1-tap Scalp entries, and Multi-leg Payoff Strategy Architect.</div>
         </div>
-        <div className="row">
+        <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
           <div className="seg sm">
             {['NIFTY', 'BANKNIFTY', 'SENSEX', 'FINNIFTY', 'RELIANCE'].map((u) => (
               <button key={u} aria-pressed={underlying === u} onClick={() => setUnderlying(u)}>{u}</button>
@@ -324,7 +324,7 @@ export default function Options() {
       </div>
 
       {/* Navigation and Pro 3-Mode Switcher */}
-      <div className="row between wrapr" style={{ marginTop: 12, marginBottom: 8 }}>
+      <div className="row wrap between" style={{ marginTop: 12, marginBottom: 8, gap: 8 }}>
         <div className="option-mode-tabs">
           <button
             className={'option-mode-btn ' + (chainMode === 'standard' ? 'active' : '')}
@@ -354,7 +354,7 @@ export default function Options() {
       {/* 1. Pro STANDARD & INSTANT SCALP OPTION CHAIN */}
       {tab === 'chain' && (
         <Card flush>
-          <div className="row between pad" style={{ borderBottom: '1px solid var(--line)' }}>
+          <div className="row wrap between pad" style={{ borderBottom: '1px solid var(--line)', gap: 8 }}>
             {chainMode === 'standard' ? (
               <div className="seg sm">
                 <button aria-pressed={chainMatrix === 'price'} onClick={() => setChainMatrix('price')}>LTP & OI</button>
@@ -362,7 +362,7 @@ export default function Options() {
                 <button aria-pressed={chainMatrix === 'all'} onClick={() => setChainMatrix('all')}>Full Matrix</button>
               </div>
             ) : chainMode === 'scalp' ? (
-              <div className="row" style={{ gap: 8 }}>
+              <div className="row wrap" style={{ gap: 8 }}>
                 <span className="sm bold"><FiZap /> 1-Tap Scalp Lots:</span>
                 {[1, 2, 5, 10, 20].map((l) => (
                   <button
