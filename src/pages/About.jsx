@@ -100,7 +100,7 @@ export default function About() {
       {/* ── Clean Document Footer ─────────────────────── */}
       <footer className="lp-doc-footer">
         <div className="lp-wrap lp-doc-footer-row">
-          <span>© 2026 Fiona Technologies. All rights reserved. 100% Free Educational Simulator.</span>
+          <span>(c) 2026 Fiona Technologies. All rights reserved. 100% Free Educational Simulator.</span>
           <div className="lp-doc-footer-links">
             <Link to="/" className="lp-doc-footer-link">Home</Link>
             <span>·</span>

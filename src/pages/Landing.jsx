@@ -1594,7 +1594,7 @@ export default function Landing() {
 
           {/* Bottom Copyright Row */}
           <div className="lp-footer-bottom">
-            <span>© 2026 Fiona Technologies. All rights reserved. 100% Free Educational Trading Simulator.</span>
+            <span>(c) 2026 Fiona Technologies. All rights reserved. 100% Free Educational Trading Simulator.</span>
             <div className="lp-footer-bottom-links">
               <Link to="/terms" className="lp-footer-link-inline">Terms</Link>
               <span>·</span>
