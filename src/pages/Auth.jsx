@@ -47,7 +47,7 @@ export default function AuthPage({ mode = 'login' }) {
         const m = params.get('email');
         if (m) setEmail(m);
       }
-    } catch (e) {}
+    } catch (e) { }
   }, []);
 
   // If already logged in, redirect to dashboard
