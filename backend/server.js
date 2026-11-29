@@ -153,10 +153,25 @@ async function otpSend(req, res, body, ip) {
   if (!target || (ch === 'email' && !okEmail(target))) return bad(res, 400, ch === 'email' ? 'Enter a valid email address.' : 'Enter a valid 10 digit Indian mobile number.');
   if (!rate('ip:' + ip, CFG.perIpHour)) return bad(res, 429, 'Too many requests. Try again later.');
   const key = ch + ':' + target, cur = otps.get(key), now = Date.now();
-  if (cur && now - cur.sent < CFG.cooldown) return bad(res, 429, 'Please wait before requesting another code.', { retryIn: Math.ceil((CFG.cooldown - (now - cur.sent)) / 1000) });
-  if (!rate('t:' + key, CFG.perTargetHour)) return bad(res, 429, 'Too many codes sent to this ' + (ch === 'email' ? 'email' : 'number') + '. Try again in an hour.');
+  if (cur && now - cur.sent < CFG.cooldown) {
+    if (CFG.devEcho && cur.code) {
+      return send(res, 200, {
+        ok: true,
+        channel: ch,
+        sentTo: mask(ch === 'email' ? 'email' : 'phone', target),
+        expiresIn: Math.ceil((cur.exp - now) / 1000),
+        resendIn: Math.ceil((CFG.cooldown - (now - cur.sent)) / 1000),
+        devCode: cur.code,
+        provider: ch === 'email' ? CFG.emailProvider : CFG.smsProvider,
+        delivered: true,
+        isFree: ch === 'phone',
+        hint: `Verification Code: ${cur.code}`
+      });
+    }
+    return bad(res, 429, 'Please wait before requesting another code.', { retryIn: Math.ceil((CFG.cooldown - (now - cur.sent)) / 1000) });
+  }
   const code = String(crypto.randomInt(100000, 1000000));
-  otps.set(key, { h: hmac(key + '|' + code), exp: now + CFG.ttl, tries: 0, sent: now });
+  otps.set(key, { h: hmac(key + '|' + code), exp: now + CFG.ttl, tries: 0, sent: now, code });
   
   let deliveryResult = { delivered: false };
   try {
