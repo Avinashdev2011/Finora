@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" fill="none" width="100%" height="100%">
+  <defs>
+    <filter id="ma-shadow" x="-10%" y="-10%" width="125%" height="130%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#0f172a" flood-opacity="0.07" />
+    </filter>
+    <filter id="ma-card-shadow" x="-15%" y="-15%" width="130%" height="135%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#1e293b" flood-opacity="0.08" />
+    </filter>
+    <linearGradient id="ma-blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#3b82f6" />
+    </linearGradient>
+    <linearGradient id="ma-emerald" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#34d399" />
+    </linearGradient>
+    <linearGradient id="ma-purple" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8b5cf6" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+    <linearGradient id="ma-amber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#fbbf24" />
+    </linearGradient>
+    <linearGradient id="ma-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f8fafc" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background Glow & Shapes -->
+  <circle cx="300" cy="210" r="170" fill="#eff6ff" opacity="0.6" />
+  <circle cx="480" cy="110" r="70" fill="#ecfdf5" opacity="0.7" />
+  <circle cx="110" cy="310" r="80" fill="#f5f3ff" opacity="0.6" />
+
+  <!-- Main Analytics Canvas Card -->
+  <g filter="url(#ma-shadow)">
+    <rect x="50" y="40" width="500" height="340" rx="18" fill="url(#ma-bg)" stroke="#e2e8f0" stroke-width="1.5" />
+
+    <!-- Top Card Bar -->
+    <rect x="50" y="40" width="500" height="48" rx="18" fill="#ffffff" />
+    <line x1="50" y1="88" x2="550" y2="88" stroke="#f1f5f9" stroke-width="1.5" />
+
+    <circle cx="75" cy="64" r="6" fill="#2563eb" />
+    <text x="92" y="68" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#0f172a">MULTI-ASSET SIMULATION DESK</text>
+    
+    <rect x="420" y="53" width="112" height="22" rx="11" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1" />
+    <circle cx="433" cy="64" r="3.5" fill="#10b981" />
+    <text x="444" y="68" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#065f46">ALL 3 EXCHANGES</text>
+  </g>
+
+  <!-- Left: Asset Allocation Donut Visual -->
+  <g>
+    <!-- Background Circle Ring -->
+    <circle cx="190" cy="215" r="72" stroke="#f1f5f9" stroke-width="24" fill="none" />
+    <!-- Equity Arc (45%) -->
+    <circle cx="190" cy="215" r="72" stroke="url(#ma-blue)" stroke-width="24" fill="none"
+            stroke-dasharray="203 250" stroke-dashoffset="0" stroke-linecap="round" />
+    <!-- Options Arc (35%) -->
+    <circle cx="190" cy="215" r="72" stroke="url(#ma-purple)" stroke-width="24" fill="none"
+            stroke-dasharray="158 295" stroke-dashoffset="-215" stroke-linecap="round" />
+    <!-- Commodities Arc (20%) -->
+    <circle cx="190" cy="215" r="72" stroke="url(#ma-amber)" stroke-width="24" fill="none"
+            stroke-dasharray="90 363" stroke-dashoffset="-380" stroke-linecap="round" />
+
+    <!-- Center Text -->
+    <text x="190" y="208" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" fill="#64748b">PORTFOLIO</text>
+    <text x="190" y="228" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="800" fill="#0f172a">₹10.0L</text>
+    <text x="190" y="242" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#10b981">VIRTUAL</text>
+
+    <!-- Legend -->
+    <g transform="translate(90, 310)">
+      <circle cx="10" cy="10" r="5" fill="#2563eb" />
+      <text x="22" y="14" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" fill="#334155">NSE/BSE (45%)</text>
+
+      <circle cx="130" cy="10" r="5" fill="#8b5cf6" />
+      <text x="142" y="14" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" fill="#334155">F&amp;O Options (35%)</text>
+
+      <circle cx="270" cy="10" r="5" fill="#f59e0b" />
+      <text x="282" y="14" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" fill="#334155">MCX Crude/Gold (20%)</text>
+    </g>
+  </g>
+
+  <!-- Right: Performance Sparklines & Stats -->
+  <g>
+    <!-- Card 1: Equities Performance -->
+    <rect x="310" y="110" width="220" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2" />
+    <rect x="322" y="122" width="36" height="36" rx="8" fill="#eff6ff" />
+    <path d="M330 144 L336 136 L342 140 L350 130" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="368" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#1e293b">Equities &amp; ETFs</text>
+    <text x="368" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#64748b">Zero delivery fee · 5x intraday</text>
+    <text x="518" y="141" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#10b981">+12.4%</text>
+
+    <!-- Card 2: F&O Options Desk -->
+    <rect x="310" y="184" width="220" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2" />
+    <rect x="322" y="196" width="36" height="36" rx="8" fill="#f5f3ff" />
+    <path d="M330 216 L338 206 L344 212 L350 204" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="368" y="208" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#1e293b">NIFTY Weekly Options</text>
+    <text x="368" y="222" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#64748b">Live Greeks &amp; Payoff Curve</text>
+    <text x="518" y="215" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#10b981">+18.8%</text>
+
+    <!-- Card 3: MCX Commodity Desk -->
+    <rect x="310" y="258" width="220" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2" />
+    <rect x="322" y="270" width="36" height="36" rx="8" fill="#fffbeb" />
+    <path d="M330 292 L336 284 L342 288 L350 278" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="368" y="282" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#1e293b">MCX Commodities</text>
+    <text x="368" y="296" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#64748b">Crude Oil, Gold, Silver</text>
+    <text x="518" y="289" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#10b981">+6.2%</text>
+  </g>
+
+  <!-- Floating Floating Success Pill Top Right -->
+  <g filter="url(#ma-card-shadow)">
+    <rect x="380" y="20" width="180" height="42" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+    <circle cx="400" cy="41" r="11" fill="#ecfdf5" />
+    <path d="M396 41 L399 44 L405 38" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="418" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#64748b">OVERALL WIN RATE</text>
+    <text x="418" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#10b981">68.4% Precision</text>
+  </g>
+</svg>

@@ -1,0 +1,272 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 460" fill="none" width="100%" height="100%">
+  <defs>
+    <!-- Background and Window Shadows -->
+    <filter id="shadow-main" x="-10%" y="-10%" width="125%" height="130%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#0f172a" flood-opacity="0.08" />
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.04" />
+    </filter>
+    <filter id="card-shadow" x="-15%" y="-15%" width="130%" height="135%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#1e293b" flood-opacity="0.06" />
+    </filter>
+    <filter id="glow-green" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <!-- Gradients -->
+    <linearGradient id="window-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f8fafc" />
+    </linearGradient>
+    <linearGradient id="chart-area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.22" />
+      <stop offset="50%" stop-color="#3b82f6" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.00" />
+    </linearGradient>
+    <linearGradient id="blue-primary" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+    <linearGradient id="emerald-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="accent-badge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#eff6ff" />
+      <stop offset="100%" stop-color="#dbeafe" />
+    </linearGradient>
+  </defs>
+
+  <!-- Ambient Backdrop Circles -->
+  <circle cx="620" cy="80" r="140" fill="#eff6ff" opacity="0.6" />
+  <circle cx="80" cy="380" r="120" fill="#f0fdf4" opacity="0.7" />
+
+  <!-- Main Trading Terminal Window -->
+  <g filter="url(#shadow-main)">
+    <rect x="40" y="30" width="640" height="400" rx="16" fill="url(#window-bg)" stroke="#e2e8f0" stroke-width="1.5" />
+
+    <!-- Terminal Title Bar -->
+    <path d="M40 46 C40 37.16 47.16 30 56 30 L664 30 C672.84 30 680 37.16 680 46 L680 74 L40 74 Z" fill="#ffffff" />
+    <line x1="40" y1="74" x2="680" y2="74" stroke="#f1f5f9" stroke-width="1.5" />
+
+    <!-- Window Controls -->
+    <circle cx="66" cy="52" r="5" fill="#f87171" />
+    <circle cx="82" cy="52" r="5" fill="#fbbf24" />
+    <circle cx="98" cy="52" r="5" fill="#34d399" />
+
+    <!-- Search/Instrument Bar in Header -->
+    <rect x="130" y="42" width="220" height="22" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <circle cx="145" cy="53" r="3.5" stroke="#94a3b8" stroke-width="1.2" />
+    <line x1="148" y1="56" x2="152" y2="60" stroke="#94a3b8" stroke-width="1.2" stroke-linecap="round" />
+    <text x="160" y="56" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#1e293b">NIFTY 50 INDEX</text>
+    <rect x="295" y="46" width="46" height="14" rx="4" fill="#dcfce7" />
+    <text x="301" y="56" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="700" fill="#15803d">+1.12%</text>
+
+    <!-- Header Status Badges -->
+    <rect x="520" y="42" width="140" height="22" rx="6" fill="url(#accent-badge)" stroke="#bfdbfe" stroke-width="1" />
+    <circle cx="534" cy="53" r="3" fill="#10b981" />
+    <text x="544" y="56" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" fill="#1d4ed8">SIM CAPITAL: ₹10,00,000</text>
+  </g>
+
+  <!-- Left Sidebar (Watchlist) -->
+  <g>
+    <rect x="40" y="74" width="180" height="356" fill="#ffffff" />
+    <line x1="220" y1="74" x2="220" y2="430" stroke="#f1f5f9" stroke-width="1.5" />
+
+    <!-- Watchlist Header -->
+    <text x="56" y="100" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#94a3b8" letter-spacing="0.5">MARKET WATCH (4)</text>
+
+    <!-- Item 1: NIFTY (Active) -->
+    <rect x="48" y="112" width="164" height="48" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+    <text x="60" y="132" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#1e293b">NIFTY 50</text>
+    <text x="60" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#64748b">NSE INDEX</text>
+    <text x="200" y="132" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#1e293b">24,150.80</text>
+    <text x="200" y="148" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" fill="#16a34a">+268.40 (+1.12%)</text>
+
+    <!-- Item 2: BANKNIFTY -->
+    <rect x="48" y="166" width="164" height="46" rx="8" fill="#ffffff" stroke="#f1f5f9" stroke-width="1" />
+    <text x="60" y="185" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#334155">BANKNIFTY</text>
+    <text x="60" y="200" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#94a3b8">NSE FUT</text>
+    <text x="200" y="185" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#334155">51,840.00</text>
+    <text x="200" y="200" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#16a34a">+0.92%</text>
+
+    <!-- Item 3: RELIANCE -->
+    <rect x="48" y="218" width="164" height="46" rx="8" fill="#ffffff" stroke="#f1f5f9" stroke-width="1" />
+    <text x="60" y="237" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#334155">RELIANCE</text>
+    <text x="60" y="252" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#94a3b8">NSE EQ</text>
+    <text x="200" y="237" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#334155">2,985.40</text>
+    <text x="200" y="252" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#16a34a">+0.85%</text>
+
+    <!-- Item 4: CRUDEOIL -->
+    <rect x="48" y="270" width="164" height="46" rx="8" fill="#ffffff" stroke="#f1f5f9" stroke-width="1" />
+    <text x="60" y="289" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#334155">CRUDEOIL</text>
+    <text x="60" y="304" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#94a3b8">MCX COMMODITY</text>
+    <text x="200" y="289" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#334155">6,480.00</text>
+    <text x="200" y="304" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#16a34a">+1.65%</text>
+
+    <!-- Mini Promo Callout in Watchlist -->
+    <rect x="48" y="330" width="164" height="84" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <circle cx="68" cy="352" r="10" fill="#2563eb" opacity="0.1" />
+    <path d="M64 352 L67 355 L72 349" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="86" y="352" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#1e293b">100% Risk-Free</text>
+    <text x="86" y="364" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="8" font-weight="500" fill="#64748b">Zero real deposits</text>
+    <rect x="56" y="378" width="148" height="24" rx="5" fill="#2563eb" />
+    <text x="130" y="394" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" fill="#ffffff">Execute Simulation</text>
+  </g>
+
+  <!-- Center Chart Area -->
+  <g>
+    <!-- Chart Header Toolbar -->
+    <rect x="221" y="74" width="300" height="34" fill="#ffffff" />
+    <line x1="221" y1="108" x2="521" y2="108" stroke="#f1f5f9" stroke-width="1.5" />
+
+    <!-- Timeframes -->
+    <rect x="235" y="82" width="26" height="18" rx="4" fill="#eff6ff" />
+    <text x="248" y="95" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#2563eb">1m</text>
+    <text x="275" y="95" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="500" fill="#64748b">5m</text>
+    <text x="300" y="95" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="500" fill="#64748b">15m</text>
+    <text x="325" y="95" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="500" fill="#64748b">1H</text>
+    <text x="350" y="95" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="500" fill="#64748b">1D</text>
+
+    <!-- Indicators Pill -->
+    <rect x="420" y="82" width="88" height="18" rx="4" fill="#f1f5f9" />
+    <text x="464" y="95" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#475569">EMA (20, 50) · RSI</text>
+
+    <!-- Grid Lines -->
+    <line x1="221" y1="150" x2="521" y2="150" stroke="#f8fafc" stroke-width="1" stroke-dasharray="3,3" />
+    <line x1="221" y1="200" x2="521" y2="200" stroke="#f8fafc" stroke-width="1" stroke-dasharray="3,3" />
+    <line x1="221" y1="250" x2="521" y2="250" stroke="#f8fafc" stroke-width="1" stroke-dasharray="3,3" />
+    <line x1="221" y1="300" x2="521" y2="300" stroke="#f8fafc" stroke-width="1" stroke-dasharray="3,3" />
+    <line x1="221" y1="350" x2="521" y2="350" stroke="#f8fafc" stroke-width="1" stroke-dasharray="3,3" />
+
+    <!-- Area Gradient Under Curve -->
+    <path d="M 235 280 Q 270 260 300 240 T 360 210 T 420 180 T 480 150 L 480 370 L 235 370 Z" fill="url(#chart-area)" />
+
+    <!-- Candlesticks (High fidelity) -->
+    <!-- Candle 1: Green -->
+    <line x1="245" y1="260" x2="245" y2="310" stroke="#10b981" stroke-width="1.2" />
+    <rect x="240" y="270" width="10" height="26" rx="1.5" fill="#10b981" />
+
+    <!-- Candle 2: Red -->
+    <line x1="265" y1="250" x2="265" y2="295" stroke="#ef4444" stroke-width="1.2" />
+    <rect x="260" y="260" width="10" height="22" rx="1.5" fill="#ef4444" />
+
+    <!-- Candle 3: Green -->
+    <line x1="285" y1="230" x2="285" y2="280" stroke="#10b981" stroke-width="1.2" />
+    <rect x="280" y="240" width="10" height="28" rx="1.5" fill="#10b981" />
+
+    <!-- Candle 4: Green (strong) -->
+    <line x1="305" y1="215" x2="305" y2="265" stroke="#10b981" stroke-width="1.2" />
+    <rect x="300" y="222" width="10" height="32" rx="1.5" fill="#10b981" />
+
+    <!-- Candle 5: Red (pullback) -->
+    <line x1="325" y1="220" x2="325" y2="258" stroke="#ef4444" stroke-width="1.2" />
+    <rect x="320" y="228" width="10" height="18" rx="1.5" fill="#ef4444" />
+
+    <!-- Candle 6: Green -->
+    <line x1="345" y1="195" x2="345" y2="245" stroke="#10b981" stroke-width="1.2" />
+    <rect x="340" y="205" width="10" height="26" rx="1.5" fill="#10b981" />
+
+    <!-- Candle 7: Green -->
+    <line x1="365" y1="180" x2="365" y2="230" stroke="#10b981" stroke-width="1.2" />
+    <rect x="360" y="190" width="10" height="28" rx="1.5" fill="#10b981" />
+
+    <!-- Candle 8: Red -->
+    <line x1="385" y1="175" x2="385" y2="215" stroke="#ef4444" stroke-width="1.2" />
+    <rect x="380" y="185" width="10" height="16" rx="1.5" fill="#ef4444" />
+
+    <!-- Candle 9: Green (breakout) -->
+    <line x1="405" y1="150" x2="405" y2="200" stroke="#10b981" stroke-width="1.2" />
+    <rect x="400" y="160" width="10" height="30" rx="1.5" fill="#10b981" />
+
+    <!-- Candle 10: Green -->
+    <line x1="425" y1="140" x2="425" y2="185" stroke="#10b981" stroke-width="1.2" />
+    <rect x="420" y="148" width="10" height="24" rx="1.5" fill="#10b981" />
+
+    <!-- Candle 11: Green (high) -->
+    <line x1="445" y1="130" x2="445" y2="175" stroke="#10b981" stroke-width="1.2" />
+    <rect x="440" y="136" width="10" height="26" rx="1.5" fill="#10b981" />
+
+    <!-- Candle 12: Current Active Candle -->
+    <line x1="465" y1="125" x2="465" y2="165" stroke="#10b981" stroke-width="1.2" />
+    <rect x="460" y="130" width="10" height="22" rx="1.5" fill="#10b981" />
+
+    <!-- Moving Average Smooth Curves -->
+    <path d="M 235 290 Q 280 270 330 235 T 410 185 T 480 142" stroke="#3b82f6" stroke-width="2.5" fill="none" stroke-linecap="round" />
+    <path d="M 235 305 Q 290 290 350 255 T 430 205 T 480 170" stroke="#8b5cf6" stroke-width="1.8" stroke-dasharray="4,3" fill="none" />
+
+    <!-- Price Crosshair line & Current Price Callout -->
+    <line x1="221" y1="138" x2="521" y2="138" stroke="#3b82f6" stroke-width="1" stroke-dasharray="2,2" />
+    <rect x="456" y="128" width="60" height="20" rx="4" fill="#2563eb" />
+    <text x="486" y="142" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="700" fill="#ffffff">24,150.80</text>
+
+    <!-- Volume Bars at Bottom -->
+    <rect x="240" y="375" width="10" height="18" fill="#d1fae5" rx="1" />
+    <rect x="260" y="380" width="10" height="13" fill="#fee2e2" rx="1" />
+    <rect x="280" y="370" width="10" height="23" fill="#d1fae5" rx="1" />
+    <rect x="300" y="360" width="10" height="33" fill="#d1fae5" rx="1" />
+    <rect x="320" y="382" width="10" height="11" fill="#fee2e2" rx="1" />
+    <rect x="340" y="365" width="10" height="28" fill="#d1fae5" rx="1" />
+    <rect x="360" y="362" width="10" height="31" fill="#d1fae5" rx="1" />
+    <rect x="380" y="385" width="10" height="8" fill="#fee2e2" rx="1" />
+    <rect x="400" y="355" width="10" height="38" fill="#d1fae5" rx="1" />
+    <rect x="420" y="358" width="10" height="35" fill="#d1fae5" rx="1" />
+    <rect x="440" y="350" width="10" height="43" fill="#d1fae5" rx="1" />
+    <rect x="460" y="352" width="10" height="41" fill="#10b981" rx="1" />
+  </g>
+
+  <!-- Right Panel: Order Book & Quick Buy/Sell -->
+  <g>
+    <rect x="521" y="74" width="159" height="356" fill="#f8fafc" />
+    <line x1="521" y1="74" x2="521" y2="430" stroke="#f1f5f9" stroke-width="1.5" />
+
+    <!-- Dual Tab: BUY / SELL -->
+    <rect x="532" y="86" width="65" height="28" rx="6" fill="#10b981" />
+    <text x="564" y="104" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#ffffff">BUY</text>
+    <rect x="605" y="86" width="65" height="28" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+    <text x="637" y="104" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#64748b">SELL</text>
+
+    <!-- Quantity & Price Fields -->
+    <rect x="532" y="126" width="138" height="32" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+    <text x="542" y="146" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#94a3b8">QTY</text>
+    <text x="660" y="147" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#1e293b">50 (1 Lot)</text>
+
+    <rect x="532" y="166" width="138" height="32" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+    <text x="542" y="186" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#94a3b8">PRICE</text>
+    <text x="660" y="187" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#1e293b">24,150.80</text>
+
+    <!-- Order Summary Box -->
+    <rect x="532" y="210" width="138" height="96" rx="6" fill="#ffffff" stroke="#f1f5f9" stroke-width="1" />
+    <text x="542" y="228" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#64748b">Required Margin</text>
+    <text x="660" y="228" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#1e293b">₹1,20,754</text>
+
+    <text x="542" y="246" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#64748b">Virtual Balance</text>
+    <text x="660" y="246" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#10b981">₹10,00,000</text>
+
+    <text x="542" y="264" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="500" fill="#64748b">Brokerage Fee</text>
+    <text x="660" y="264" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" fill="#2563eb">₹0 (Free)</text>
+
+    <line x1="540" y1="274" x2="660" y2="274" stroke="#f1f5f9" stroke-width="1" />
+    <text x="542" y="292" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#059669">✓ 100% Zero-Risk Sim</text>
+
+    <!-- Instant Paper Buy Button -->
+    <rect x="532" y="318" width="138" height="38" rx="8" fill="url(#emerald-grad)" />
+    <text x="601" y="342" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#ffffff">PLACE PAPER ORDER</text>
+
+    <!-- Safe Trading badge -->
+    <rect x="532" y="366" width="138" height="48" rx="6" fill="#eff6ff" stroke="#dbeafe" stroke-width="1" />
+    <circle cx="548" cy="390" r="8" fill="#2563eb" opacity="0.15" />
+    <path d="M545 390 L547 392 L551 387" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" />
+    <text x="562" y="386" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="700" fill="#1e40af">PAPER TRADE MODE</text>
+    <text x="562" y="398" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="8" font-weight="500" fill="#3b82f6">No real capital at stake</text>
+  </g>
+
+  <!-- Floating Floating Tooltip / Highlight Card -->
+  <g filter="url(#card-shadow)">
+    <rect x="190" y="330" width="190" height="66" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2" />
+    <circle cx="215" cy="363" r="14" fill="#ecfdf5" />
+    <path d="M210 365 L215 358 L220 365" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="238" y="356" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" fill="#64748b">SIMULATED PROFIT</text>
+    <text x="238" y="375" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="800" fill="#10b981">+₹14,250.00</text>
+  </g>
+</svg>

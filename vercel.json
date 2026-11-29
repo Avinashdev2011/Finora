@@ -1,0 +1,14 @@
+{
+  "buildCommand": "node build.mjs",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/yf/:path*",
+      "destination": "https://query1.finance.yahoo.com/:path*"
+    },
+    {
+      "source": "/mf/:path*",
+      "destination": "https://api.mfapi.in/:path*"
+    }
+  ]
+}

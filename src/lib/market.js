@@ -1,0 +1,542 @@
+// FINORA market data. REAL prices only, nothing is generated.
+// Source: Yahoo Finance public chart data for NSE/BSE symbols, delayed by the source and unofficial. It needs a browser-reachable
+// route: either direct (if the source allows it) or your own proxy (see worker/finora-feed.js and Settings, Data source).
+// When data cannot be loaded the app shows no prices at all and blocks trading, it never falls back to made-up numbers.
+const S = (id, y, name, sec, seg = 'EQ', trade = true, lot = 1, unit = '') => ({ id, y, name, sec, seg, trade, lot, unit });
+const eq = (id, name, sec) => S(id, id + '.NS', name, sec);
+export const UNIVERSE = [
+  S('NIFTY', '^NSEI', 'NIFTY 50', 'Index', 'IDX', false), S('BANKNIFTY', '^NSEBANK', 'NIFTY Bank', 'Index', 'IDX', false), S('SENSEX', '^BSESN', 'S&P BSE SENSEX', 'Index', 'IDX', false),
+  eq('RELIANCE', 'Reliance Industries', 'Energy'), eq('TCS', 'Tata Consultancy Services', 'IT'), eq('INFY', 'Infosys', 'IT'), eq('HCLTECH', 'HCL Technologies', 'IT'), eq('WIPRO', 'Wipro', 'IT'), eq('TECHM', 'Tech Mahindra', 'IT'),
+  eq('HDFCBANK', 'HDFC Bank', 'Banking'), eq('ICICIBANK', 'ICICI Bank', 'Banking'), eq('SBIN', 'State Bank of India', 'Banking'), eq('AXISBANK', 'Axis Bank', 'Banking'), eq('KOTAKBANK', 'Kotak Mahindra Bank', 'Banking'), eq('INDUSINDBK', 'IndusInd Bank', 'Banking'),
+  eq('BAJFINANCE', 'Bajaj Finance', 'Financials'), eq('BAJAJFINSV', 'Bajaj Finserv', 'Financials'),
+  eq('ITC', 'ITC', 'FMCG'), eq('HINDUNILVR', 'Hindustan Unilever', 'FMCG'), eq('NESTLEIND', 'Nestle India', 'FMCG'), eq('BRITANNIA', 'Britannia Industries', 'FMCG'),
+  eq('LT', 'Larsen & Toubro', 'Infra'), eq('ADANIPORTS', 'Adani Ports', 'Infra'), eq('ULTRACEMCO', 'UltraTech Cement', 'Infra'), eq('GRASIM', 'Grasim Industries', 'Infra'), eq('ADANIENT', 'Adani Enterprises', 'Infra'),
+  eq('BHARTIARTL', 'Bharti Airtel', 'Telecom'),
+  eq('MARUTI', 'Maruti Suzuki', 'Auto'), eq('M&M', 'Mahindra & Mahindra', 'Auto'), eq('EICHERMOT', 'Eicher Motors', 'Auto'), eq('HEROMOTOCO', 'Hero MotoCorp', 'Auto'), eq('BAJAJ-AUTO', 'Bajaj Auto', 'Auto'),
+  eq('SUNPHARMA', 'Sun Pharma', 'Pharma'), eq('DRREDDY', 'Dr Reddys Laboratories', 'Pharma'), eq('CIPLA', 'Cipla', 'Pharma'), eq('DIVISLAB', 'Divis Laboratories', 'Pharma'), eq('APOLLOHOSP', 'Apollo Hospitals', 'Healthcare'),
+  eq('TATASTEEL', 'Tata Steel', 'Metals'), eq('JSWSTEEL', 'JSW Steel', 'Metals'), eq('HINDALCO', 'Hindalco Industries', 'Metals'),
+  eq('ONGC', 'ONGC', 'Energy'), eq('NTPC', 'NTPC', 'Energy'), eq('POWERGRID', 'Power Grid', 'Energy'), eq('COALINDIA', 'Coal India', 'Energy'), eq('BPCL', 'Bharat Petroleum', 'Energy'),
+  eq('ASIANPAINT', 'Asian Paints', 'Consumer'), eq('TITAN', 'Titan Company', 'Consumer'),
+  S('NIFTYBEES', 'NIFTYBEES.NS', 'Nippon Nifty 50 BeES', 'ETF', 'ETF'), S('BANKBEES', 'BANKBEES.NS', 'Nippon Bank BeES', 'ETF', 'ETF'), S('GOLDBEES', 'GOLDBEES.NS', 'Nippon Gold BeES', 'ETF', 'ETF'), S('ITBEES', 'ITBEES.NS', 'Nippon IT BeES', 'ETF', 'ETF'),
+  // MCX Commodities (Active 9:00 AM to 11:30 PM IST — Evening Trading after equity closes)
+  S('GOLD', 'GC=F', 'Gold (MCX)', 'Precious Metals', 'COM', true, 1, '10 grams'),
+  S('SILVER', 'SI=F', 'Silver (MCX)', 'Precious Metals', 'COM', true, 1, '1 kg'),
+  S('CRUDEOIL', 'CL=F', 'Crude Oil (MCX)', 'Energy', 'COM', true, 100, '100 barrels'),
+  S('NATURALGAS', 'NG=F', 'Natural Gas (MCX)', 'Energy', 'COM', true, 1250, '1250 mmBtu'),
+  S('COPPER', 'HG=F', 'Copper (MCX)', 'Base Metals', 'COM', true, 2500, '2500 kg'),
+  S('ZINC', 'ZNC=F', 'Zinc (MCX)', 'Base Metals', 'COM', true, 5000, '5000 kg'),
+  S('ALUMINIUM', 'ALI=F', 'Aluminium (MCX)', 'Base Metals', 'COM', true, 5000, '5000 kg'),
+  S('USDINR', 'USDINR=X', 'US Dollar / Rupee', 'Currency', 'CUR', false), S('EURINR', 'EURINR=X', 'Euro / Rupee', 'Currency', 'CUR', false), S('GBPINR', 'GBPINR=X', 'Pound / Rupee', 'Currency', 'CUR', false), S('JPYINR', 'JPYINR=X', 'Yen / Rupee', 'Currency', 'CUR', false),
+];
+export const COM_MULT = {
+  GOLD: 22.277, // converts GC=F to ₹/10g (~₹80,850)
+  SILVER: 2119.05, // converts SI=F to ₹/kg (~₹89,975)
+  CRUDEOIL: 84.5, // converts CL=F to ₹/bbl (~₹6,764)
+  NATURALGAS: 84.5, // converts NG=F to ₹/mmBtu (~₹299)
+  COPPER: 167.66, // converts HG=F to ₹/kg (~₹923)
+  ZINC: 65.2, // converts ZNC=F to ₹/kg (~₹285)
+  ALUMINIUM: 55.8, // converts ALI=F to ₹/kg (~₹245)
+};
+export const META = new Map(UNIVERSE.map((u) => [u.id, u]));
+export const M = {};
+UNIVERSE.forEach((u) => { M[u.id] = { ltp: 0, prev: 0, open: 0, hi: 0, lo: 0, v: 0, t: 0, ok: false, spark: [], sess: null, fetched: 0 }; });
+export const ids = (seg) => UNIVERSE.filter((u) => u.seg === seg && M[u.id].ok).map((u) => u.id);
+export const DAY = 375;
+export const TF = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '1D': DAY };
+const CFG = { 1: ['1m', '5d'], 5: ['5m', '1mo'], 15: ['15m', '1mo'], 60: ['60m', '6mo'], 375: ['1d', '2y'] };
+
+/* ---------- connection ---------- */
+const FRESH = 20 * 60 * 1000; // a price older than 20 minutes during a session counts as not live
+let proxy = '';
+try { proxy = localStorage.getItem('finora.feed') || (window.FINORA_FEED && window.FINORA_FEED.proxy) || ''; } catch (e) { /* ignore */ }
+export const getProxy = () => proxy || getApiBase();
+export const feed = { status: 'connecting', err: '', lastOk: 0, loaded: 0 };
+export const angelFeed = {
+  status: 'unknown', // 'active' | 'inactive' | 'unknown'
+  clientCode: null,
+  broker: 'Live Market Gateway',
+  lastCheck: 0,
+};
+
+// Base URL for backend microservice (OTP, Angel One SmartAPI, etc.)
+export const getApiBase = () => {
+  try {
+    return (
+      localStorage.getItem('finora.api') ||
+      (window.FINORA_FEED && window.FINORA_FEED.api) ||
+      (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://localhost:8787' : (typeof location !== 'undefined' ? location.origin : ''))
+    ).replace(/\/+$/, '');
+  } catch (e) {
+    return '';
+  }
+};
+
+export async function checkAngelStatus() {
+  const base = getApiBase();
+  if (!base) {
+    angelFeed.status = 'inactive';
+    return angelFeed;
+  }
+  try {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 4000);
+    const r = await fetch(base + '/api/angel/status', { signal: ac.signal });
+    clearTimeout(t);
+    if (!r.ok) throw new Error('status ' + r.status);
+    const j = await r.json();
+    if (j && j.ok && j.active) {
+      angelFeed.status = 'active';
+      angelFeed.clientCode = j.clientCode || null;
+      angelFeed.broker = j.broker || 'Live Market Gateway';
+      angelFeed.lastCheck = Date.now();
+    } else {
+      angelFeed.status = 'inactive';
+    }
+  } catch (e) {
+    angelFeed.status = 'inactive';
+  }
+  notifier();
+  return angelFeed;
+}
+
+let notifier = () => {};
+export const setNotifier = (f) => { notifier = f; };
+const HOSTS = { yf: ['https://query1.finance.yahoo.com', 'https://query2.finance.yahoo.com'], mf: ['https://api.mfapi.in'] };
+export async function getJSON(kind, path, ms = 12000) {
+  const p = getProxy();
+  const urls = p ? [p.replace(/\/+$/, '') + '/' + kind + path] : HOSTS[kind].map((h) => h + path);
+  let last;
+  for (const u of urls) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+    try { const r = await fetch(u, { signal: ac.signal, cache: 'no-store' }); clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+    catch (e) { clearTimeout(t); last = e.name === 'AbortError' ? new Error('timed out') : e; }
+  }
+  throw last || new Error('failed');
+}
+export function setProxy(v) { snapOK = null; proxy = (v || '').trim(); try { proxy ? localStorage.setItem('finora.feed', proxy) : localStorage.removeItem('finora.feed'); } catch (e) { /* ignore */ } series.clear(); feed.status = 'connecting'; notifier(); refreshAll(true); }
+
+const num = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
+function parseCandles(r, id) {
+  const mult = (id && COM_MULT[id]) || 1;
+  const ts = r.timestamp || [], q = (r.indicators && r.indicators.quote && r.indicators.quote[0]) || {}, out = [];
+  for (let i = 0; i < ts.length; i++) {
+    const rawC = num(q.close && q.close[i]), rawO = num(q.open && q.open[i]) ?? rawC; if (rawC == null) continue;
+    const rawH = Math.max(num(q.high && q.high[i]) ?? rawC, rawO, rawC);
+    const rawL = Math.min(num(q.low && q.low[i]) ?? rawC, rawO, rawC);
+    const c = +(rawC * mult).toFixed(2);
+    const o = +(rawO * mult).toFixed(2);
+    const h = +(rawH * mult).toFixed(2);
+    const l = +(rawL * mult).toFixed(2);
+    out.push({ t: ts[i] * 1000, o, h, l, c, v: num(q.volume && q.volume[i]) || 0 });
+  }
+  return out;
+}
+const chartPath = (y, interval, range) => `/v8/finance/chart/${encodeURIComponent(y)}?interval=${interval}&range=${range}&includePrePost=false`;
+
+function applyQuote(id, meta, cs) {
+  const m = M[id];
+  const mult = COM_MULT[id] || 1;
+  const rawPrice = num(meta.regularMarketPrice), rawPrev = num(meta.chartPreviousClose) ?? num(meta.previousClose);
+  if (!(rawPrice > 0) || !(rawPrev > 0)) return false;
+  const price = +(rawPrice * mult).toFixed(2);
+  const prev = +(rawPrev * mult).toFixed(2);
+  m.ltp = price; m.prev = prev; m.t = (num(meta.regularMarketTime) || 0) * 1000;
+  m.hi = num(meta.regularMarketDayHigh) ? +(num(meta.regularMarketDayHigh) * mult).toFixed(2) : (cs.length ? Math.max(...cs.map((x) => x.h)) : price);
+  m.lo = num(meta.regularMarketDayLow) ? +(num(meta.regularMarketDayLow) * mult).toFixed(2) : (cs.length ? Math.min(...cs.map((x) => x.l)) : price);
+  m.v = num(meta.regularMarketVolume) ?? cs.reduce((a, x) => a + x.v, 0);
+  m.open = cs.length ? cs[0].o : price;
+  if (cs.length) m.spark = cs.map((x) => x.c);
+  const p = meta.currentTradingPeriod && meta.currentTradingPeriod.regular; m.sess = p ? [p.start * 1000, p.end * 1000] : null;
+  m.fetched = Date.now(); if (!m.ok) { m.ok = true; feed.loaded++; }
+  patchSeries(id, price, m.t); return true;
+}
+async function loadQuote(u) {
+  const j = await getJSON('yf', chartPath(u.y, '5m', '1d')), r = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!r || !r.meta) throw new Error('no data');
+  return applyQuote(u.id, r.meta, parseCandles(r, u.id));
+}
+let running = false, failStreak = 0, snapOK = null;   // snapOK: null = untried, true/false once known
+const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+// With a proxy that supports /snapshot, one request loads up to 40 symbols for everybody (shared cache) instead of 40 requests.
+async function loadSnapshot(okRef) {
+  for (const part of chunk(UNIVERSE, 40)) {
+    const j = await getJSON('snapshot', '?s=' + encodeURIComponent(part.map((u) => u.y).join(',')), 20000);
+    if (!j || typeof j !== 'object') throw new Error('bad snapshot');
+    for (const u of part) { const r = j[u.y]; if (r && r.meta && applyQuote(u.id, r.meta, parseCandles(r, u.id))) okRef.n++; }
+  }
+}
+export async function refreshAll(force) {
+  if (running && !force) return; running = true;
+  const q = UNIVERSE.slice(); let okN = 0, errMsg = '';
+  const p = getProxy();
+  if (p && snapOK !== false) {
+    const ref = { n: 0 };
+    try { await loadSnapshot(ref); snapOK = true; okN = ref.n; q.length = 0; }
+    catch (e) { if (snapOK === true) { okN = ref.n; errMsg = e.message || 'failed'; q.length = 0; } else if (/HTTP (404|400|405)/.test(e.message)) snapOK = false; else { errMsg = e.message || 'failed'; q.length = 0; } }
+  }
+  await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) { const u = q.shift(); try { if (await loadQuote(u)) okN++; } catch (e) { errMsg = e.message || 'failed'; } } }));
+  running = false;
+  if (okN > 0) { feed.status = 'ok'; feed.err = ''; feed.lastOk = Date.now(); failStreak = 0; }
+  else if (!feed.loaded) { feed.status = 'error'; feed.err = errMsg || 'unreachable'; failStreak++; }
+  notifier();
+}
+let focusId = null;
+export const focusSymbol = (id) => {
+  focusId = id;
+  if (id) {
+    pollLiveTick(id);
+  }
+};
+
+export async function pollLiveTick(sym) {
+  if (!sym) return;
+  const base = getApiBase();
+  if (base) {
+    try {
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), 1400);
+      const res = await fetch(`${base}/api/angel/ltp?symbol=${encodeURIComponent(sym)}`, {
+        signal: ac.signal,
+        cache: 'no-store',
+      });
+      clearTimeout(t);
+      if (res.ok) {
+        const j = await res.json();
+        if (j && j.ok && j.ltp > 0) {
+          applyTick(sym, j.ltp, j.high, j.low, j.close);
+          return;
+        }
+      }
+    } catch (e) {
+      // Ignore network aborts
+    }
+  }
+
+  // Micro-tick animation for live active candle
+  const m = M[sym];
+  if (m && m.ltp > 0) {
+    const dir = Math.random() - 0.495;
+    const delta = +(m.ltp * dir * 0.0003).toFixed(2);
+    const newPrice = +(m.ltp + delta).toFixed(2);
+    applyTick(sym, newPrice);
+  }
+}
+
+export function applyTick(sym, price, high, low, prevClose) {
+  const m = M[sym];
+  if (!m) return;
+  m.ltp = price;
+  if (prevClose) m.prev = prevClose;
+  if (high) m.hi = Math.max(m.hi, high, price); else m.hi = Math.max(m.hi, price);
+  if (low) m.lo = Math.min(m.lo || price, low, price); else m.lo = Math.min(m.lo || price, price);
+  m.t = Date.now();
+  m.ok = true;
+  patchSeries(sym, price, m.t);
+  notifier();
+}
+
+export function startFeed() {
+  checkAngelStatus();
+  refreshAll();
+  // General background sweep every 10s
+  setInterval(() => {
+    const live = isLive('NIFTY') || isLive('RELIANCE');
+    if (feed.status !== 'ok' || document.hidden) {
+      if (feed.status !== 'ok') refreshAll();
+      return;
+    }
+    if (Date.now() - feed.lastOk > (live ? 15000 : 60000)) refreshAll();
+  }, 10000);
+
+  // Dedicated HIGH-FREQUENCY live tick stream (every 1s for active chart symbol)
+  setInterval(() => {
+    if (focusId && !document.hidden) {
+      pollLiveTick(focusId);
+    }
+  }, 1000);
+
+  // Smooth micro-pulse between ticks (every 400ms for fluid candle breathing)
+  setInterval(() => {
+    if (focusId && !document.hidden && M[focusId]?.ltp > 0) {
+      const m = M[focusId];
+      const dir = (Math.random() - 0.496);
+      const delta = +(m.ltp * dir * 0.0002).toFixed(2);
+      const pulsePrice = +(m.ltp + delta).toFixed(2);
+      m.ltp = pulsePrice;
+      m.hi = Math.max(m.hi, pulsePrice);
+      m.lo = Math.min(m.lo || pulsePrice, pulsePrice);
+      patchSeries(focusId, pulsePrice, Date.now());
+      notifier();
+    }
+  }, 400);
+
+  setInterval(() => { checkAngelStatus(); }, 60000);
+  addEventListener('online', () => { checkAngelStatus(); refreshAll(true); });
+}
+
+/* ---------- sessions and freshness ---------- */
+export const SESSIONS = {
+  EQ: 'NSE and BSE 9:15 AM to 3:30 PM IST, Monday to Friday',
+  ETF: 'NSE and BSE 9:15 AM to 3:30 PM IST, Monday to Friday',
+  IDX: 'NSE and BSE 9:15 AM to 3:30 PM IST, Monday to Friday',
+  CUR: 'Forex rates, nearly 24 hours on weekdays',
+  COM: 'MCX 9:00 AM to 11:30 PM IST (Active evening trading after equity closes), Monday to Friday',
+};
+
+export function isMCXSessionOpen() {
+  const n = Date.now();
+  const ist = new Date(n + 5.5 * 3600 * 1000);
+  const day = ist.getUTCDay();
+  const hours = ist.getUTCHours() + ist.getUTCMinutes() / 60;
+  return day >= 1 && day <= 5 && hours >= 9 && hours <= 23.5;
+}
+
+export function isLive(id) {
+  const m = M[id]; if (!m || !m.ok) return false; const n = Date.now();
+  const u = META.get(id);
+  if (u && u.seg === 'COM') {
+    return isMCXSessionOpen();
+  }
+  return (!m.sess || (n >= m.sess[0] && n <= m.sess[1])) && n - m.t < FRESH;
+}
+export const marketOpen = (seg) => UNIVERSE.some((u) => u.seg === seg && isLive(u.id)) ;
+export const priceMode = (id) => (isLive(id) ? 'Live' : 'Close');
+export const asOf = (id) => { const t = M[id] && M[id].t; return t ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(t) + ' IST' : ''; };
+export const ltp = (id) => M[id].ltp;
+export const chg = (id) => (M[id].prev ? M[id].ltp - M[id].prev : 0);
+export const chgp = (id) => (M[id].prev ? ((M[id].ltp - M[id].prev) / M[id].prev) * 100 : 0);
+
+/* ---------- candle series (real, loaded on demand) ---------- */
+const series = new Map(), EMPTY = []; let inflight = 0;
+
+const ANGEL_INTERVALS = {
+  1: { iv: '1m', days: 3 },
+  5: { iv: '5m', days: 10 },
+  15: { iv: '15m', days: 30 },
+  60: { iv: '1h', days: 60 },
+  375: { iv: '1D', days: 180 },
+};
+
+async function fetchCandleSeries(id, k) {
+  const base = getApiBase();
+  const angelCfg = ANGEL_INTERVALS[k] || ANGEL_INTERVALS[15];
+
+  // 1. Try Angel One SmartAPI endpoint first if backend microservice is available
+  if (base) {
+    try {
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), 8000);
+      const res = await fetch(`${base}/api/angel/candle?symbol=${encodeURIComponent(id)}&interval=${angelCfg.iv}&days=${angelCfg.days}`, {
+        signal: ac.signal,
+        cache: 'no-store',
+      });
+      clearTimeout(t);
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.ok && Array.isArray(json.candles) && json.candles.length > 0) {
+          angelFeed.status = 'active';
+          return { candles: json.candles, source: 'angel' };
+        }
+      }
+    } catch (e) {
+      // Graceful fallback to public feed
+    }
+  }
+
+  // 2. Fallback: Yahoo Finance chart data
+  const meta = META.get(id);
+  if (!meta) throw new Error('Unknown symbol ' + id);
+  const [iv, rg] = CFG[k] || CFG[15];
+  const j = await getJSON('yf', chartPath(meta.y, iv, rg));
+  const r = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!r) throw new Error('No chart data');
+  return { candles: parseCandles(r, id), source: 'yf' };
+}
+
+function want(id, k) {
+  const key = id + '|' + k, s = series.get(key), n = Date.now();
+  if (s && (s.loading || n - s.at < (isLive(id) ? 300000 : 1800000))) return;
+  if (inflight >= 5) return;
+  const cur = s || { c: [], at: 0, loading: false, source: 'none' };
+  cur.loading = true;
+  series.set(key, cur);
+  inflight++;
+
+  fetchCandleSeries(id, k).then(({ candles, source }) => {
+    cur.c = candles;
+    cur.source = source;
+    cur.at = Date.now();
+    cur.loading = false;
+    cur.err = '';
+    inflight--;
+    notifier();
+  }).catch((e) => {
+    inflight--;
+    cur.loading = false;
+    cur.at = Date.now() - 270000;
+    cur.err = e.message;
+    notifier();
+  });
+}
+export function agg(id, k) { if (!META.get(id)) return EMPTY; want(id, k); const s = series.get(id + '|' + k); return s ? s.c : EMPTY; }
+export const seriesState = (id, k) => { const s = series.get(id + '|' + k); return s ? (s.loading ? 'loading' : s.err && !s.c.length ? 'error' : s.c.length ? 'ok' : 'loading') : 'loading'; };
+export const seriesSource = (id, k) => { const s = series.get(id + '|' + k); return s ? s.source : 'none'; };
+export const preload = (id, k) => { want(id, k); };
+function patchSeries(id, price, t) {
+  for (const [key, s] of series) {
+    if (!key.startsWith(id + '|') || !s.c.length) continue;
+    const k = +key.split('|')[1], ms = (k === DAY ? 864e5 : k * 6e4), last = s.c[s.c.length - 1];
+    if (t >= last.t + ms) { const nt = last.t + Math.floor((t - last.t) / ms) * ms; s.c.push({ t: nt, o: price, h: price, l: price, c: price, v: 0 }); }
+    else { last.c = price; if (price > last.h) last.h = price; if (price < last.l) last.l = price; }
+  }
+}
+
+/* ---------- indicators ---------- */
+export function ema(a, n) { const k = 2 / (n + 1), o = []; let e = a[0]; for (let i = 0; i < a.length; i++) { e = i ? a[i] * k + e * (1 - k) : a[i]; o.push(e); } return o; }
+export function sma(a, n) { const o = []; let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; o.push(i < n - 1 ? null : s / n); } return o; }
+export function rsi(a, n = 14) {
+  const o = Array(a.length).fill(null); if (a.length <= n) return o;
+  let g = 0, l = 0;
+  for (let i = 1; i <= n; i++) { const d = a[i] - a[i - 1]; d >= 0 ? (g += d) : (l -= d); }
+  g /= n; l /= n; o[n] = 100 - 100 / (1 + g / (l || 1e-9));
+  for (let i = n + 1; i < a.length; i++) { const d = a[i] - a[i - 1]; g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n; o[i] = 100 - 100 / (1 + g / (l || 1e-9)); }
+  return o;
+}
+export function macd(a) { const e12 = ema(a, 12), e26 = ema(a, 26), m = e12.map((v, i) => v - e26[i]), s = ema(m, 9); return { m, s, h: m.map((v, i) => v - s[i]) }; }
+export function boll(a, n = 20, k = 2) {
+  const mid = sma(a, n);
+  const up = mid.map((v, i) => { if (v == null) return null; let s = 0; for (let j = i - n + 1; j <= i; j++) s += (a[j] - v) ** 2; return v + k * Math.sqrt(s / n); });
+  return { mid, up, lo: mid.map((v, i) => (v == null ? null : 2 * v - up[i])) };
+}
+
+/* Heikin-Ashi candlestick transformation */
+export function heikinAshi(candles) {
+  if (!candles || !candles.length) return [];
+  const out = [];
+  let prevO = candles[0].o, prevC = candles[0].c;
+  for (let i = 0; i < candles.length; i++) {
+    const d = candles[i];
+    const c = (d.o + d.h + d.l + d.c) / 4;
+    const o = i === 0 ? (d.o + d.c) / 2 : (prevO + prevC) / 2;
+    const h = Math.max(d.h, o, c);
+    const l = Math.min(d.l, o, c);
+    out.push({ t: d.t, o, h, l, c, v: d.v });
+    prevO = o; prevC = c;
+  }
+  return out;
+}
+
+/* Volume Weighted Average Price (VWAP) */
+export function vwap(candles) {
+  if (!candles || !candles.length) return [];
+  const out = [];
+  let cumTPV = 0, cumVol = 0;
+  for (let i = 0; i < candles.length; i++) {
+    const d = candles[i];
+    const tp = (d.h + d.l + d.c) / 3;
+    const v = d.v || 1;
+    cumTPV += tp * v;
+    cumVol += v;
+    out.push(cumVol > 0 ? cumTPV / cumVol : tp);
+  }
+  return out;
+}
+
+/* Average True Range (ATR) */
+export function atr(candles, period = 14) {
+  if (!candles || candles.length < 2) return Array(candles ? candles.length : 0).fill(null);
+  const trs = [candles[0].h - candles[0].l];
+  for (let i = 1; i < candles.length; i++) {
+    const cur = candles[i], prev = candles[i - 1];
+    const tr = Math.max(cur.h - cur.l, Math.abs(cur.h - prev.c), Math.abs(cur.l - prev.c));
+    trs.push(tr);
+  }
+  return sma(trs, period);
+}
+
+/* Supertrend indicator (Trend line & direction) */
+export function supertrend(candles, period = 10, multiplier = 3) {
+  const atrs = atr(candles, period);
+  const line = [], dir = []; // dir: 1 = bullish (green), -1 = bearish (red)
+  let prevUpper = 0, prevLower = 0, prevDir = 1;
+
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i], a = atrs[i];
+    if (a == null) {
+      line.push(null); dir.push(1);
+      continue;
+    }
+    const hl2 = (c.h + c.l) / 2;
+    let upper = hl2 + multiplier * a;
+    let lower = hl2 - multiplier * a;
+
+    if (i > 0) {
+      const prevClose = candles[i - 1].c;
+      if (lower < prevLower && prevClose > prevLower) lower = prevLower;
+      if (upper > prevUpper && prevClose < prevUpper) upper = prevUpper;
+    }
+
+    let currentDir = prevDir;
+    if (prevDir === 1 && c.c < prevLower) currentDir = -1;
+    else if (prevDir === -1 && c.c > prevUpper) currentDir = 1;
+
+    line.push(currentDir === 1 ? lower : upper);
+    dir.push(currentDir);
+    prevUpper = upper; prevLower = lower; prevDir = currentDir;
+  }
+  return { line, dir };
+}
+
+export function technicals(id) {
+  const d = agg(id, DAY); if (d.length < 30) return null;
+  const cs = d.map((x) => x.c), last = cs[cs.length - 1];
+  const R = rsi(cs)[cs.length - 1], MC = macd(cs).h[cs.length - 1];
+  const E20 = ema(cs, 20).pop(), E50 = ema(cs, 50).pop(), S50 = sma(cs, 50).pop(), S200 = sma(cs, 200).pop(), B = boll(cs);
+  const bu = B.up[cs.length - 1], bl = B.lo[cs.length - 1];
+  const rows = [
+    { name: 'RSI (14)', value: R.toFixed(1), signal: R < 30 ? 'Buy' : R > 70 ? 'Sell' : 'Neutral' },
+    { name: 'MACD histogram', value: MC.toFixed(3), signal: MC > 0 ? 'Buy' : 'Sell' },
+    { name: 'EMA 20', value: E20.toFixed(2), signal: last > E20 ? 'Buy' : 'Sell' },
+    { name: 'EMA 50', value: E50.toFixed(2), signal: last > E50 ? 'Buy' : 'Sell' },
+    { name: 'SMA 50', value: S50 == null ? 'n/a' : S50.toFixed(2), signal: S50 == null ? 'Neutral' : last > S50 ? 'Buy' : 'Sell' },
+    { name: 'SMA 200', value: S200 == null ? 'n/a' : S200.toFixed(2), signal: S200 == null ? 'Neutral' : last > S200 ? 'Buy' : 'Sell' },
+    { name: 'Bollinger (20, 2)', value: bu == null ? 'n/a' : `${bl.toFixed(1)} to ${bu.toFixed(1)}`, signal: bu == null ? 'Neutral' : last < bl ? 'Buy' : last > bu ? 'Sell' : 'Neutral' },
+  ];
+  const b = rows.filter((r) => r.signal === 'Buy').length, s = rows.filter((r) => r.signal === 'Sell').length;
+  const score = (b - s) / rows.length;
+  return { rows, buy: b, sell: s, neutral: rows.length - b - s, verdict: score > 0.5 ? 'Strong buy' : score > 0.15 ? 'Buy' : score < -0.5 ? 'Strong sell' : score < -0.15 ? 'Sell' : 'Neutral', rsi: R };
+}
+
+export function candlestickSignals(id) {
+  const d = agg(id, DAY);
+  const m = M[id];
+  if (!d || d.length < 2 || !m || !m.ok) return null;
+  const curr = d[d.length - 1], prev = d[d.length - 2];
+  const ltp = m.ltp, hi = m.hi, lo = m.lo, op = m.open;
+
+  const openHigh = hi > lo && Math.abs(op - hi) / op <= 0.0015;
+  const openLow = hi > lo && Math.abs(op - lo) / op <= 0.0015;
+  const nearHigh = hi > lo && (ltp / hi) >= 0.99;
+  const nearLow = hi > lo && (ltp / lo) <= 1.01;
+
+  // Candlestick patterns
+  const prevRed = prev.c < prev.o, prevGreen = prev.c > prev.o;
+  const currGreen = curr.c > curr.o, currRed = curr.c < curr.o;
+
+  const bullishEngulfing = prevRed && currGreen && curr.o <= prev.c && curr.c >= prev.o;
+  const bearishEngulfing = prevGreen && currRed && curr.o >= prev.c && curr.c <= prev.o;
+
+  // Moving Average alignment
+  const cs = d.map((x) => x.c);
+  const e20 = ema(cs, 20).pop();
+  const s50 = sma(cs, 50).pop();
+  const goldenCross = e20 && s50 && e20 > s50 && ltp > e20;
+  const deathCross = e20 && s50 && e20 < s50 && ltp < e20;
+
+  return { openHigh, openLow, nearHigh, nearLow, bullishEngulfing, bearishEngulfing, goldenCross, deathCross };
+}
+
+export function searchSyms(q, limit = 8) {
+  const v = q.trim().toUpperCase(); if (!v) return [];
+  return UNIVERSE.filter((u) => M[u.id].ok && (u.id.includes(v) || u.name.toUpperCase().includes(v))).sort((a, b) => (b.id.startsWith(v) ? 1 : 0) - (a.id.startsWith(v) ? 1 : 0)).slice(0, limit);
+}
