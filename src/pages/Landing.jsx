@@ -618,9 +618,13 @@ export default function Landing() {
   const [suiteProgress, setSuiteProgress] = useState(0);
   const suiteRef = useRef(null);
   const activeSlideRef = useRef(0);
-  const isLockedRef = useRef(false);
-  const lockTimerRef = useRef(null);
-  const wasPinnedRef = useRef(false);
+  const isTransitioningRef = useRef(false);
+  const transitionTimerRef = useRef(null);
+  const wheelAccumulatorRef = useRef(0);
+  const wheelTimerRef = useRef(null);
+  const touchStartXRef = useRef(null);
+  const touchStartYRef = useRef(null);
+  const touchStartTimeRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.classList.add('lp-mode');
@@ -631,51 +635,86 @@ export default function Landing() {
     };
   }, []);
 
-  const touchStartX = useRef(null);
-  const handleTouchStart = (e) => {
-    touchStartX.current = e.touches[0].clientX;
-  };
-  const handleTouchEnd = (e) => {
-    if (touchStartX.current === null) return;
-    const diff = touchStartX.current - e.changedTouches[0].clientX;
-    if (diff > 45) {
-      changeSuiteSlideWithDelay((activeSuiteSlide + 1) % SUITE_SLIDES.length, 600);
-    } else if (diff < -45) {
-      changeSuiteSlideWithDelay((activeSuiteSlide - 1 + SUITE_SLIDES.length) % SUITE_SLIDES.length, 600);
-    }
-    touchStartX.current = null;
-  };
-
   useEffect(() => {
     activeSlideRef.current = activeSuiteSlide;
   }, [activeSuiteSlide]);
 
-  const changeSuiteSlideWithDelay = (nextIdx, lockDuration = 1000) => {
-    const clamped = Math.max(0, Math.min(SUITE_SLIDES.length - 1, nextIdx));
+  const TOTAL_SUITE_SLIDES = SUITE_SHOWCASE_DATA.length;
+
+  // Jump or transition to a specific slide with transition lock and optional smooth scroll sync
+  const goToSlide = (nextIdx, syncScroll = true) => {
+    const clamped = Math.max(0, Math.min(TOTAL_SUITE_SLIDES - 1, nextIdx));
+    if (clamped === activeSlideRef.current && isTransitioningRef.current) return;
+
     setActiveSuiteSlide(clamped);
     activeSlideRef.current = clamped;
-    isLockedRef.current = true;
+    isTransitioningRef.current = true;
 
-    if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
-    lockTimerRef.current = setTimeout(() => {
-      isLockedRef.current = false;
-    }, lockDuration);
+    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    transitionTimerRef.current = setTimeout(() => {
+      isTransitioningRef.current = false;
+      wheelAccumulatorRef.current = 0;
+    }, 550);
 
-    if (suiteRef.current) {
-      const suiteTop = suiteRef.current.getBoundingClientRect().top + window.scrollY;
+    if (syncScroll && suiteRef.current) {
+      const rect = suiteRef.current.getBoundingClientRect();
+      const suiteTop = rect.top + window.scrollY;
       const totalDist = suiteRef.current.offsetHeight - window.innerHeight;
       if (totalDist > 0) {
-        const targetProgress = Math.min(Math.max((clamped / (SUITE_SLIDES.length - 1)) * 0.9 + 0.05, 0), 0.98);
+        const targetProgress = clamped / (TOTAL_SUITE_SLIDES - 1);
         const targetY = suiteTop + targetProgress * totalDist;
-        window.scrollTo({ top: targetY, behavior: 'smooth' });
+        window.scrollTo({ top: targetY, behavior: 'auto' });
       }
     }
   };
 
   const jumpToSuiteSlide = (idx) => {
-    changeSuiteSlideWithDelay(idx, 1000);
+    goToSlide(idx, true);
   };
 
+  // Touch gesture handling: horizontal and vertical swipes
+  const handleTouchStart = (e) => {
+    touchStartXRef.current = e.touches[0].clientX;
+    touchStartYRef.current = e.touches[0].clientY;
+    touchStartTimeRef.current = Date.now();
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartXRef.current === null || touchStartYRef.current === null) return;
+    const diffX = touchStartXRef.current - e.changedTouches[0].clientX;
+    const diffY = touchStartYRef.current - e.changedTouches[0].clientY;
+
+    const isHorizontalSwipe = Math.abs(diffX) > 40 && Math.abs(diffX) > Math.abs(diffY);
+    const isVerticalSwipe = Math.abs(diffY) > 45 && Math.abs(diffY) > Math.abs(diffX);
+
+    const cur = activeSlideRef.current;
+
+    if (isHorizontalSwipe) {
+      if (diffX > 0 && cur < TOTAL_SUITE_SLIDES - 1) {
+        goToSlide(cur + 1, true);
+      } else if (diffX < 0 && cur > 0) {
+        goToSlide(cur - 1, true);
+      }
+    } else if (isVerticalSwipe) {
+      if (!suiteRef.current) return;
+      const rect = suiteRef.current.getBoundingClientRect();
+      const windowH = window.innerHeight;
+      const isPinned = rect.top <= 10 && rect.bottom >= windowH - 10;
+
+      if (isPinned) {
+        if (diffY > 0 && cur < TOTAL_SUITE_SLIDES - 1) {
+          goToSlide(cur + 1, true);
+        } else if (diffY < 0 && cur > 0) {
+          goToSlide(cur - 1, true);
+        }
+      }
+    }
+
+    touchStartXRef.current = null;
+    touchStartYRef.current = null;
+  };
+
+  // Global Wheel, Scroll, and Keyboard Handlers
   useEffect(() => {
     const handleSuiteScroll = () => {
       if (!suiteRef.current) return;
@@ -688,19 +727,13 @@ export default function Landing() {
       const progress = Math.min(Math.max(scrolled / totalDist, 0), 1);
       setSuiteProgress(progress);
 
-      const isPinned = rect.top <= 96 && rect.bottom >= windowH;
-      if (isPinned && !wasPinnedRef.current) {
-        isLockedRef.current = true;
-        if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
-        lockTimerRef.current = setTimeout(() => {
-          isLockedRef.current = false;
-        }, 1000);
-      }
-      wasPinnedRef.current = isPinned;
-
-      if (!isLockedRef.current) {
-        const slideIdx = Math.min(Math.floor(progress * SUITE_SLIDES.length), SUITE_SLIDES.length - 1);
-        if (slideIdx !== activeSlideRef.current) {
+      // Map native scrollbar drag to active slide when not in active transition
+      if (!isTransitioningRef.current) {
+        const slideIdx = Math.min(
+          Math.floor(progress * TOTAL_SUITE_SLIDES + 0.05),
+          TOTAL_SUITE_SLIDES - 1
+        );
+        if (slideIdx !== activeSlideRef.current && slideIdx >= 0) {
           setActiveSuiteSlide(slideIdx);
           activeSlideRef.current = slideIdx;
         }
@@ -708,57 +741,99 @@ export default function Landing() {
     };
 
     const handleWheel = (e) => {
-      if (window.innerWidth <= 900) return;
       if (!suiteRef.current) return;
-
       const rect = suiteRef.current.getBoundingClientRect();
       const windowH = window.innerHeight;
-      const isPinned = rect.top <= 96 && rect.bottom >= windowH;
-      if (!isPinned) return;
 
-      if (Math.abs(e.deltaY) < 16) return;
+      // Pinned condition: top has reached top (<= 4px) and bottom hasn't scrolled past (>= windowH - 4px)
+      const isPinned = rect.top <= 4 && rect.bottom >= windowH - 4;
+
+      if (!isPinned) {
+        wheelAccumulatorRef.current = 0;
+        return;
+      }
 
       const cur = activeSlideRef.current;
 
+      // Downward Wheel (Advance)
       if (e.deltaY > 0) {
-        // Scrolling down
-        if (cur < SUITE_SLIDES.length - 1) {
+        if (cur < TOTAL_SUITE_SLIDES - 1) {
+          // Inside slides: prevent page scroll and step to next slide
           e.preventDefault();
-          if (isLockedRef.current) return;
-          changeSuiteSlideWithDelay(cur + 1, 1000);
-        } else {
-          // On last slide
-          if (isLockedRef.current) {
-            e.preventDefault();
-            return;
+          if (isTransitioningRef.current) return;
+
+          wheelAccumulatorRef.current += e.deltaY;
+          if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+          wheelTimerRef.current = setTimeout(() => {
+            wheelAccumulatorRef.current = 0;
+          }, 300);
+
+          if (wheelAccumulatorRef.current >= 24) {
+            wheelAccumulatorRef.current = 0;
+            goToSlide(cur + 1, true);
           }
-          // Natural scroll continues to #markets
+        } else {
+          // On the LAST slide: Release pinned section to continue natural page scroll downward!
+          wheelAccumulatorRef.current = 0;
         }
-      } else if (e.deltaY < 0) {
-        // Scrolling up
+      }
+      // Upward Wheel (Reverse)
+      else if (e.deltaY < 0) {
+        if (cur > 0) {
+          // Inside slides: prevent page scroll and step to previous slide
+          e.preventDefault();
+          if (isTransitioningRef.current) return;
+
+          wheelAccumulatorRef.current += e.deltaY;
+          if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+          wheelTimerRef.current = setTimeout(() => {
+            wheelAccumulatorRef.current = 0;
+          }, 300);
+
+          if (wheelAccumulatorRef.current <= -24) {
+            wheelAccumulatorRef.current = 0;
+            goToSlide(cur - 1, true);
+          }
+        } else {
+          // On the FIRST slide: Release pinned section to continue natural page scroll upward!
+          wheelAccumulatorRef.current = 0;
+        }
+      }
+    };
+
+    // Keyboard navigation (Arrow keys)
+    const handleKeyDown = (e) => {
+      if (!suiteRef.current) return;
+      const rect = suiteRef.current.getBoundingClientRect();
+      const windowH = window.innerHeight;
+      const isInView = rect.top <= windowH * 0.6 && rect.bottom >= windowH * 0.4;
+      if (!isInView) return;
+
+      const cur = activeSlideRef.current;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        if (cur < TOTAL_SUITE_SLIDES - 1) {
+          e.preventDefault();
+          goToSlide(cur + 1, true);
+        }
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         if (cur > 0) {
           e.preventDefault();
-          if (isLockedRef.current) return;
-          changeSuiteSlideWithDelay(cur - 1, 1000);
-        } else {
-          // On first slide
-          if (isLockedRef.current) {
-            e.preventDefault();
-            return;
-          }
-          // Natural scroll continues to hero
+          goToSlide(cur - 1, true);
         }
       }
     };
 
     window.addEventListener('scroll', handleSuiteScroll, { passive: true });
     window.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('keydown', handleKeyDown);
     handleSuiteScroll();
 
     return () => {
       window.removeEventListener('scroll', handleSuiteScroll);
       window.removeEventListener('wheel', handleWheel);
-      if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+      window.removeEventListener('keydown', handleKeyDown);
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+      if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
     };
   }, []);
 
@@ -924,11 +999,11 @@ export default function Landing() {
       </section>
 
 
-      {/* ── PINNED SCROLL-DRIVEN TRADING SUITE (5-Stage Interactive Showcase) ── */}
+      {/* ── ADVANCED SCROLL-DRIVEN PINNED FULL-SCREEN TRADING SUITE ── */}
       <div className="lp-suite-outer" ref={suiteRef} id="trading-suite">
         <div className="lp-suite-sticky">
 
-          {/* Sticky Header with Unified Command Pill & Progress Bar */}
+          {/* Sticky Header with Unified Command Pill & Top Indicators */}
           <div className="lp-wrap lp-suite-hd">
             <div className="lp-suite-hd-bar">
               <div className="lp-suite-hd-left">
@@ -950,7 +1025,7 @@ export default function Landing() {
                       key={s.id}
                       id={s.anchor}
                       className={'lp-suite-step-bar ' + (activeSuiteSlide === idx ? 'active' : activeSuiteSlide > idx ? 'passed' : '')}
-                      onClick={() => changeSuiteSlideWithDelay(idx, 1000)}
+                      onClick={() => goToSlide(idx, true)}
                       aria-label={s.title}
                       title={s.title}
                     />
@@ -958,16 +1033,9 @@ export default function Landing() {
                 </div>
               </div>
             </div>
-
-            <div className="lp-suite-progress-track">
-              <div
-                className="lp-suite-progress-fill"
-                style={{ width: ((activeSuiteSlide + 1) / SUITE_SLIDES.length * 100) + '%' }}
-              />
-            </div>
           </div>
 
-          {/* Slide Stage Track with Touch Swipe */}
+          {/* Slide Stage Track with Smooth Horizontal Translation & Touch Gestures */}
           <div
             className="lp-suite-stage"
             onTouchStart={handleTouchStart}
@@ -975,90 +1043,144 @@ export default function Landing() {
           >
             <div
               className="lp-suite-track"
-              style={{ transform: 'translateX(-' + (activeSuiteSlide * 100) + '%)' }}
+              style={{ transform: `translateX(-${activeSuiteSlide * 100}%)` }}
             >
-              {SUITE_SHOWCASE_DATA.map((slide) => (
-                <div key={slide.id} className="lp-suite-slide" id={slide.anchor}>
-                  <div className="lp-wrap">
-                    <div className="lp-showcase-card">
-                      {/* Left: Important points & actionable content */}
-                      <div className="lp-showcase-info">
-                        <div className="lp-showcase-header">
-                          <span className="lp-sec-pill">{slide.tag}</span>
-                          <h2 className="lp-showcase-h2">{slide.title}</h2>
-                          <p className="lp-showcase-sub">{slide.subtitle}</p>
-                        </div>
+              {SUITE_SHOWCASE_DATA.map((slide, idx) => {
+                const isActive = activeSuiteSlide === idx;
+                const isPrev = activeSuiteSlide > idx;
+                const isNext = activeSuiteSlide < idx;
+                return (
+                  <div
+                    key={slide.id}
+                    className={`lp-suite-slide ${isActive ? 'is-active' : isPrev ? 'is-prev' : 'is-next'}`}
+                    id={slide.anchor}
+                    aria-hidden={!isActive}
+                  >
+                    <div className="lp-wrap">
+                      <div className="lp-showcase-card">
+                        {/* Left: Text & actionable points with independent staggered entrance */}
+                        <div className="lp-showcase-info">
+                          <div className="lp-showcase-header">
+                            <span className="lp-sec-pill">{slide.tag}</span>
+                            <h2 className="lp-showcase-h2">{slide.title}</h2>
+                            <p className="lp-showcase-sub">{slide.subtitle}</p>
+                          </div>
 
-                        <div className="lp-showcase-points">
-                          {slide.points.map((pt) => (
-                            <div key={pt.title} className="lp-showcase-point">
-                              <div className="lp-showcase-ic">{pt.icon}</div>
-                              <div className="lp-showcase-pt-body">
-                                <strong className="lp-showcase-pt-title">{pt.title}</strong>
-                                <span className="lp-showcase-pt-desc">{pt.desc}</span>
+                          <div className="lp-showcase-points">
+                            {slide.points.map((pt, pIdx) => (
+                              <div
+                                key={pt.title}
+                                className={`lp-showcase-point pt-stagger-${pIdx + 1}`}
+                              >
+                                <div className="lp-showcase-ic">{pt.icon}</div>
+                                <div className="lp-showcase-pt-body">
+                                  <strong className="lp-showcase-pt-title">{pt.title}</strong>
+                                  <span className="lp-showcase-pt-desc">{pt.desc}</span>
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            ))}
+                          </div>
+
+                          <div className="lp-showcase-footer">
+                            <button className="lp-btn-primary" onClick={goAction(slide.ctaLink)}>
+                              {slide.ctaText} <FiArrowRight size={14} />
+                            </button>
+                            <span className="lp-showcase-badge">
+                              <span className="lp-pulse-dot" /> {slide.badge}
+                            </span>
+                          </div>
                         </div>
 
-                        <div className="lp-showcase-footer">
-                          <button className="lp-btn-primary" onClick={goAction(slide.ctaLink)}>
-                            {slide.ctaText} <FiArrowRight size={14} />
-                          </button>
-                          <span className="lp-showcase-badge">
-                            <span className="lp-pulse-dot" /> {slide.badge}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Right: Proper Vector SVG Illustration */}
-                      <div className="lp-showcase-media">
-                        <div className="lp-showcase-svg-card">
-                          <img
-                            src={slide.svg}
-                            alt={slide.svgAlt}
-                            className="lp-showcase-svg"
-                          />
+                        {/* Right: Large Vector Graphic Illustration with independent staggered scale & fade */}
+                        <div className="lp-showcase-media">
+                          <div className="lp-showcase-svg-card">
+                            <img
+                              src={slide.svg}
+                              alt={slide.svgAlt}
+                              className="lp-showcase-svg"
+                              loading="eager"
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
-          {/* Sticky Bottom Nav Controls */}
+          {/* Sticky Bottom Nav Controls with Dedicated Animated Progress Bar */}
           <div className="lp-wrap lp-suite-bottom-nav">
-            <div className="lp-suite-dots">
-              {SUITE_SLIDES.map((s, idx) => (
-                <button
-                  key={s.id}
-                  className={'lp-suite-dot ' + (activeSuiteSlide === idx ? 'active' : '')}
-                  onClick={() => changeSuiteSlideWithDelay(idx, 1000)}
-                  aria-label={s.title}
-                  title={s.title}
-                />
-              ))}
+            {/* Full-width Animated Bottom Progress Bar */}
+            <div
+              className="lp-suite-bottom-progress-track"
+              role="progressbar"
+              aria-valuenow={activeSuiteSlide + 1}
+              aria-valuemin={1}
+              aria-valuemax={SUITE_SHOWCASE_DATA.length}
+              aria-label="Trading Suite Slide Progress"
+            >
+              <div
+                className="lp-suite-bottom-progress-fill"
+                style={{ width: `${((activeSuiteSlide + 1) / SUITE_SHOWCASE_DATA.length) * 100}%` }}
+              />
             </div>
-            <div className="lp-suite-arrows">
-              <button
-                className="lp-suite-arrow-btn"
-                disabled={activeSuiteSlide === 0}
-                onClick={() => changeSuiteSlideWithDelay(Math.max(0, activeSuiteSlide - 1), 1000)}
-              >
-                &larr; Prev
-              </button>
-              <button
-                className="lp-suite-arrow-btn"
-                disabled={activeSuiteSlide === SUITE_SLIDES.length - 1}
-                onClick={() => changeSuiteSlideWithDelay(Math.min(SUITE_SLIDES.length - 1, activeSuiteSlide + 1), 1000)}
-              >
-                Next &rarr;
-              </button>
-            </div>
-            <div className="lp-suite-hint">
-              <span>Scroll down to advance slides &bull; 1-sec deliberate study hold &bull; Continues to Market Pulse below &darr;</span>
+
+            <div className="lp-suite-bottom-row">
+              {/* Active Slide Counter */}
+              <div className="lp-suite-counter">
+                <span className="lp-suite-counter-num">0{activeSuiteSlide + 1}</span>
+                <span className="lp-suite-counter-sep">/</span>
+                <span className="lp-suite-counter-total">0{SUITE_SHOWCASE_DATA.length}</span>
+              </div>
+
+              {/* Step Navigation Dots */}
+              <div className="lp-suite-dots" role="tablist" aria-label="Slide Selector">
+                {SUITE_SLIDES.map((s, idx) => (
+                  <button
+                    key={s.id}
+                    role="tab"
+                    aria-selected={activeSuiteSlide === idx}
+                    className={'lp-suite-dot ' + (activeSuiteSlide === idx ? 'active' : '')}
+                    onClick={() => goToSlide(idx, true)}
+                    aria-label={`Jump to ${s.title}`}
+                    title={s.title}
+                  />
+                ))}
+              </div>
+
+              {/* Storytelling Status Hint & Prev/Next Arrows */}
+              <div className="lp-suite-controls-right">
+                <div className="lp-suite-hint">
+                  {activeSuiteSlide === 0 ? (
+                    <span>Scroll down or press &darr; for next slide</span>
+                  ) : activeSuiteSlide === SUITE_SHOWCASE_DATA.length - 1 ? (
+                    <span>Scroll down to continue to Markets &darr;</span>
+                  ) : (
+                    <span>Scroll or use arrow keys &uarr; &darr;</span>
+                  )}
+                </div>
+
+                <div className="lp-suite-arrows">
+                  <button
+                    className="lp-suite-arrow-btn"
+                    disabled={activeSuiteSlide === 0}
+                    onClick={() => goToSlide(activeSuiteSlide - 1, true)}
+                    aria-label="Previous slide"
+                  >
+                    &larr; Prev
+                  </button>
+                  <button
+                    className="lp-suite-arrow-btn"
+                    disabled={activeSuiteSlide === SUITE_SHOWCASE_DATA.length - 1}
+                    onClick={() => goToSlide(activeSuiteSlide + 1, true)}
+                    aria-label="Next slide"
+                  >
+                    Next &rarr;
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 

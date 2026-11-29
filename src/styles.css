@@ -9014,25 +9014,28 @@ body {
 
 .lp-suite-outer {
   position: relative;
-  height: 300vh;
+  height: 400vh;
   background: #ffffff;
 }
 
 .lp-suite-sticky {
   position: sticky;
-  top: 80px;
-  height: calc(100vh - 90px);
-  max-height: 880px;
-  min-height: 640px;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   background: linear-gradient(180deg, #FFFFFF 0%, #FAFAFD 100%);
   border-top: 1px solid #ECECF2;
   border-bottom: 1px solid #ECECF2;
-  padding: 10px 0 8px;
+  padding: 16px 0 14px;
   box-sizing: border-box;
   overflow: hidden;
+  z-index: 20;
 }
 
 .lp-suite-hd {
@@ -9205,7 +9208,7 @@ body {
   display: flex;
   width: 100%;
   height: 100%;
-  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
 }
 
@@ -9223,6 +9226,80 @@ body {
   justify-content: center;
   align-items: center;
   overflow: hidden;
+  opacity: 0.18;
+  transform: scale(0.92);
+  filter: blur(1.5px);
+  transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), filter 0.55s ease;
+  pointer-events: none;
+}
+
+.lp-suite-slide.is-active {
+  opacity: 1 !important;
+  transform: scale(1) !important;
+  filter: blur(0px) !important;
+  pointer-events: auto !important;
+}
+
+/* Staggered Entrance Animations for Text Side */
+.lp-suite-slide.is-active .lp-showcase-header {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.5s ease 0.1s, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.1s;
+}
+
+.lp-suite-slide:not(.is-active) .lp-showcase-header {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.lp-suite-slide.is-active .lp-showcase-point.pt-stagger-1 {
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 0.5s ease 0.18s, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.18s;
+}
+
+.lp-suite-slide.is-active .lp-showcase-point.pt-stagger-2 {
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 0.5s ease 0.26s, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.26s;
+}
+
+.lp-suite-slide.is-active .lp-showcase-point.pt-stagger-3 {
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 0.5s ease 0.34s, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.34s;
+}
+
+.lp-suite-slide:not(.is-active) .lp-showcase-point {
+  opacity: 0;
+  transform: translateX(-24px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.lp-suite-slide.is-active .lp-showcase-footer {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.5s ease 0.42s, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.42s;
+}
+
+.lp-suite-slide:not(.is-active) .lp-showcase-footer {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+/* Staggered Entrance Animations for Image Side */
+.lp-suite-slide.is-active .lp-showcase-svg-card {
+  opacity: 1;
+  transform: scale(1) translateX(0);
+  transition: opacity 0.65s ease 0.15s, transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+}
+
+.lp-suite-slide:not(.is-active) .lp-showcase-svg-card {
+  opacity: 0;
+  transform: scale(0.88) translateX(36px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
 .lp-suite-slide .lp-wrap {
@@ -9622,11 +9699,63 @@ body {
 
 .lp-suite-bottom-nav {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   padding-top: 10px;
   border-top: 1px solid #ECECF2;
   flex-shrink: 0;
+  width: 100%;
+}
+
+.lp-suite-bottom-progress-track {
+  width: 100%;
+  height: 4px;
+  background: #E5E7EB;
+  border-radius: 9999px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.lp-suite-bottom-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6E52FA 0%, #00B386 100%);
+  border-radius: 9999px;
+  transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 0 10px rgba(110, 82, 250, 0.35);
+}
+
+.lp-suite-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+
+.lp-suite-counter {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #171717;
+  flex-shrink: 0;
+}
+
+.lp-suite-counter-num {
+  font-size: 16px;
+  font-weight: 800;
+  color: #6E52FA;
+}
+
+.lp-suite-counter-sep {
+  color: #CBD5E1;
+  font-weight: 400;
+}
+
+.lp-suite-counter-total {
+  color: #64748B;
+  font-size: 13px;
 }
 
 .lp-suite-dots {
@@ -9649,6 +9778,13 @@ body {
 .lp-suite-dot.active {
   background: #6E52FA;
   width: 24px;
+}
+
+.lp-suite-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
 }
 
 .lp-suite-arrows {
@@ -9685,20 +9821,38 @@ body {
   color: #737373;
 }
 
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+  .lp-suite-track,
+  .lp-suite-slide,
+  .lp-showcase-header,
+  .lp-showcase-point,
+  .lp-showcase-footer,
+  .lp-showcase-svg-card,
+  .lp-suite-bottom-progress-fill {
+    transition: none !important;
+    transform: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+  }
+}
+
 @media (max-width: 1024px) {
   .lp-suite-outer {
-    height: auto !important;
+    height: 400vh !important;
     min-height: auto !important;
-    padding: 32px 0 40px !important;
-    overflow: hidden !important;
+    padding: 0 !important;
+    overflow: visible !important;
   }
 
   .lp-suite-sticky {
-    position: static !important;
-    height: auto !important;
+    position: sticky !important;
+    top: 0 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
     max-height: none !important;
     overflow: hidden !important;
-    padding: 0 !important;
+    padding: 12px 0 10px !important;
   }
 
   .lp-suite-stage {
@@ -9712,8 +9866,8 @@ body {
     display: flex !important;
     gap: 0 !important;
     padding: 0 !important;
-    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    align-items: stretch;
+    transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    align-items: center !important;
   }
 
   .lp-suite-slide {
@@ -9721,14 +9875,14 @@ body {
     min-width: 100% !important;
     max-width: 100% !important;
     flex: 0 0 100% !important;
-    height: auto !important;
+    height: 100% !important;
     min-height: auto !important;
     max-height: none !important;
-    overflow: visible !important;
+    overflow: hidden !important;
     border-radius: 0 !important;
     background: transparent !important;
     border: none !important;
-    padding: 8px 0 !important;
+    padding: 0 !important;
     box-sizing: border-box !important;
   }
 
@@ -9736,8 +9890,17 @@ body {
     padding: 0 16px !important;
   }
 
-  .lp-suite-hint {
-    display: none;
+  .lp-showcase-card,
+  .lp-ecosystem-showcase {
+    grid-template-columns: 1fr 0.8fr !important;
+    gap: 20px !important;
+    padding: 18px 22px !important;
+    max-height: calc(100dvh - 130px) !important;
+    min-height: auto !important;
+  }
+
+  .lp-showcase-svg {
+    max-height: 220px !important;
   }
 
   .lp-suite-hd-bar {
@@ -9772,6 +9935,64 @@ body {
   .lp-suite-active-title {
     font-size: 13px;
   }
+}
+
+@media (max-width: 640px) {
+  .lp-suite-outer {
+    height: 350vh !important;
+  }
+
+  .lp-suite-sticky {
+    padding: 8px 0 8px !important;
+  }
+
+  .lp-showcase-card,
+  .lp-ecosystem-showcase {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+    padding: 12px 14px !important;
+    max-height: calc(100dvh - 110px) !important;
+    overflow-y: auto !important;
+  }
+
+  .lp-showcase-media {
+    order: -1 !important;
+    margin-bottom: 2px !important;
+  }
+
+  .lp-showcase-svg {
+    max-height: 110px !important;
+  }
+
+  .lp-showcase-h2 {
+    font-size: 18px !important;
+  }
+
+  .lp-showcase-sub {
+    font-size: 12px !important;
+  }
+
+  .lp-showcase-point {
+    padding: 6px 10px !important;
+    gap: 8px !important;
+  }
+
+  .lp-showcase-pt-title {
+    font-size: 12.5px !important;
+  }
+
+  .lp-showcase-pt-desc {
+    font-size: 11px !important;
+  }
+
+  .lp-suite-hint {
+    display: none !important;
+  }
+
+  .lp-suite-bottom-row {
+    gap: 8px !important;
+  }
+}
 
   .lp-showcase-card,
   .lp-ecosystem-showcase {
