@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, go } from '../lib/router.jsx';
 import {
   useAuth,
@@ -44,12 +44,15 @@ export default function AuthPage({ mode = 'login' }) {
   const [showPw, setShowPw] = useState(false);
   const [agree, setAgree] = useState(true);
 
-  // Signup OTP step management (step 1: input, step 2: dual verify)
-  const [signupStep, setSignupStep] = useState(1);
+  // Sequential Stage Management:
+  // stage 1: Email & Name Registration Input (Front)
+  // stage 2: Email OTP Verification
+  // stage 3: Mandatory Mobile Number & SMS OTP Verification
+  const [stage, setStage] = useState(1);
   const [emailOtp, setEmailOtp] = useState('');
   const [phoneOtp, setPhoneOtp] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
-  const [phoneVerified, setPhoneVerified] = useState(false);
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
 
   // Login Phone OTP state
   const [loginPhone, setLoginPhone] = useState('');
@@ -68,6 +71,7 @@ export default function AuthPage({ mode = 'login' }) {
   // Sync tab with prop
   useEffect(() => {
     setTab(mode === 'signup' ? 'signup' : 'login');
+    setStage(1);
     setErr('');
     setInfo('');
   }, [mode]);
@@ -99,10 +103,21 @@ export default function AuthPage({ mode = 'login' }) {
     return () => clearInterval(timer);
   }, []);
 
-  // Redirect to dashboard if already logged in
+  // If already logged in and mobile is verified, redirect to dashboard.
+  // If logged in via Google/Email without mobile verification, redirect to stage 3!
   useEffect(() => {
     if (user) {
-      go('/dashboard');
+      if (user.phoneVerified) {
+        go('/dashboard');
+      } else {
+        // Direct user to mandatory mobile verification stage
+        setTab('signup');
+        setStage(3);
+        if (user.name) setName(user.name);
+        if (user.email) setEmail(user.email);
+        setEmailVerified(true);
+        setInfo('Your email is verified. Please complete your mandatory mobile verification.');
+      }
     }
   }, [user]);
 
@@ -114,7 +129,17 @@ export default function AuthPage({ mode = 'login' }) {
     try {
       const res = await loginWithGoogle();
       if (res.ok) {
-        go('/dashboard');
+        if (res.user.phoneVerified) {
+          go('/dashboard');
+        } else {
+          // Redirect immediately to mandatory mobile verification
+          setTab('signup');
+          setStage(3);
+          setName(res.user.name || '');
+          setEmail(res.user.email || '');
+          setEmailVerified(true);
+          setInfo('Gmail confirmed. Please verify your mandatory mobile number to continue.');
+        }
       } else {
         setErr(res.msg || 'Google sign-in could not be completed.');
       }
@@ -185,7 +210,15 @@ export default function AuthPage({ mode = 'login' }) {
     try {
       const r = await login(email, password);
       if (r.ok) {
-        go('/dashboard');
+        if (r.user.phoneVerified) {
+          go('/dashboard');
+        } else {
+          // If phone is not verified, redirect to mandatory mobile stage
+          setTab('signup');
+          setStage(3);
+          setEmailVerified(true);
+          setInfo('Please verify your mandatory mobile number to continue.');
+        }
       } else {
         setErr(r.msg || 'Invalid email or password.');
       }
@@ -196,12 +229,19 @@ export default function AuthPage({ mode = 'login' }) {
     }
   };
 
-  // ── 4. Sign-Up: Step 1 -> Send Dual OTPs (Email & Phone) ───────────
-  const handleStartSignup = async (e) => {
+  // ── 4. Sign-Up STAGE 1: Submit Name & Email -> Send Email OTP ──────
+  const handleStartEmailVerification = async (e) => {
     if (e) e.preventDefault();
-    const val = validateSignupFields({ name, email, phone, password });
-    if (!val.ok) {
-      setErr(val.msg);
+    if (!name || name.trim().length < 2) {
+      setErr('Please enter your full name.');
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      setErr('Please enter a valid email address.');
+      return;
+    }
+    if (password && password.length < 8) {
+      setErr('Password must be at least 8 characters.');
       return;
     }
     if (!agree) {
@@ -214,31 +254,24 @@ export default function AuthPage({ mode = 'login' }) {
     setInfo('');
 
     try {
-      // Dispatch both Email & Phone SMS OTPs in parallel
-      const [emailRes, phoneRes] = await Promise.all([
-        sendEmailOtp(email),
-        sendPhoneOtp(phone, 'recaptcha-container')
-      ]);
-
-      if (!emailRes.ok && !phoneRes.ok) {
-        setErr(emailRes.msg || phoneRes.msg || 'Failed to dispatch verification codes.');
-        setLoading(false);
-        return;
+      const emailRes = await sendEmailOtp(email);
+      if (emailRes.ok) {
+        setStage(2); // Advance to Email OTP verification stage
+        setEmailResendTimer(30);
+        setInfo(`Verification code dispatched to ${email}.`);
+      } else {
+        setErr(emailRes.msg || 'Failed to dispatch email verification code.');
       }
-
-      setSignupStep(2);
-      setEmailResendTimer(30);
-      setPhoneResendTimer(30);
-      setInfo('Verification codes sent to both your email and phone number.');
     } catch (ex) {
-      setErr(ex.message || 'Could not initiate OTP verification.');
+      setErr(ex.message || 'Could not initiate email OTP.');
     } finally {
       setLoading(false);
     }
   };
 
-  // ── 5. Sign-Up: Step 2 -> Verify Email OTP ─────────────────────────
-  const handleVerifyEmail = async () => {
+  // ── 5. Sign-Up STAGE 2: Verify Email OTP -> Redirect to Mobile Stage ──
+  const handleVerifyEmailOtp = async (e) => {
+    if (e) e.preventDefault();
     if (!emailOtp || emailOtp.trim().length !== 6) {
       setErr('Enter the 6-digit code received on your email.');
       return;
@@ -249,7 +282,18 @@ export default function AuthPage({ mode = 'login' }) {
       const r = await verifyEmailOtp(email, emailOtp);
       if (r.ok) {
         setEmailVerified(true);
-        setInfo('Email address verified successfully.');
+        // Sequential redirect: Email is verified -> Immediately redirect to Mobile verification!
+        setStage(3);
+        setInfo('Email verified successfully! Now complete mandatory mobile verification.');
+        // Auto-dispatch SMS if phone number was prefilled
+        if (phone && phone.length === 10) {
+          sendPhoneOtp(phone, 'recaptcha-container').then((pRes) => {
+            if (pRes.ok) {
+              setPhoneOtpSent(true);
+              setPhoneResendTimer(30);
+            }
+          });
+        }
       } else {
         setErr(r.msg || 'Invalid email verification code.');
       }
@@ -260,8 +304,35 @@ export default function AuthPage({ mode = 'login' }) {
     }
   };
 
-  // ── 6. Sign-Up: Step 2 -> Verify Phone OTP ─────────────────────────
-  const handleVerifyPhone = async () => {
+  // ── 6. Sign-Up STAGE 3: Send Mobile SMS OTP ─────────────────────────
+  const handleSendMobileOtp = async (e) => {
+    if (e) e.preventDefault();
+    if (!phone || phone.length < 10) {
+      setErr('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    setLoading(true);
+    setErr('');
+    setInfo('');
+    try {
+      const r = await sendPhoneOtp(phone, 'recaptcha-container');
+      if (r.ok) {
+        setPhoneOtpSent(true);
+        setPhoneResendTimer(30);
+        setInfo(r.msg || `SMS verification code sent to +91 ${phone}.`);
+      } else {
+        setErr(r.msg || 'Could not send SMS code.');
+      }
+    } catch (ex) {
+      setErr(ex.message || 'Error sending mobile verification code.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ── 7. Sign-Up STAGE 3: Verify Mobile SMS OTP & Complete ───────────
+  const handleVerifyMobileAndComplete = async (e) => {
+    if (e) e.preventDefault();
     if (!phoneOtp || phoneOtp.trim().length !== 6) {
       setErr('Enter the 6-digit SMS code received on your mobile.');
       return;
@@ -269,38 +340,20 @@ export default function AuthPage({ mode = 'login' }) {
     setLoading(true);
     setErr('');
     try {
-      const r = await verifyPhoneOtp(phoneOtp, phone);
-      if (r.ok) {
-        setPhoneVerified(true);
-        setInfo('Mobile phone verified successfully.');
+      const v = await verifyPhoneOtp(phoneOtp, phone);
+      if (v.ok) {
+        // Finalize account with both Email and Mobile verified!
+        const r = await completeVerifiedSignup({ name, email, phone, password });
+        if (r.ok) {
+          go('/dashboard');
+        } else {
+          setErr(r.msg || 'Could not finalize account registration.');
+        }
       } else {
-        setErr(r.msg || 'Invalid phone SMS code.');
-      }
-    } catch (e) {
-      setErr('Error verifying phone code.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ── 7. Sign-Up: Complete Verified Registration ─────────────────────
-  const handleCompleteRegistration = async (e) => {
-    if (e) e.preventDefault();
-    if (!emailVerified || !phoneVerified) {
-      setErr('Both email and phone number OTP verification are mandatory.');
-      return;
-    }
-    setLoading(true);
-    setErr('');
-    try {
-      const r = await completeVerifiedSignup({ name, email, phone, password });
-      if (r.ok) {
-        go('/dashboard');
-      } else {
-        setErr(r.msg || 'Could not finalize account registration.');
+        setErr(v.msg || 'Invalid phone verification code.');
       }
     } catch (ex) {
-      setErr(ex.message || 'Error completing registration.');
+      setErr(ex.message || 'Error completing mobile verification.');
     } finally {
       setLoading(false);
     }
@@ -340,7 +393,7 @@ export default function AuthPage({ mode = 'login' }) {
             </div>
             <div className="auth-perk-item">
               <FiCheckCircle className="auth-perk-icon" />
-              <span>Mandatory OTP security for email &amp; phone</span>
+              <span>Mandatory mobile phone verification security</span>
             </div>
             <div className="auth-perk-item">
               <FiCheckCircle className="auth-perk-icon" />
@@ -364,14 +417,14 @@ export default function AuthPage({ mode = 'login' }) {
             <Link
               to="/login"
               className={'auth-pill-item ' + (tab === 'login' ? 'active' : '')}
-              onClick={() => { setTab('login'); setSignupStep(1); setErr(''); setInfo(''); }}
+              onClick={() => { setTab('login'); setStage(1); setErr(''); setInfo(''); }}
             >
               Sign In
             </Link>
             <Link
               to="/signup"
               className={'auth-pill-item ' + (tab === 'signup' ? 'active' : '')}
-              onClick={() => { setTab('signup'); setSignupStep(1); setErr(''); setInfo(''); }}
+              onClick={() => { setTab('signup'); setStage(1); setErr(''); setInfo(''); }}
             >
               Open Account
             </Link>
@@ -380,14 +433,22 @@ export default function AuthPage({ mode = 'login' }) {
           {/* Header Title */}
           <div style={{ textAlign: 'center', margin: '10px 0 12px' }}>
             <h2 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 4px' }}>
-              {tab === 'login' ? 'Welcome Back' : signupStep === 1 ? 'Create Free Account' : 'Verify Email & Mobile'}
+              {tab === 'login'
+                ? 'Welcome Back'
+                : stage === 1
+                ? 'Create Free Account'
+                : stage === 2
+                ? 'Verify Email Address'
+                : 'Mandatory Mobile Verification'}
             </h2>
             <p className="mut sm" style={{ margin: 0, fontSize: 12.5 }}>
               {tab === 'login'
                 ? 'Sign in via Google, Mobile OTP, or Email'
-                : signupStep === 1
+                : stage === 1
                 ? '₹10,00,000 virtual balance · Zero financial risk'
-                : 'Mandatory 6-digit OTP verification for both channels'}
+                : stage === 2
+                ? 'Enter the 6-digit verification code sent to your email'
+                : 'Mobile number verification is mandatory before trading'}
             </p>
           </div>
 
@@ -590,7 +651,7 @@ export default function AuthPage({ mode = 'login' }) {
                 <Link
                   to="/signup"
                   style={{ color: '#6E52FA', fontWeight: 600, fontSize: 13 }}
-                  onClick={() => { setTab('signup'); setSignupStep(1); setErr(''); setInfo(''); }}
+                  onClick={() => { setTab('signup'); setStage(1); setErr(''); setInfo(''); }}
                 >
                   Open Free Account
                 </Link>
@@ -599,14 +660,34 @@ export default function AuthPage({ mode = 'login' }) {
           )}
 
           {/* ═══════════════════════════════════════════════════════════
-              TAB 2: OPEN ACCOUNT (MANDATORY EMAIL & PHONE OTP)
+              TAB 2: OPEN ACCOUNT (SEQUENTIAL: EMAIL -> MOBILE OTP)
               ═══════════════════════════════════════════════════════════ */}
           {tab === 'signup' && (
             <div className="auth-form-body">
-              {/* STEP 1: Registration Details */}
-              {signupStep === 1 && (
+              {/* Sequential Wizard Flow Indicator */}
+              <div className="auth-step-wizard">
+                <div className={'auth-wizard-node ' + (stage === 1 ? 'active' : stage > 1 ? 'done' : '')}>
+                  {stage > 1 ? <FiCheck size={12} /> : <span>1</span>}
+                  <span>Email</span>
+                </div>
+                <span className="auth-wizard-sep">&rarr;</span>
+                <div className={'auth-wizard-node ' + (stage === 2 ? 'active' : stage > 2 ? 'done' : '')}>
+                  {stage > 2 ? <FiCheck size={12} /> : <span>2</span>}
+                  <span>Verify Email</span>
+                </div>
+                <span className="auth-wizard-sep">&rarr;</span>
+                <div className={'auth-wizard-node ' + (stage === 3 ? 'active' : '')}>
+                  <span>3</span>
+                  <span>Mobile OTP</span>
+                </div>
+              </div>
+
+              {/* ──────────────────────────────────────────────────────
+                  STAGE 1: IN FRONT SHOW EMAIL & BASIC DETAILS
+                  ────────────────────────────────────────────────────── */}
+              {stage === 1 && (
                 <div>
-                  {/* Google Quick Sign-Up */}
+                  {/* Google Quick Sign-Up (Google verifies email -> jumps to mobile) */}
                   <button
                     type="button"
                     className="auth-google-btn"
@@ -618,10 +699,10 @@ export default function AuthPage({ mode = 'login' }) {
                   </button>
 
                   <div className="auth-divider">
-                    <span>OR REGISTER WITH EMAIL &amp; PHONE OTP</span>
+                    <span>OR REGISTER WITH EMAIL ADDRESS</span>
                   </div>
 
-                  <form onSubmit={handleStartSignup}>
+                  <form onSubmit={handleStartEmailVerification}>
                     <div className="field" style={{ marginBottom: 10 }}>
                       <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
                         Full Name
@@ -641,7 +722,7 @@ export default function AuthPage({ mode = 'login' }) {
 
                     <div className="field" style={{ marginBottom: 10 }}>
                       <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
-                        Email Address <span style={{ color: '#dc2626' }}>*</span> (OTP required)
+                        Email Address <span style={{ color: '#dc2626' }}>*</span> (OTP verification)
                       </label>
                       <div className="auth-input-wrapper">
                         <FiMail className="input-icon" />
@@ -652,24 +733,6 @@ export default function AuthPage({ mode = 'login' }) {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           autoComplete="email"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="field" style={{ marginBottom: 10 }}>
-                      <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
-                        Mobile Number <span style={{ color: '#dc2626' }}>*</span> (SMS OTP required)
-                      </label>
-                      <div className="auth-input-wrapper auth-phone-wrapper">
-                        <span className="input-prefix-tag">+91</span>
-                        <input
-                          type="tel"
-                          required
-                          maxLength={10}
-                          placeholder="9876543210"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                          autoComplete="tel"
                         />
                       </div>
                     </div>
@@ -722,182 +785,192 @@ export default function AuthPage({ mode = 'login' }) {
                       {loading ? (
                         <span className="auth-btn-loading-wrap">
                           <FiRefreshCw className="spin" size={14} style={{ marginRight: 6 }} />
-                          <span>Dispatching Verification OTPs...</span>
+                          <span>Dispatching Email OTP...</span>
                         </span>
                       ) : (
-                        <>Send Verification OTPs <FiArrowRight size={14} /></>
+                        <>Verify Email Address <FiArrowRight size={14} /></>
                       )}
                     </button>
                   </form>
                 </div>
               )}
 
-              {/* STEP 2: Dual OTP Verification Screen */}
-              {signupStep === 2 && (
+              {/* ──────────────────────────────────────────────────────
+                  STAGE 2: EMAIL OTP VERIFICATION
+                  ────────────────────────────────────────────────────── */}
+              {stage === 2 && (
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <div className="auth-step-pill">
-                      <span>Step 2: Mandatory OTP Verification</span>
+                      <span>Step 1: Email Verification</span>
                     </div>
                     <button
                       type="button"
                       style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
-                      onClick={() => { setSignupStep(1); setErr(''); setInfo(''); }}
+                      onClick={() => { setStage(1); setErr(''); setInfo(''); }}
                     >
-                      <FiArrowLeft size={13} /> Edit Details
+                      <FiArrowLeft size={13} /> Change Email
                     </button>
                   </div>
 
-                  <div className="auth-dual-otp-box">
-                    {/* SECTION 1: EMAIL OTP */}
-                    <div className="auth-otp-sec">
-                      <div className="auth-otp-header">
-                        <span className="auth-otp-title">
-                          <FiMail size={14} color="#6E52FA" /> Email Verification
-                        </span>
-                        {emailVerified ? (
-                          <span className="auth-status-badge verified">
-                            <FiCheck size={12} /> Verified
-                          </span>
-                        ) : (
-                          <span className="auth-status-badge pending">Pending OTP</span>
-                        )}
-                      </div>
-                      <p className="mut sm" style={{ margin: '0 0 6px', fontSize: 11.5 }}>
-                        Sent to <b>{email}</b>
-                      </p>
+                  <form onSubmit={handleVerifyEmailOtp} className="auth-dual-otp-box" style={{ padding: '16px' }}>
+                    <div className="auth-otp-header">
+                      <span className="auth-otp-title">
+                        <FiMail size={14} color="#6E52FA" /> Enter Email Verification Code
+                      </span>
+                    </div>
+                    <p className="mut sm" style={{ margin: '0 0 10px', fontSize: 12 }}>
+                      We sent a 6-digit verification code to <b>{email}</b>.
+                    </p>
 
-                      {!emailVerified ? (
-                        <div>
-                          <div className="auth-otp-row">
-                            <div className="auth-input-wrapper">
-                              <input
-                                type="text"
-                                maxLength={6}
-                                className="auth-otp-input"
-                                placeholder="••••••"
-                                value={emailOtp}
-                                onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              className="auth-otp-action-btn pri"
-                              disabled={loading || emailOtp.length !== 6}
-                              onClick={handleVerifyEmail}
-                            >
-                              Verify
-                            </button>
-                          </div>
-                          <div className="auth-resend-row">
-                            <button
-                              type="button"
-                              className="auth-resend-link"
-                              disabled={emailResendTimer > 0 || loading}
-                              onClick={async () => {
-                                setLoading(true);
-                                const res = await sendEmailOtp(email);
-                                setLoading(false);
-                                if (res.ok) {
-                                  setEmailResendTimer(30);
-                                  setInfo(res.msg);
-                                } else setErr(res.msg);
-                              }}
-                            >
-                              {emailResendTimer > 0 ? `Resend email code in ${emailResendTimer}s` : 'Resend Email Code'}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div style={{ color: '#059669', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <FiCheckCircle size={14} /> Email confirmed
-                        </div>
-                      )}
+                    <div className="field" style={{ marginBottom: 12 }}>
+                      <div className="auth-input-wrapper">
+                        <input
+                          type="text"
+                          required
+                          maxLength={6}
+                          className="auth-otp-input email-otp-input"
+                          placeholder="••••••"
+                          value={emailOtp}
+                          onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
+                          autoFocus
+                        />
+                      </div>
+                      <div className="auth-resend-row">
+                        <button
+                          type="button"
+                          className="auth-resend-link"
+                          disabled={emailResendTimer > 0 || loading}
+                          onClick={async () => {
+                            setLoading(true);
+                            const res = await sendEmailOtp(email);
+                            setLoading(false);
+                            if (res.ok) {
+                              setEmailResendTimer(30);
+                              setInfo(res.msg);
+                            } else setErr(res.msg);
+                          }}
+                        >
+                          {emailResendTimer > 0 ? `Resend code in ${emailResendTimer}s` : 'Resend Email Code'}
+                        </button>
+                      </div>
                     </div>
 
-                    {/* SECTION 2: PHONE SMS OTP */}
-                    <div className="auth-otp-sec">
-                      <div className="auth-otp-header">
-                        <span className="auth-otp-title">
-                          <FiPhone size={14} color="#6E52FA" /> Mobile SMS Verification
-                        </span>
-                        {phoneVerified ? (
-                          <span className="auth-status-badge verified">
-                            <FiCheck size={12} /> Verified
-                          </span>
-                        ) : (
-                          <span className="auth-status-badge pending">Pending OTP</span>
-                        )}
-                      </div>
-                      <p className="mut sm" style={{ margin: '0 0 6px', fontSize: 11.5 }}>
-                        Sent to <b>+91 {phone}</b>
-                      </p>
+                    <button
+                      type="submit"
+                      className="btn big pri auth-submit-btn"
+                      style={{ width: '100%' }}
+                      disabled={loading || emailOtp.length !== 6}
+                    >
+                      {loading ? 'Verifying Email...' : <>Verify Email &amp; Proceed to Mobile <FiArrowRight size={14} /></>}
+                    </button>
+                  </form>
+                </div>
+              )}
 
-                      {!phoneVerified ? (
-                        <div>
-                          <div className="auth-otp-row">
-                            <div className="auth-input-wrapper">
-                              <input
-                                type="text"
-                                maxLength={6}
-                                className="auth-otp-input"
-                                placeholder="••••••"
-                                value={phoneOtp}
-                                onChange={(e) => setPhoneOtp(e.target.value.replace(/\D/g, ''))}
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              className="auth-otp-action-btn pri"
-                              disabled={loading || phoneOtp.length !== 6}
-                              onClick={handleVerifyPhone}
-                            >
-                              Verify
-                            </button>
-                          </div>
-                          <div className="auth-resend-row">
-                            <button
-                              type="button"
-                              className="auth-resend-link"
-                              disabled={phoneResendTimer > 0 || loading}
-                              onClick={async () => {
-                                setLoading(true);
-                                const res = await sendPhoneOtp(phone, 'recaptcha-container');
-                                setLoading(false);
-                                if (res.ok) {
-                                  setPhoneResendTimer(30);
-                                  setInfo(res.msg);
-                                } else setErr(res.msg);
-                              }}
-                            >
-                              {phoneResendTimer > 0 ? `Resend SMS in ${phoneResendTimer}s` : 'Resend SMS Code'}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div style={{ color: '#059669', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <FiCheckCircle size={14} /> Mobile confirmed
-                        </div>
-                      )}
-                    </div>
+              {/* ──────────────────────────────────────────────────────
+                  STAGE 3: MANDATORY MOBILE NUMBER VERIFICATION
+                  ────────────────────────────────────────────────────── */}
+              {stage === 3 && (
+                <div>
+                  {/* Verified Email Banner */}
+                  <div className="auth-verified-chip">
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <FiCheckCircle size={14} color="#059669" />
+                      <span>Email Verified: <b>{email}</b></span>
+                    </span>
+                    <span className="auth-status-badge verified">Verified</span>
                   </div>
 
-                  {/* Complete Button */}
-                  <button
-                    type="button"
-                    className="btn big pri auth-submit-btn"
-                    style={{ width: '100%', marginBottom: 10 }}
-                    disabled={loading || !emailVerified || !phoneVerified}
-                    onClick={handleCompleteRegistration}
-                  >
-                    {loading ? (
-                      'Finalizing Account...'
-                    ) : emailVerified && phoneVerified ? (
-                      <>Enter Fiona Trading Desk <FiArrowRight size={14} /></>
-                    ) : (
-                      'Verify Both OTPs to Continue'
-                    )}
-                  </button>
+                  <div className="auth-step-pill" style={{ marginBottom: 10 }}>
+                    <span>Step 2: Mandatory Mobile Verification</span>
+                  </div>
+
+                  {!phoneOtpSent ? (
+                    <form onSubmit={handleSendMobileOtp}>
+                      <div className="field" style={{ marginBottom: 12 }}>
+                        <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
+                          Mobile Number <span style={{ color: '#dc2626' }}>*</span> (Mandatory SMS OTP)
+                        </label>
+                        <div className="auth-input-wrapper auth-phone-wrapper">
+                          <span className="input-prefix-tag">+91</span>
+                          <input
+                            type="tel"
+                            required
+                            maxLength={10}
+                            placeholder="9876543210"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                            autoComplete="tel"
+                            autoFocus
+                          />
+                        </div>
+                        <span className="mut sm" style={{ display: 'block', marginTop: 4, fontSize: 11.5 }}>
+                          A 6-digit SMS verification code will be sent to your mobile.
+                        </span>
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="btn big pri auth-submit-btn"
+                        style={{ width: '100%', marginBottom: 10 }}
+                        disabled={loading || phone.length < 10}
+                      >
+                        {loading ? 'Sending SMS Code...' : <>Send Mobile SMS OTP <FiArrowRight size={14} /></>}
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleVerifyMobileAndComplete}>
+                      <div className="field" style={{ marginBottom: 12 }}>
+                        <div className="row between" style={{ marginBottom: 4 }}>
+                          <label className="sm" style={{ fontWeight: 600, color: '#334155', fontSize: 13 }}>
+                            Enter 6-Digit Mobile SMS Code
+                          </label>
+                          <span className="sm mut" style={{ fontSize: 11.5 }}>
+                            Sent to +91 {phone}
+                          </span>
+                        </div>
+                        <div className="auth-input-wrapper">
+                          <input
+                            type="text"
+                            required
+                            maxLength={6}
+                            className="auth-otp-input phone-otp-input"
+                            placeholder="••••••"
+                            value={phoneOtp}
+                            onChange={(e) => setPhoneOtp(e.target.value.replace(/\D/g, ''))}
+                            autoFocus
+                          />
+                        </div>
+                        <div className="auth-resend-row">
+                          <button
+                            type="button"
+                            className="auth-resend-link"
+                            disabled={phoneResendTimer > 0 || loading}
+                            onClick={handleSendMobileOtp}
+                          >
+                            {phoneResendTimer > 0 ? `Resend SMS in ${phoneResendTimer}s` : 'Resend Mobile SMS'}
+                          </button>
+                          <button
+                            type="button"
+                            style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 11.5, cursor: 'pointer' }}
+                            onClick={() => { setPhoneOtpSent(false); setPhoneOtp(''); }}
+                          >
+                            Change Number
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="btn big pri auth-submit-btn"
+                        style={{ width: '100%', marginBottom: 10 }}
+                        disabled={loading || phoneOtp.length !== 6}
+                      >
+                        {loading ? 'Finalizing Account...' : <>Verify Mobile &amp; Access Trading Desk <FiArrowRight size={14} /></>}
+                      </button>
+                    </form>
+                  )}
                 </div>
               )}
 
@@ -906,7 +979,7 @@ export default function AuthPage({ mode = 'login' }) {
                 <Link
                   to="/login"
                   style={{ color: '#6E52FA', fontWeight: 600, fontSize: 13 }}
-                  onClick={() => { setTab('login'); setSignupStep(1); setErr(''); setInfo(''); }}
+                  onClick={() => { setTab('login'); setStage(1); setErr(''); setInfo(''); }}
                 >
                   Sign In
                 </Link>

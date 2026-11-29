@@ -129,8 +129,8 @@ export default function App() {
     return <NotFound />;
   }
 
-  // Protected Trading Desk Routes: Require active session
-  if (!user) {
+  // Protected Trading Desk Routes: Require active session and mandatory verified mobile number
+  if (!user || !user.phoneVerified) {
     go('/login');
     return <AuthPage mode="login" />;
   }

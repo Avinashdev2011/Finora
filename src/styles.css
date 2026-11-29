@@ -4190,6 +4190,58 @@ canvas.cv {
   line-height: 1.45;
 }
 
+.auth-step-wizard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.auth-wizard-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #f1f5f9;
+  transition: all 0.2s ease;
+}
+
+.auth-wizard-node.active {
+  background: rgba(110, 82, 250, 0.1);
+  color: #6E52FA;
+  border: 1px solid rgba(110, 82, 250, 0.25);
+}
+
+.auth-wizard-node.done {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.auth-wizard-sep {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.auth-verified-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #065f46;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
 /* ================================================================
    FIONA SIMPLE LIGHT COMMERCIAL FINTECH THEME
    Inspired by Zerodha & Groww clean light aesthetics.
