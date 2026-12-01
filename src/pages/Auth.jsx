@@ -8,6 +8,8 @@ import {
   verifyPhoneOtp,
   sendEmailOtp,
   verifyEmailOtp,
+  checkFirebaseEmailVerified,
+  resendFirebaseEmailVerification,
   loginWithPhoneOnly,
   completeVerifiedSignup,
   validateSignupFields,
@@ -49,6 +51,7 @@ export default function AuthPage({ mode = 'login' }) {
   // stage 2: Email OTP Verification
   // stage 3: Mandatory Mobile Number & SMS OTP Verification
   const [stage, setStage] = useState(1);
+  const [emailVerifyMode, setEmailVerifyMode] = useState('otp'); // 'otp' | 'firebase-link'
   const [emailOtp, setEmailOtp] = useState('');
   const [phoneOtp, setPhoneOtp] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
@@ -109,7 +112,7 @@ export default function AuthPage({ mode = 'login' }) {
     if (user) {
       if (user.phoneVerified) {
         go('/dashboard');
-      } else {
+      } else if (user.emailVerified) {
         // Direct user to mandatory mobile verification stage
         setTab('signup');
         setStage(3);
@@ -254,11 +257,18 @@ export default function AuthPage({ mode = 'login' }) {
     setInfo('');
 
     try {
-      const emailRes = await sendEmailOtp(email);
+      const emailRes = await sendEmailOtp(email, password, name);
       if (emailRes.ok) {
-        setStage(2); // Advance to Email OTP verification stage
-        setEmailResendTimer(30);
-        setInfo(`Verification code dispatched to ${email}.`);
+        if (emailRes.mode === 'firebase-already-verified') {
+          setEmailVerified(true);
+          setStage(3);
+          setInfo(emailRes.msg);
+        } else {
+          setEmailVerifyMode(emailRes.mode || 'otp');
+          setStage(2); // Advance to Email OTP verification stage
+          setEmailResendTimer(30);
+          setInfo(emailRes.msg || `Verification code dispatched to ${email}.`);
+        }
       } else {
         setErr(emailRes.msg || 'Failed to dispatch email verification code.');
       }
@@ -299,6 +309,25 @@ export default function AuthPage({ mode = 'login' }) {
       }
     } catch (e) {
       setErr('Error verifying email code.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCheckFirebaseEmail = async () => {
+    setLoading(true);
+    setErr('');
+    try {
+      const r = await checkFirebaseEmailVerified();
+      if (r.ok) {
+        setEmailVerified(true);
+        setStage(3);
+        setInfo('Email verified via Firebase! Now complete mandatory mobile verification.');
+      } else {
+        setErr(r.msg);
+      }
+    } catch (e) {
+      setErr('Could not verify email status.');
     } finally {
       setLoading(false);
     }
@@ -813,29 +842,27 @@ export default function AuthPage({ mode = 'login' }) {
                     </button>
                   </div>
 
-                  <form onSubmit={handleVerifyEmailOtp} className="auth-dual-otp-box" style={{ padding: '16px' }}>
-                    <div className="auth-otp-header">
-                      <span className="auth-otp-title">
-                        <FiMail size={14} color="#6E52FA" /> Enter Email Verification Code
-                      </span>
-                    </div>
-                    <p className="mut sm" style={{ margin: '0 0 10px', fontSize: 12 }}>
-                      We sent a 6-digit verification code to <b>{email}</b>.
-                    </p>
-
-                    <div className="field" style={{ marginBottom: 12 }}>
-                      <div className="auth-input-wrapper">
-                        <input
-                          type="text"
-                          required
-                          maxLength={6}
-                          className="auth-otp-input email-otp-input"
-                          placeholder="••••••"
-                          value={emailOtp}
-                          onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
-                          autoFocus
-                        />
+                  {emailVerifyMode === 'firebase-link' ? (
+                    <div className="auth-dual-otp-box" style={{ padding: '16px' }}>
+                      <div className="auth-otp-header">
+                        <span className="auth-otp-title">
+                          <FiMail size={14} color="#6E52FA" /> Click Verification Link in Email
+                        </span>
                       </div>
+                      <p className="mut sm" style={{ margin: '0 0 12px', fontSize: 12.5, lineHeight: 1.5 }}>
+                        Firebase sent a verification email to <b>{email}</b>. Click the link inside that email (check Spam/Promotions too), then press the button below.
+                      </p>
+
+                      <button
+                        type="button"
+                        className="btn big pri auth-submit-btn"
+                        style={{ width: '100%', marginBottom: 10 }}
+                        disabled={loading}
+                        onClick={handleCheckFirebaseEmail}
+                      >
+                        {loading ? 'Checking Verification...' : <>I&apos;ve Verified Email &rarr; Proceed to Mobile</>}
+                      </button>
+
                       <div className="auth-resend-row">
                         <button
                           type="button"
@@ -843,7 +870,7 @@ export default function AuthPage({ mode = 'login' }) {
                           disabled={emailResendTimer > 0 || loading}
                           onClick={async () => {
                             setLoading(true);
-                            const res = await sendEmailOtp(email);
+                            const res = await resendFirebaseEmailVerification();
                             setLoading(false);
                             if (res.ok) {
                               setEmailResendTimer(30);
@@ -851,20 +878,64 @@ export default function AuthPage({ mode = 'login' }) {
                             } else setErr(res.msg);
                           }}
                         >
-                          {emailResendTimer > 0 ? `Resend code in ${emailResendTimer}s` : 'Resend Email Code'}
+                          {emailResendTimer > 0 ? `Resend link in ${emailResendTimer}s` : 'Resend Verification Link'}
                         </button>
                       </div>
                     </div>
+                  ) : (
+                    <form onSubmit={handleVerifyEmailOtp} className="auth-dual-otp-box" style={{ padding: '16px' }}>
+                      <div className="auth-otp-header">
+                        <span className="auth-otp-title">
+                          <FiMail size={14} color="#6E52FA" /> Enter Email Verification Code
+                        </span>
+                      </div>
+                      <p className="mut sm" style={{ margin: '0 0 10px', fontSize: 12 }}>
+                        We sent a 6-digit verification code to <b>{email}</b>.
+                      </p>
 
-                    <button
-                      type="submit"
-                      className="btn big pri auth-submit-btn"
-                      style={{ width: '100%' }}
-                      disabled={loading || emailOtp.length !== 6}
-                    >
-                      {loading ? 'Verifying Email...' : <>Verify Email &amp; Proceed to Mobile <FiArrowRight size={14} /></>}
-                    </button>
-                  </form>
+                      <div className="field" style={{ marginBottom: 12 }}>
+                        <div className="auth-input-wrapper">
+                          <input
+                            type="text"
+                            required
+                            maxLength={6}
+                            className="auth-otp-input email-otp-input"
+                            placeholder="••••••"
+                            value={emailOtp}
+                            onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
+                            autoFocus
+                          />
+                        </div>
+                        <div className="auth-resend-row">
+                          <button
+                            type="button"
+                            className="auth-resend-link"
+                            disabled={emailResendTimer > 0 || loading}
+                            onClick={async () => {
+                              setLoading(true);
+                              const res = await sendEmailOtp(email, password, name);
+                              setLoading(false);
+                              if (res.ok) {
+                                setEmailResendTimer(30);
+                                setInfo(res.msg);
+                              } else setErr(res.msg);
+                            }}
+                          >
+                            {emailResendTimer > 0 ? `Resend code in ${emailResendTimer}s` : 'Resend Email Code'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="btn big pri auth-submit-btn"
+                        style={{ width: '100%' }}
+                        disabled={loading || emailOtp.length !== 6}
+                      >
+                        {loading ? 'Verifying Email...' : <>Verify Email &amp; Proceed to Mobile <FiArrowRight size={14} /></>}
+                      </button>
+                    </form>
+                  )}
                 </div>
               )}
 

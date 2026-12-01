@@ -7,6 +7,9 @@ import {
   signInWithPopup,
   signInWithPhoneNumber,
   RecaptchaVerifier,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
   fbSignOut,
   onAuthStateChanged,
   updateProfile
@@ -35,8 +38,8 @@ if (typeof window !== 'undefined' && !appInitialized) {
   appInitialized = true;
   try {
     onAuthStateChanged(auth, (fbUser) => {
-      if (fbUser) {
-        const cur = rd(SK, {});
+      if (fbUser && (fbUser.emailVerified || fbUser.phoneNumber)) {
+        const cur = rd(SK, {}) || {};
         const updated = {
           name: fbUser.displayName || cur.name || 'Trader',
           email: fbUser.email || cur.email || '',
@@ -202,7 +205,7 @@ export async function verifyPhoneOtp(code, phone) {
 }
 
 // ── 4. Email OTP Dispatch & Verification ───────────────────────────
-export async function sendEmailOtp(email) {
+export async function sendEmailOtp(email, password = '', name = '') {
   const norm = String(email || '').trim().toLowerCase();
   if (!okEmail(norm)) {
     return { ok: false, msg: 'Enter a valid email address.' };
@@ -212,13 +215,86 @@ export async function sendEmailOtp(email) {
     if (res.ok) {
       return {
         ok: true,
+        mode: 'otp',
+        delivered: !!res.delivered,
         devCode: res.devCode,
         msg: res.hint || `6-digit verification code sent to ${norm}.`
       };
     }
+
+    // Fallback to Firebase Email Verification link if OTP server is unreachable
+    if (res.unreachable && password) {
+      try {
+        let fbUser = null;
+        try {
+          const cred = await createUserWithEmailAndPassword(auth, norm, password);
+          fbUser = cred.user;
+          if (name) {
+            await updateProfile(fbUser, { displayName: name.trim() }).catch(() => {});
+          }
+        } catch (createErr) {
+          if (createErr.code === 'auth/email-already-in-use') {
+            const signInCred = await signInWithEmailAndPassword(auth, norm, password);
+            fbUser = signInCred.user;
+          } else {
+            throw createErr;
+          }
+        }
+
+        if (fbUser) {
+          if (fbUser.emailVerified) {
+            return {
+              ok: true,
+              mode: 'firebase-already-verified',
+              msg: 'Email already verified via Firebase.'
+            };
+          }
+          await sendEmailVerification(fbUser);
+          return {
+            ok: true,
+            mode: 'firebase-link',
+            msg: `Firebase verification link sent to ${norm}. Please click the link in your inbox.`
+          };
+        }
+      } catch (fbErr) {
+        if (fbErr.code === 'auth/operation-not-allowed') {
+          return {
+            ok: false,
+            msg: 'Verification server (port 8787) is offline. Start it with "npm run dev" or enable Email/Password sign-in in Firebase Console.'
+          };
+        }
+        return { ok: false, msg: fbErr.message || res.error };
+      }
+    }
+
     return { ok: false, msg: res.error || 'Failed to send email verification code.' };
   } catch (e) {
     return { ok: false, msg: 'Network error sending email code.' };
+  }
+}
+
+export async function checkFirebaseEmailVerified() {
+  const u = auth.currentUser;
+  if (!u) return { ok: false, msg: 'No active Firebase verification session. Please re-enter your email.' };
+  try {
+    await u.reload();
+    if (u.emailVerified) {
+      return { ok: true, verified: true, email: u.email };
+    }
+    return { ok: false, msg: 'Email is not verified yet. Please click the verification link in your inbox (check spam too) and try again.' };
+  } catch (e) {
+    return { ok: false, msg: e.message || 'Could not check Firebase verification status.' };
+  }
+}
+
+export async function resendFirebaseEmailVerification() {
+  const u = auth.currentUser;
+  if (!u) return { ok: false, msg: 'Session expired. Please go back and re-enter your email.' };
+  try {
+    await sendEmailVerification(u);
+    return { ok: true, msg: `Verification link re-sent to ${u.email}.` };
+  } catch (e) {
+    return { ok: false, msg: e.message || 'Please wait a moment before resending.' };
   }
 }
 

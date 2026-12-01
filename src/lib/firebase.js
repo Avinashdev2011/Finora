@@ -5,6 +5,9 @@ import {
   signInWithPopup,
   signInWithPhoneNumber,
   RecaptchaVerifier,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
   signOut as fbSignOut,
   onAuthStateChanged,
   updateProfile
@@ -46,6 +49,9 @@ export {
   signInWithPopup,
   signInWithPhoneNumber,
   RecaptchaVerifier,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
   fbSignOut,
   onAuthStateChanged,
   updateProfile

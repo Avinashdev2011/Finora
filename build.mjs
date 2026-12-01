@@ -3,7 +3,9 @@
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 
 const watch = process.argv.includes('--watch');
 const out = 'dist';
@@ -40,13 +42,52 @@ function copyStatic() {
   }
 }
 
+function isPortOpen(port) {
+  return new Promise((resolve) => {
+    const sock = net.createConnection({ port, host: '127.0.0.1' });
+    sock.setTimeout(500);
+    sock.on('connect', () => { sock.destroy(); resolve(true); });
+    sock.on('error', () => { sock.destroy(); resolve(false); });
+    sock.on('timeout', () => { sock.destroy(); resolve(false); });
+  });
+}
+
 if (watch) {
+  let backendProc = null;
+  const backendUp = await isPortOpen(8787);
+  if (!backendUp && fs.existsSync('backend/server.js')) {
+    backendProc = spawn(process.execPath, ['backend/server.js'], { stdio: 'inherit' });
+    process.on('exit', () => { if (backendProc) try { backendProc.kill(); } catch (e) {} });
+  }
+
   const ctx = await esbuild.context(opts);
   await ctx.watch();
   copyStatic();
   fs.watch('src', { recursive: true }, () => copyStatic());
+
   const server = http.createServer((req, res) => {
-    let p = path.join(out, req.url.split('?')[0]);
+    const cleanUrl = (req.url || '/').split('?')[0];
+    // Proxy /api/* and /health to verification backend on 8787
+    if (cleanUrl.startsWith('/api/') || cleanUrl === '/health') {
+      const proxyReq = http.request({
+        hostname: '127.0.0.1',
+        port: 8787,
+        path: req.url,
+        method: req.method,
+        headers: { ...req.headers, host: '127.0.0.1:8787' },
+      }, (proxyRes) => {
+        res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+        proxyRes.pipe(res);
+      });
+      proxyReq.on('error', () => {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Verification backend unavailable.' }));
+      });
+      req.pipe(proxyReq);
+      return;
+    }
+
+    let p = path.join(out, cleanUrl);
     if (p.endsWith(path.sep) || !fs.existsSync(p)) p = path.join(out, 'index.html');
     const types = {
       '.js': 'text/javascript',
