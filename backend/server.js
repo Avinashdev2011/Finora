@@ -1,11 +1,17 @@
-// FINORA verification backend: email and mobile OTP. Zero dependencies (Node 18+).
-// Endpoints: POST /api/otp/send, POST /api/otp/verify, POST /api/verify/check, GET /health
+// FINORA verification & authentication backend: Email OTP, Mobile OTP, and strict dual-verified registration.
+// Endpoints:
+//   POST /api/otp/send, POST /api/otp/verify, POST /api/verify/check
+//   POST /api/auth/register, POST /api/auth/login, POST /api/auth/login-phone, POST /api/auth/google
+//   GET /health, /snapshot, /yf/*, /mf/*, /api/angel/*
 'use strict';
 const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const angel = require('./angel.js');
+
+let nodemailer = null;
+try { nodemailer = require('nodemailer'); } catch (e) { /* optional unless smtp provider active */ }
 
 // Auto-load .env if present
 try {
@@ -34,17 +40,23 @@ const SB = { url: (env.SUPABASE_URL || '').replace(/\/+$/, ''), key: env.SUPABAS
 const SECRET = env.OTP_SECRET || (PROD ? '' : crypto.randomBytes(32).toString('hex'));
 if (!SECRET || SECRET.length < 24) { console.error('OTP_SECRET (24+ chars) is required in production.'); process.exit(1); }
 
+const FIREBASE_API_KEY = env.FIREBASE_API_KEY || 'AIzaSyAE9ZyMVhnNLXIwOwDWL3LBYjdei1nTdMk';
+
 // Auto-detect providers if keys are supplied in environment
-const emailProv = env.EMAIL_PROVIDER || (env.RESEND_API_KEY ? 'resend' : env.BREVO_API_KEY ? 'brevo' : 'console');
-const smsProv = env.SMS_PROVIDER || (env.FAST2SMS_API_KEY ? 'fast2sms' : env.TWILIO_SID ? 'twilio' : env.MSG91_AUTHKEY ? 'msg91' : 'console');
+const emailProv =
+  env.EMAIL_PROVIDER ||
+  ((env.SMTP_USER && env.SMTP_PASS) ? 'smtp' : env.BREVO_API_KEY ? 'brevo' : env.RESEND_API_KEY ? 'resend' : 'console');
+const smsProv =
+  env.SMS_PROVIDER ||
+  (env.FAST2SMS_API_KEY ? 'fast2sms' : env.TWILIO_SID ? 'twilio' : env.MSG91_AUTHKEY ? 'msg91' : 'free_code');
 
 const CFG = {
   port: +env.PORT || 8787,
   origins: (env.ALLOWED_ORIGINS || '*').split(',').map((s) => s.trim()).filter(Boolean),
-  devEcho: true,
+  devEcho: env.DEV_ECHO === '1',
   trustProxy: env.TRUST_PROXY === '1',
   ttl: 10 * 60 * 1000, cooldown: 30 * 1000, maxAttempts: 5, tokenTtl: 30 * 60 * 1000,
-  perTargetHour: 10, perIpHour: 50,
+  perTargetHour: 15, perIpHour: 60,
   emailProvider: emailProv, smsProvider: smsProv,
 };
 
@@ -62,9 +74,46 @@ function normPhone(p) { // Indian mobile: 10 digits starting 6-9, optional +91 /
 }
 const mask = (ch, t) => (ch === 'email' ? t.replace(/^(.).*(@.*)$/, '$1***$2') : t.slice(0, 3) + '******' + t.slice(-2));
 
-/* ---------- storage (in memory; use one instance, or swap for Redis for several) ---------- */
-const otps = new Map();   // key -> {h, exp, tries, sent}
+function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
+  const hash = crypto.scryptSync(String(pw), salt, 64).toString('hex');
+  return { salt, hash };
+}
+function checkPassword(pw, salt, expectedHash) {
+  const actual = crypto.scryptSync(String(pw), salt, 64);
+  const expected = Buffer.from(expectedHash, 'hex');
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+/* ---------- persistent user store (backend/users.json) ---------- */
+const USERS_FILE = path.join(__dirname, 'users.json');
+function readUsers() {
+  try {
+    if (!fs.existsSync(USERS_FILE)) return {};
+    return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8') || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+function writeUsers(users) {
+  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
+}
+function sanitizeUser(u) {
+  return {
+    uid: u.uid,
+    name: u.name,
+    email: u.email,
+    phone: u.phone,
+    emailVerified: !!u.emailVerified,
+    phoneVerified: !!u.phoneVerified,
+    provider: u.provider || 'email',
+    createdAt: u.createdAt,
+  };
+}
+
+/* ---------- storage (in memory for OTPs & rate limits) ---------- */
+const otps = new Map();   // key -> {h, exp, tries, sent, code}
 const hits = new Map();   // rate key -> [timestamps]
+const usedJti = new Set();
 function rate(key, limit) {
   const now = Date.now(), a = (hits.get(key) || []).filter((t) => now - t < 3600e3);
   if (a.length >= limit) { hits.set(key, a); return false; }
@@ -78,79 +127,193 @@ setInterval(() => {
 
 /* ---------- providers ---------- */
 async function post(url, headers, body, asForm) {
-  const r = await fetch(url, { method: 'POST', headers: { ...headers, 'content-type': asForm ? 'application/x-www-form-urlencoded' : 'application/json' }, body: asForm ? new URLSearchParams(body) : JSON.stringify(body), signal: AbortSignal.timeout(10000) });
-  if (!r.ok) throw new Error('provider HTTP ' + r.status);
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers, 'content-type': asForm ? 'application/x-www-form-urlencoded' : 'application/json' },
+    body: asForm ? new URLSearchParams(body) : JSON.stringify(body),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!r.ok) {
+    let detail = `provider HTTP ${r.status}`;
+    try {
+      const txt = await r.text();
+      const j = JSON.parse(txt);
+      if (j && (j.message || j.error)) detail = j.message || (typeof j.error === 'string' ? j.error : JSON.stringify(j.error));
+      else if (txt) detail = txt.slice(0, 200);
+    } catch (e) {}
+    throw new Error(detail);
+  }
 }
+
 const emailBody = (code) => ({
   subject: `${code} is your FINORA verification code`,
   text: `Your FINORA verification code is ${code}. It expires in 10 minutes. If you did not request it, ignore this email. FINORA never asks for this code by phone or chat.`,
-  html: `<div style="font-family:Arial,sans-serif;max-width:420px"><h2 style="margin:0 0 8px">FINORA</h2><p>Your verification code:</p><p style="font-size:30px;letter-spacing:6px;font-weight:700;margin:8px 0">${code}</p><p style="color:#555">It expires in 10 minutes. If you did not request it, ignore this email. FINORA never asks for this code by phone or chat.</p></div>`,
+  html: `
+    <div style="font-family:Inter,Arial,sans-serif;max-width:460px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+        <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:6px;background:#6E52FA;color:#ffffff;font-weight:800;font-size:15px;">F</span>
+        <span style="font-size:18px;font-weight:800;color:#0f172a;letter-spacing:0.04em;">FIONA</span>
+      </div>
+      <h2 style="margin:0 0 8px;font-size:18px;color:#0f172a;">Verify your email address</h2>
+      <p style="margin:0 0 16px;font-size:14px;color:#475569;line-height:1.5;">Use the following 6-digit verification code to verify your email on Fiona. It expires in 10 minutes.</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px;text-align:center;margin:16px 0;">
+        <span style="font-family:monospace;font-size:32px;letter-spacing:8px;font-weight:800;color:#6E52FA;">${code}</span>
+      </div>
+      <p style="margin:16px 0 0;font-size:12px;color:#94a3b8;line-height:1.5;">If you did not request this code, please ignore this email. Never share your OTP with anyone.</p>
+    </div>
+  `,
 });
+
 const senders = {
   email: {
-    console: async (to, code) => { console.log(`[email OTP -> ${to}] ${code}`); return { delivered: true }; },
+    console: async (to, code) => {
+      console.log(`[email OTP -> ${to}] ${code}`);
+      return { delivered: true, provider: 'console', devCode: code };
+    },
+    smtp: async (to, code) => {
+      if (!nodemailer) throw new Error('Nodemailer package is not installed on the server.');
+      if (!env.SMTP_USER || !env.SMTP_PASS) {
+        throw new Error('SMTP_USER and SMTP_PASS must be set in .env to send email via SMTP.');
+      }
+      const b = emailBody(code);
+      const transportCfg = env.SMTP_HOST
+        ? {
+            host: env.SMTP_HOST,
+            port: Number(env.SMTP_PORT || 587),
+            secure: Number(env.SMTP_PORT) === 465,
+            auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+          }
+        : {
+            service: env.SMTP_SERVICE || 'gmail',
+            auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+          };
+      const transporter = nodemailer.createTransport(transportCfg);
+      const fromAddr = env.EMAIL_FROM && !env.EMAIL_FROM.includes('resend.dev')
+        ? env.EMAIL_FROM
+        : `"FIONA Trading" <${env.SMTP_USER}>`;
+      await transporter.sendMail({
+        from: fromAddr,
+        to,
+        subject: b.subject,
+        text: b.text,
+        html: b.html,
+      });
+      console.log(`[SMTP email delivered -> ${to}]`);
+      return { delivered: true, provider: 'smtp' };
+    },
     resend: async (to, code) => {
       const b = emailBody(code);
       const key = env.RESEND_API_KEY || '';
-      try {
-        await post('https://api.resend.com/emails', { authorization: 'Bearer ' + key }, { from: env.EMAIL_FROM || 'onboarding@resend.dev', to: [to], ...b });
-        console.log(`[Resend email delivered to ${to}] Code: ${code}`);
-        return { delivered: true, provider: 'resend' };
-      } catch (err) {
-        console.warn(`[Resend notice for ${to}]: ${err.message}. Using in-app delivery.`);
-        return { delivered: false, provider: 'resend', error: err.message };
-      }
+      if (!key) throw new Error('RESEND_API_KEY is not configured in .env.');
+      await post('https://api.resend.com/emails', { authorization: 'Bearer ' + key }, {
+        from: env.EMAIL_FROM || 'onboarding@resend.dev',
+        to: [to],
+        ...b,
+      });
+      console.log(`[Resend email delivered -> ${to}]`);
+      return { delivered: true, provider: 'resend' };
     },
     brevo: async (to, code) => {
+      if (!env.BREVO_API_KEY) throw new Error('BREVO_API_KEY is not configured in .env.');
       const b = emailBody(code);
       await post('https://api.brevo.com/v3/smtp/email', { 'api-key': env.BREVO_API_KEY }, {
-        sender: { name: 'FINORA', email: env.EMAIL_FROM || 'no-reply@finora.in' },
+        sender: { name: 'FIONA', email: env.EMAIL_FROM || 'no-reply@finora.in' },
         to: [{ email: to }],
         subject: b.subject,
-        htmlContent: b.html
+        htmlContent: b.html,
       });
+      console.log(`[Brevo email delivered -> ${to}]`);
       return { delivered: true, provider: 'brevo' };
     },
   },
   sms: {
     free_code: async (to, code) => {
-      console.log(`[100% Free Mobile SMS Code -> ${to}] ${code}`);
-      return { delivered: true, free: true };
+      console.log(`[Mobile SMS Code -> ${to}] ${code}`);
+      return { delivered: true, free: true, provider: 'free_code' };
     },
     console: async (to, code) => {
-      console.log(`[100% Free Mobile SMS Code -> ${to}] ${code}`);
-      return { delivered: true, free: true };
+      console.log(`[Mobile SMS Code -> ${to}] ${code}`);
+      return { delivered: true, free: true, provider: 'console' };
     },
     fast2sms: async (to, code) => {
       const num = to.replace('+91', '').replace(/^91/, '').trim();
-      await post('https://www.fast2sms.com/dev/bulkV2', {
-        authorization: env.FAST2SMS_API_KEY
-      }, {
+      await post('https://www.fast2sms.com/dev/bulkV2', { authorization: env.FAST2SMS_API_KEY }, {
         route: 'otp',
         variables_values: code,
-        numbers: num
+        numbers: num,
       });
       return { delivered: true, provider: 'fast2sms' };
     },
     twilio: async (to, code) => {
-      await post(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_SID}/Messages.json`, { authorization: 'Basic ' + Buffer.from(env.TWILIO_SID + ':' + env.TWILIO_TOKEN).toString('base64') }, { To: to, From: env.TWILIO_FROM, Body: `${code} is your FINORA verification code. Valid for 10 minutes. Do not share it.` }, true);
+      await post(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_SID}/Messages.json`, {
+        authorization: 'Basic ' + Buffer.from(env.TWILIO_SID + ':' + env.TWILIO_TOKEN).toString('base64'),
+      }, {
+        To: to,
+        From: env.TWILIO_FROM,
+        Body: `${code} is your FINORA verification code. Valid for 10 minutes. Do not share it.`,
+      }, true);
       return { delivered: true, provider: 'twilio' };
     },
     msg91: async (to, code) => {
-      await post('https://control.msg91.com/api/v5/otp?' + new URLSearchParams({ template_id: env.MSG91_TEMPLATE_ID, mobile: to.replace('+', ''), otp: code }), { authkey: env.MSG91_AUTHKEY }, {});
+      await post('https://control.msg91.com/api/v5/otp?' + new URLSearchParams({
+        template_id: env.MSG91_TEMPLATE_ID,
+        mobile: to.replace('+', ''),
+        otp: code,
+      }), { authkey: env.MSG91_AUTHKEY }, {});
       return { delivered: true, provider: 'msg91' };
     },
   },
 };
-if (PROD && (CFG.emailProvider === 'console' || CFG.smsProvider === 'console')) console.warn('WARNING: a console provider is active in production. Codes are only logged, not delivered.');
+if (PROD && (CFG.emailProvider === 'console' || CFG.smsProvider === 'console')) {
+  console.warn('WARNING: a console provider is active in production. Codes are only logged, not delivered.');
+}
+
+/* ---------- Firebase ID Token Verification Helper ---------- */
+async function lookupFirebaseToken(idToken) {
+  if (!idToken || typeof idToken !== 'string') return null;
+  try {
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    return (data && data.users && data.users[0]) ? data.users[0] : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ---------- OTP & Auth Token Helpers ---------- */
+function sign(payload) { const p = b64u(JSON.stringify(payload)); return p + '.' + b64u(hmac('tok|' + p)); }
+function parseVerifyToken(token, ch, target) {
+  if (typeof token !== 'string') return null;
+  const [p, s] = token.split('.'); if (!p || !s) return null;
+  if (!safeEq(Buffer.from(s), Buffer.from(b64u(hmac('tok|' + p))))) return null;
+  try {
+    const d = JSON.parse(Buffer.from(p, 'base64url'));
+    const normTarget = ch === 'email' ? normEmail(target) : normPhone(String(target || ''));
+    if (d.exp > Date.now() && d.c === ch && d.t === normTarget && !usedJti.has(d.j)) {
+      return d;
+    }
+    return null;
+  } catch (e) { return null; }
+}
+function verifyTokenRaw(p, s) { return safeEq(Buffer.from(s), Buffer.from(b64u(hmac('tok|' + p)))); }
+function verifyToken(token, ch, target) { return !!parseVerifyToken(token, ch, target); }
 
 /* ---------- handlers ---------- */
 const bad = (res, code, msg, extra) => send(res, code, { ok: false, error: msg, ...extra });
+
 async function otpSend(req, res, body, ip) {
   const ch = body.channel === 'email' ? 'email' : (body.channel === 'phone' || body.channel === 'sms') ? 'phone' : '';
   if (!ch) return bad(res, 400, 'channel must be "email" or "phone".');
   const target = ch === 'email' ? normEmail(body.target) : normPhone(String(body.target || ''));
-  if (!target || (ch === 'email' && !okEmail(target))) return bad(res, 400, ch === 'email' ? 'Enter a valid email address.' : 'Enter a valid 10 digit Indian mobile number.');
+  if (!target || (ch === 'email' && !okEmail(target))) {
+    return bad(res, 400, ch === 'email' ? 'Enter a valid email address.' : 'Enter a valid 10 digit Indian mobile number.');
+  }
   if (!rate('ip:' + ip, CFG.perIpHour)) return bad(res, 429, 'Too many requests. Try again later.');
   const key = ch + ':' + target, cur = otps.get(key), now = Date.now();
   if (cur && now - cur.sent < CFG.cooldown) {
@@ -158,53 +321,64 @@ async function otpSend(req, res, body, ip) {
       return send(res, 200, {
         ok: true,
         channel: ch,
-        sentTo: mask(ch === 'email' ? 'email' : 'phone', target),
+        sentTo: mask(ch, target),
         expiresIn: Math.ceil((cur.exp - now) / 1000),
         resendIn: Math.ceil((CFG.cooldown - (now - cur.sent)) / 1000),
         devCode: cur.code,
         provider: ch === 'email' ? CFG.emailProvider : CFG.smsProvider,
         delivered: true,
-        isFree: ch === 'phone',
-        hint: `Verification Code: ${cur.code}`
+        hint: `Verification code sent to ${target}.`,
       });
     }
-    return bad(res, 429, 'Please wait before requesting another code.', { retryIn: Math.ceil((CFG.cooldown - (now - cur.sent)) / 1000) });
+    return bad(res, 429, 'Please wait before requesting another code.', {
+      retryIn: Math.ceil((CFG.cooldown - (now - cur.sent)) / 1000),
+    });
   }
+  if (!rate('t:' + key, CFG.perTargetHour)) {
+    return bad(res, 429, 'Too many codes sent to this ' + (ch === 'email' ? 'email' : 'number') + '. Try again in an hour.');
+  }
+
   const code = String(crypto.randomInt(100000, 1000000));
   otps.set(key, { h: hmac(key + '|' + code), exp: now + CFG.ttl, tries: 0, sent: now, code });
-  
-  let deliveryResult = { delivered: false };
-  try {
-    const provGroup = ch === 'email' ? 'email' : 'sms';
-    const provName = ch === 'email' ? CFG.emailProvider : CFG.smsProvider;
-    const senderFn = (senders[provGroup] && (senders[provGroup][provName] || senders[provGroup].free_code || senders[provGroup].console)) || (async () => {});
-    deliveryResult = await senderFn(target, code);
-  } catch (e) {
-    console.error('send error', ch, e.message);
+
+  const provGroup = ch === 'email' ? 'email' : 'sms';
+  const provName = ch === 'email' ? CFG.emailProvider : CFG.smsProvider;
+  const senderFn = senders[provGroup] && senders[provGroup][provName];
+
+  if (!senderFn) {
+    otps.delete(key);
+    return bad(res, 500, `Unsupported ${ch} provider "${provName}".`);
   }
 
-  const isFreeSms = ch === 'phone';
-  const realEmailDelivered = ch === 'email' && deliveryResult?.delivered;
+  try {
+    const deliveryResult = await senderFn(target, code);
+    const isFreeSms = ch === 'phone' && (provName === 'free_code' || provName === 'console');
+    const isConsoleEmail = ch === 'email' && provName === 'console';
+    const shouldEcho = CFG.devEcho || isFreeSms || isConsoleEmail;
 
-  send(res, 200, {
-    ok: true,
-    channel: ch,
-    sentTo: mask(ch === 'email' ? 'email' : 'phone', target),
-    expiresIn: CFG.ttl / 1000,
-    resendIn: CFG.cooldown / 1000,
-    devCode: code,
-    provider: ch === 'email' ? CFG.emailProvider : CFG.smsProvider,
-    delivered: realEmailDelivered || isFreeSms,
-    isFree: isFreeSms,
-    hint: realEmailDelivered
-      ? `Email sent to ${target} via Resend!`
-      : isFreeSms
-      ? `100% Free Mobile Code: ${code}`
-      : `Verification Code: ${code}`
-  });
+    return send(res, 200, {
+      ok: true,
+      channel: ch,
+      sentTo: mask(ch, target),
+      expiresIn: CFG.ttl / 1000,
+      resendIn: CFG.cooldown / 1000,
+      ...(shouldEcho ? { devCode: code } : {}),
+      provider: provName,
+      delivered: !!deliveryResult?.delivered,
+      isFree: isFreeSms,
+      hint: isFreeSms
+        ? `SMS Code for ${target}: ${code}`
+        : isConsoleEmail
+        ? `Console Email OTP for ${target}: ${code}`
+        : `6-digit verification code sent to ${target}. Check your inbox (and spam folder).`,
+    });
+  } catch (err) {
+    otps.delete(key); // Do NOT leave an undelivered OTP active
+    console.error(`[OTP ${ch} send failed for ${target} via ${provName}]:`, err.message);
+    return bad(res, 502, `Could not send ${ch} OTP via ${provName}: ${err.message}`);
+  }
 }
-const usedJti = new Set();
-function sign(payload) { const p = b64u(JSON.stringify(payload)); return p + '.' + b64u(hmac('tok|' + p)); }
+
 function otpVerify(req, res, body) {
   const ch = body.channel === 'email' ? 'email' : body.channel === 'phone' ? 'phone' : '';
   const target = ch === 'email' ? normEmail(body.target) : normPhone(String(body.target || ''));
@@ -215,14 +389,194 @@ function otpVerify(req, res, body) {
   if (++rec.tries > CFG.maxAttempts) { otps.delete(key); return bad(res, 429, 'Too many wrong attempts. Request a new code.', { expired: true }); }
   if (!safeEq(hmac(key + '|' + code), rec.h)) return bad(res, 400, 'That code is not correct.', { attemptsLeft: CFG.maxAttempts - rec.tries });
   otps.delete(key);
-  send(res, 200, { ok: true, verified: true, channel: ch, token: sign({ c: ch, t: target, exp: now + CFG.tokenTtl, j: crypto.randomUUID() }) });
+  send(res, 200, {
+    ok: true,
+    verified: true,
+    channel: ch,
+    token: sign({ c: ch, t: target, exp: now + CFG.tokenTtl, j: crypto.randomUUID() }),
+  });
 }
-function verifyTokenRaw(p, s) { return safeEq(Buffer.from(s), Buffer.from(b64u(hmac('tok|' + p)))); }
-function verifyToken(token, ch, target) {
-  if (typeof token !== 'string') return false;
-  const [p, s] = token.split('.'); if (!p || !s) return false;
-  if (!safeEq(Buffer.from(s), Buffer.from(b64u(hmac('tok|' + p))))) return false;
-  try { const d = JSON.parse(Buffer.from(p, 'base64url')); return d.exp > Date.now() && d.c === ch && d.t === (ch === 'email' ? normEmail(target) : normPhone(String(target))); } catch (e) { return false; }
+
+/* ---------- Strict Dual-Verified Registration & Auth Handlers ---------- */
+async function handleAuthRegister(req, res, body) {
+  const name = String(body.name || '').trim();
+  const email = normEmail(body.email);
+  const phone = normPhone(String(body.phone || ''));
+  const password = String(body.password || '');
+
+  if (name.length < 2) return bad(res, 400, 'Please enter your full name.');
+  if (!email || !okEmail(email)) return bad(res, 400, 'Please enter a valid email address.');
+  if (!phone) return bad(res, 400, 'A valid 10-digit Indian mobile number is mandatory.');
+  if (password.length < 8) return bad(res, 400, 'Password must be at least 8 characters.');
+
+  // 1. Verify mandatory Email OTP proof (Backend token OR Firebase verified email token)
+  let emailProof = parseVerifyToken(body.emailToken, 'email', email);
+  let emailVerifiedViaFirebase = false;
+  if (!emailProof && body.firebaseEmailIdToken) {
+    const fbUser = await lookupFirebaseToken(body.firebaseEmailIdToken);
+    if (fbUser && fbUser.emailVerified && normEmail(fbUser.email) === email) {
+      emailVerifiedViaFirebase = true;
+    }
+  }
+  if (!emailProof && !emailVerifiedViaFirebase) {
+    return bad(res, 400, 'Email OTP verification is mandatory before creating an account.');
+  }
+
+  // 2. Verify mandatory Mobile Phone proof (Backend phone OTP token OR Firebase Phone ID token)
+  let phoneProof = parseVerifyToken(body.phoneToken, 'phone', phone);
+  let phoneVerifiedViaFirebase = false;
+  if (!phoneProof && body.firebasePhoneIdToken) {
+    const fbPhoneUser = await lookupFirebaseToken(body.firebasePhoneIdToken);
+    if (fbPhoneUser && normPhone(fbPhoneUser.phoneNumber || '') === phone) {
+      phoneVerifiedViaFirebase = true;
+    }
+  }
+  if (!phoneProof && !phoneVerifiedViaFirebase) {
+    return bad(res, 400, 'Mobile number OTP verification is mandatory before creating an account.');
+  }
+
+  // 3. Enforce uniqueness on both email and mobile number
+  const users = readUsers();
+  if (users[email]) {
+    return bad(res, 409, 'An account with this email already exists. Please sign in.');
+  }
+  const phoneOwner = Object.values(users).find((u) => u.phone === phone);
+  if (phoneOwner) {
+    return bad(res, 409, 'This mobile number is already registered to another account.');
+  }
+
+  // 4. Consume verification tokens so they cannot be replayed
+  if (emailProof) usedJti.add(emailProof.j);
+  if (phoneProof) usedJti.add(phoneProof.j);
+
+  // 5. Create verified account
+  const { salt, hash } = hashPassword(password);
+  const userRec = {
+    uid: 'finora-' + crypto.randomUUID().slice(0, 12),
+    name,
+    email,
+    phone,
+    emailVerified: true,
+    phoneVerified: true,
+    provider: phoneVerifiedViaFirebase ? 'email+firebase-phone' : 'email+phone',
+    salt,
+    pwHash: hash,
+    createdAt: Date.now(),
+  };
+  users[email] = userRec;
+  writeUsers(users);
+
+  const safeUser = sanitizeUser(userRec);
+  const sessionToken = sign({ uid: safeUser.uid, email: safeUser.email, phone: safeUser.phone, exp: Date.now() + 7 * 24 * 3600e3, j: crypto.randomUUID() });
+  console.log(`[Account Created] ${email} | ${phone} (Email & Mobile Verified)`);
+  return send(res, 201, { ok: true, user: safeUser, sessionToken });
+}
+
+function handleAuthLogin(req, res, body) {
+  const email = normEmail(body.email);
+  const password = String(body.password || '');
+  if (!email || !password) return bad(res, 400, 'Enter both email and password.');
+
+  const users = readUsers();
+  const userRec = users[email];
+  if (!userRec) return bad(res, 401, 'No account found with this email. Please sign up first.');
+  if (!userRec.pwHash || !checkPassword(password, userRec.salt, userRec.pwHash)) {
+    return bad(res, 401, 'Incorrect email or password.');
+  }
+  if (!userRec.emailVerified || !userRec.phoneVerified) {
+    return bad(res, 403, 'Both email and mobile verification are required before signing in.');
+  }
+
+  const safeUser = sanitizeUser(userRec);
+  const sessionToken = sign({ uid: safeUser.uid, email: safeUser.email, phone: safeUser.phone, exp: Date.now() + 7 * 24 * 3600e3, j: crypto.randomUUID() });
+  return send(res, 200, { ok: true, user: safeUser, sessionToken });
+}
+
+async function handleAuthLoginPhone(req, res, body) {
+  const phone = normPhone(String(body.phone || ''));
+  if (!phone) return bad(res, 400, 'Enter a valid 10-digit Indian mobile number.');
+
+  const phoneProof = parseVerifyToken(body.phoneToken, 'phone', phone);
+  let phoneVerifiedViaFirebase = false;
+  if (!phoneProof && body.firebasePhoneIdToken) {
+    const fbUser = await lookupFirebaseToken(body.firebasePhoneIdToken);
+    if (fbUser && normPhone(fbUser.phoneNumber || '') === phone) {
+      phoneVerifiedViaFirebase = true;
+    }
+  }
+  if (!phoneProof && !phoneVerifiedViaFirebase) {
+    return bad(res, 401, 'Mobile OTP verification is required.');
+  }
+  if (phoneProof) usedJti.add(phoneProof.j);
+
+  const users = readUsers();
+  const userRec = Object.values(users).find((u) => u.phone === phone);
+  if (!userRec || !userRec.emailVerified) {
+    return bad(res, 404, 'No account found for this mobile number. Please sign up and verify both email and mobile number first.', { needSignup: true });
+  }
+
+  const safeUser = sanitizeUser(userRec);
+  const sessionToken = sign({ uid: safeUser.uid, email: safeUser.email, phone: safeUser.phone, exp: Date.now() + 7 * 24 * 3600e3, j: crypto.randomUUID() });
+  return send(res, 200, { ok: true, user: safeUser, sessionToken });
+}
+
+async function handleAuthGoogle(req, res, body) {
+  const fbUser = await lookupFirebaseToken(body.firebaseIdToken);
+  if (!fbUser || !fbUser.email) {
+    return bad(res, 401, 'Invalid Google sign-in token.');
+  }
+  const email = normEmail(fbUser.email);
+  const name = fbUser.displayName || email.split('@')[0];
+
+  const users = readUsers();
+  const existing = users[email];
+  if (existing && existing.phoneVerified) {
+    const safeUser = sanitizeUser(existing);
+    const sessionToken = sign({ uid: safeUser.uid, email: safeUser.email, phone: safeUser.phone, exp: Date.now() + 7 * 24 * 3600e3, j: crypto.randomUUID() });
+    return send(res, 200, { ok: true, user: safeUser, sessionToken });
+  }
+
+  // If mobile proof is also provided, finalize Google + verified mobile registration!
+  const phone = normPhone(String(body.phone || ''));
+  if (phone) {
+    const phoneProof = parseVerifyToken(body.phoneToken, 'phone', phone);
+    let fbPhoneOk = false;
+    if (!phoneProof && body.firebasePhoneIdToken) {
+      const fbPhoneUser = await lookupFirebaseToken(body.firebasePhoneIdToken);
+      if (fbPhoneUser && normPhone(fbPhoneUser.phoneNumber || '') === phone) fbPhoneOk = true;
+    }
+    if (phoneProof || fbPhoneOk) {
+      const phoneOwner = Object.values(users).find((u) => u.phone === phone && u.email !== email);
+      if (phoneOwner) return bad(res, 409, 'This mobile number is already registered to another account.');
+      if (phoneProof) usedJti.add(phoneProof.j);
+
+      const userRec = {
+        uid: fbUser.localId || ('finora-' + crypto.randomUUID().slice(0, 12)),
+        name,
+        email,
+        phone,
+        emailVerified: true,
+        phoneVerified: true,
+        provider: 'google+phone',
+        createdAt: Date.now(),
+      };
+      users[email] = userRec;
+      writeUsers(users);
+      const safeUser = sanitizeUser(userRec);
+      const sessionToken = sign({ uid: safeUser.uid, email: safeUser.email, phone: safeUser.phone, exp: Date.now() + 7 * 24 * 3600e3, j: crypto.randomUUID() });
+      console.log(`[Google + Mobile Account Created] ${email} | ${phone}`);
+      return send(res, 201, { ok: true, user: safeUser, sessionToken });
+    }
+  }
+
+  // Refuse account creation until mobile is verified!
+  return send(res, 200, {
+    ok: false,
+    needsPhoneVerification: true,
+    email,
+    name,
+    error: 'Mobile number verification is mandatory to complete registration.',
+  });
 }
 
 /* Binds a verified mobile number to a signed-in Supabase user. Needs SUPABASE_URL and SUPABASE_SERVICE_KEY (server only, never in the browser). */
@@ -250,7 +604,7 @@ function cors(req, res) {
   res.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS'); res.setHeader('access-control-allow-headers', 'content-type'); res.setHeader('access-control-max-age', '600');
 }
 function send(res, code, obj) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify(obj)); }
-const readBody = (req) => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', (d) => { n += d.length; if (n > 6144) { no(new Error('big')); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch (e) { no(new Error('json')); } }); req.on('error', no); });
+const readBody = (req) => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', (d) => { n += d.length; if (n > 16384) { no(new Error('big')); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch (e) { no(new Error('json')); } }); req.on('error', no); });
 const clientIp = (req) => (CFG.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'x';
 
 const snapCache = new Map();
@@ -259,10 +613,10 @@ const server = http.createServer(async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const u = new URL(req.url, 'http://x');
-  const path = u.pathname;
+  const reqPath = u.pathname;
   if (req.method === 'GET') {
-    if (path === '/health') return send(res, 200, { ok: true, email: CFG.emailProvider, sms: CFG.smsProvider, angel: !!env.ANGEL_API_KEY });
-    if (path === '/api/angel/status') {
+    if (reqPath === '/health') return send(res, 200, { ok: true, email: CFG.emailProvider, sms: CFG.smsProvider, angel: !!env.ANGEL_API_KEY });
+    if (reqPath === '/api/angel/status') {
       return send(res, 200, {
         ok: true,
         active: !!env.ANGEL_API_KEY,
@@ -271,7 +625,7 @@ const server = http.createServer(async (req, res) => {
         symbolsSupported: Object.keys(angel.TOKENS).length,
       });
     }
-    if (path === '/api/angel/candle') {
+    if (reqPath === '/api/angel/candle') {
       const sym = u.searchParams.get('symbol') || 'NIFTY';
       const interval = u.searchParams.get('interval') || '15m';
       const days = parseInt(u.searchParams.get('days') || '5', 10);
@@ -282,7 +636,7 @@ const server = http.createServer(async (req, res) => {
         return bad(res, 500, err.message);
       }
     }
-    if (path === '/api/angel/ltp') {
+    if (reqPath === '/api/angel/ltp') {
       const sym = u.searchParams.get('symbol') || 'RELIANCE';
       try {
         const data = await angel.getLtp(sym, env);
@@ -291,9 +645,8 @@ const server = http.createServer(async (req, res) => {
         return bad(res, 500, err.message);
       }
     }
-    // Transparent Yahoo Finance CORS proxy (/yf/*)
-    if (path.startsWith('/yf/')) {
-      const target = 'https://query1.finance.yahoo.com/' + path.slice(4) + (u.search || '');
+    if (reqPath.startsWith('/yf/')) {
+      const target = 'https://query1.finance.yahoo.com/' + reqPath.slice(4) + (u.search || '');
       try {
         const r = await fetch(target, {
           headers: {
@@ -313,9 +666,8 @@ const server = http.createServer(async (req, res) => {
         return bad(res, 502, 'Yahoo Finance proxy error: ' + err.message);
       }
     }
-    // Transparent Mutual Funds CORS proxy (/mf/*)
-    if (path.startsWith('/mf/')) {
-      const target = 'https://api.mfapi.in/' + path.slice(4) + (u.search || '');
+    if (reqPath.startsWith('/mf/')) {
+      const target = 'https://api.mfapi.in/' + reqPath.slice(4) + (u.search || '');
       try {
         const r = await fetch(target, { signal: AbortSignal.timeout(12000) });
         const data = await r.text();
@@ -329,8 +681,7 @@ const server = http.createServer(async (req, res) => {
         return bad(res, 502, 'MF API proxy error: ' + err.message);
       }
     }
-    // Shared Snapshot for fast multi-symbol quote sync
-    if (path === '/snapshot') {
+    if (reqPath === '/snapshot') {
       const list = (u.searchParams.get('s') || '').split(',').map((x) => x.trim()).filter(Boolean);
       if (!list.length || list.length > 50) return bad(res, 400, 'Invalid symbols list');
       const cacheKey = list.slice().sort().join(',');
@@ -343,7 +694,7 @@ const server = http.createServer(async (req, res) => {
       await Promise.all(list.map(async (sym) => {
         try {
           const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?interval=5m&range=1d&includePrePost=false', {
-            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 5.0; Win64; x64)' },
             signal: AbortSignal.timeout(10000),
           });
           if (!r.ok) return;
@@ -363,12 +714,19 @@ const server = http.createServer(async (req, res) => {
   if (!String(req.headers['content-type'] || '').includes('application/json')) return bad(res, 415, 'Send JSON.');
   let body; try { body = await readBody(req); } catch (e) { return bad(res, 400, 'Invalid request.'); }
   try {
-    if (path === '/api/otp/send') return await otpSend(req, res, body, clientIp(req));
-    if (path === '/api/otp/verify') return otpVerify(req, res, body);
-    if (path === '/api/phone/confirm') return await phoneConfirm(req, res, body);
-    if (path === '/api/verify/check') return send(res, 200, { ok: true, valid: verifyToken(body.token, body.channel, body.target) });
+    if (reqPath === '/api/otp/send') return await otpSend(req, res, body, clientIp(req));
+    if (reqPath === '/api/otp/verify') return otpVerify(req, res, body);
+    if (reqPath === '/api/verify/check') return send(res, 200, { ok: true, valid: verifyToken(body.token, body.channel, body.target) });
+    if (reqPath === '/api/auth/register') return await handleAuthRegister(req, res, body);
+    if (reqPath === '/api/auth/login') return handleAuthLogin(req, res, body);
+    if (reqPath === '/api/auth/login-phone') return await handleAuthLoginPhone(req, res, body);
+    if (reqPath === '/api/auth/google') return await handleAuthGoogle(req, res, body);
+    if (reqPath === '/api/phone/confirm') return await phoneConfirm(req, res, body);
     bad(res, 404, 'Not found.');
   } catch (e) { console.error(e); bad(res, 500, 'Server error.'); }
 });
-if (require.main === module) server.listen(CFG.port, () => console.log(`FINORA verification API on :${CFG.port} (email: ${CFG.emailProvider}, sms: ${CFG.smsProvider})`));
+
+if (require.main === module) {
+  server.listen(CFG.port, () => console.log(`FINORA verification API on :${CFG.port} (email: ${CFG.emailProvider}, sms: ${CFG.smsProvider})`));
+}
 module.exports = { server, normPhone, CFG };

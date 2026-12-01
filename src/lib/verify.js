@@ -56,3 +56,7 @@ async function call(path, body) {
 export const sendOtp = (channel, target) => call('/api/otp/send', { channel, target });
 export const checkOtp = (channel, target, code) => call('/api/otp/verify', { channel, target, code });
 export const confirmPhone = (token, jwt) => call('/api/phone/confirm', { token, jwt });
+export const registerAccount = (payload) => call('/api/auth/register', payload);
+export const loginAccount = (payload) => call('/api/auth/login', payload);
+export const loginWithPhoneAccount = (payload) => call('/api/auth/login-phone', payload);
+export const loginWithGoogleAccount = (payload) => call('/api/auth/google', payload);

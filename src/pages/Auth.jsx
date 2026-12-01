@@ -55,6 +55,9 @@ export default function AuthPage({ mode = 'login' }) {
   const [emailOtp, setEmailOtp] = useState('');
   const [phoneOtp, setPhoneOtp] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
+  const [emailToken, setEmailToken] = useState('');
+  const [firebaseEmailIdToken, setFirebaseEmailIdToken] = useState('');
+  const [firebaseGoogleIdToken, setFirebaseGoogleIdToken] = useState('');
   const [phoneOtpSent, setPhoneOtpSent] = useState(false);
 
   // Login Phone OTP state
@@ -135,13 +138,14 @@ export default function AuthPage({ mode = 'login' }) {
         if (res.user.phoneVerified) {
           go('/dashboard');
         } else {
-          // Redirect immediately to mandatory mobile verification
+          // Redirect immediately to mandatory mobile verification without creating account yet
           setTab('signup');
           setStage(3);
           setName(res.user.name || '');
           setEmail(res.user.email || '');
           setEmailVerified(true);
-          setInfo('Gmail confirmed. Please verify your mandatory mobile number to continue.');
+          if (res.firebaseGoogleIdToken) setFirebaseGoogleIdToken(res.firebaseGoogleIdToken);
+          setInfo('Gmail confirmed. Please verify your mandatory mobile number to create your account.');
         }
       } else {
         setErr(res.msg || 'Google sign-in could not be completed.');
@@ -243,7 +247,7 @@ export default function AuthPage({ mode = 'login' }) {
       setErr('Please enter a valid email address.');
       return;
     }
-    if (password && password.length < 8) {
+    if (!password || password.length < 8) {
       setErr('Password must be at least 8 characters.');
       return;
     }
@@ -261,6 +265,7 @@ export default function AuthPage({ mode = 'login' }) {
       if (emailRes.ok) {
         if (emailRes.mode === 'firebase-already-verified') {
           setEmailVerified(true);
+          if (emailRes.firebaseEmailIdToken) setFirebaseEmailIdToken(emailRes.firebaseEmailIdToken);
           setStage(3);
           setInfo(emailRes.msg);
         } else {
@@ -292,6 +297,7 @@ export default function AuthPage({ mode = 'login' }) {
       const r = await verifyEmailOtp(email, emailOtp);
       if (r.ok) {
         setEmailVerified(true);
+        if (r.emailToken) setEmailToken(r.emailToken);
         // Sequential redirect: Email is verified -> Immediately redirect to Mobile verification!
         setStage(3);
         setInfo('Email verified successfully! Now complete mandatory mobile verification.');
@@ -321,6 +327,7 @@ export default function AuthPage({ mode = 'login' }) {
       const r = await checkFirebaseEmailVerified();
       if (r.ok) {
         setEmailVerified(true);
+        if (r.firebaseEmailIdToken) setFirebaseEmailIdToken(r.firebaseEmailIdToken);
         setStage(3);
         setInfo('Email verified via Firebase! Now complete mandatory mobile verification.');
       } else {
@@ -371,8 +378,18 @@ export default function AuthPage({ mode = 'login' }) {
     try {
       const v = await verifyPhoneOtp(phoneOtp, phone);
       if (v.ok) {
-        // Finalize account with both Email and Mobile verified!
-        const r = await completeVerifiedSignup({ name, email, phone, password });
+        // Finalize account on backend ONLY after both Email and Mobile are verified!
+        const r = await completeVerifiedSignup({
+          name,
+          email,
+          phone,
+          password,
+          emailToken,
+          firebaseEmailIdToken,
+          phoneToken: v.phoneToken,
+          firebasePhoneIdToken: v.firebasePhoneIdToken,
+          firebaseGoogleIdToken
+        });
         if (r.ok) {
           go('/dashboard');
         } else {

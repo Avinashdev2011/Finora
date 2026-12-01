@@ -1,4 +1,4 @@
-// Firebase & Local authentication, session state management, and OTP verification.
+// Firebase & Backend authentication, session state management, and strict dual-OTP verification.
 import { useSyncExternalStore } from 'react';
 import { mutate } from './engine.js';
 import {
@@ -14,31 +14,44 @@ import {
   onAuthStateChanged,
   updateProfile
 } from './firebase.js';
-import { sendOtp, checkOtp } from './verify.js';
+import {
+  sendOtp,
+  checkOtp,
+  registerAccount,
+  loginAccount,
+  loginWithPhoneAccount,
+  loginWithGoogleAccount
+} from './verify.js';
 
-const SK = 'finora.auth', AK = 'finora.accounts';
+const SK = 'finora.auth';
 const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
 
 let session = rd(SK, null);
+// Never restore an unverified session into authenticated state
+if (session && (!session.emailVerified || !session.phoneVerified)) {
+  session = null;
+  try { localStorage.removeItem(SK); } catch (e) {}
+}
+
 const subs = new Set();
 const set = (s) => {
   session = s;
   if (s) wr(SK, s);
-  else localStorage.removeItem(SK);
+  else try { localStorage.removeItem(SK); } catch (e) {}
   subs.forEach((f) => f());
 };
 
 export const getAuth = () => session;
 export const useAuth = () => useSyncExternalStore((cb) => (subs.add(cb), () => subs.delete(cb)), getAuth);
 
-// Keep Firebase Auth State in sync with app session
+// Keep Firebase Auth State in sync ONLY when both email and phone are verified
 let appInitialized = false;
 if (typeof window !== 'undefined' && !appInitialized) {
   appInitialized = true;
   try {
     onAuthStateChanged(auth, (fbUser) => {
-      if (fbUser && (fbUser.emailVerified || fbUser.phoneNumber)) {
+      if (fbUser && fbUser.emailVerified && fbUser.phoneNumber) {
         const cur = rd(SK, {}) || {};
         const updated = {
           name: fbUser.displayName || cur.name || 'Trader',
@@ -46,8 +59,8 @@ if (typeof window !== 'undefined' && !appInitialized) {
           phone: fbUser.phoneNumber || cur.phone || '',
           uid: fbUser.uid,
           photo: fbUser.photoURL || null,
-          emailVerified: fbUser.emailVerified || !!cur.emailVerified,
-          phoneVerified: !!fbUser.phoneNumber || !!cur.phoneVerified,
+          emailVerified: true,
+          phoneVerified: true,
           ts: Date.now()
         };
         set(updated);
@@ -59,7 +72,7 @@ if (typeof window !== 'undefined' && !appInitialized) {
   }
 }
 
-// In-memory holder for active phone OTP confirmation
+// In-memory holders for active phone OTP confirmation
 let activePhoneConfirmation = null;
 let activeRecaptchaVerifier = null;
 
@@ -73,25 +86,42 @@ export const normPhone = (p) => {
   return /^[6-9]\d{9}$/.test(d) ? '+91' + d : '';
 };
 
-// ── 1. Google Sign-In ──────────────────────────────────────────────
+// ── 1. Google Sign-In (Checks backend for verified mobile) ───────────
 export async function loginWithGoogle() {
   try {
     const res = await signInWithPopup(auth, googleProvider);
     const u = res.user;
-    const newSession = {
-      name: u.displayName || 'Google Trader',
-      email: u.email || '',
-      phone: u.phoneNumber || '',
-      uid: u.uid,
-      photo: u.photoURL,
-      emailVerified: true, // Google already verified this email
-      phoneVerified: !!u.phoneNumber,
-      provider: 'google',
-      ts: Date.now()
-    };
-    set(newSession);
-    mutate((s) => { s.name = newSession.name.split(' ')[0]; });
-    return { ok: true, user: newSession };
+    const idToken = await u.getIdToken();
+
+    const backendRes = await loginWithGoogleAccount({ firebaseIdToken: idToken });
+    if (backendRes.ok && backendRes.user) {
+      const userObj = {
+        ...backendRes.user,
+        photo: u.photoURL || null,
+        sessionToken: backendRes.sessionToken,
+        ts: Date.now()
+      };
+      set(userObj);
+      mutate((s) => { s.name = userObj.name.split(' ')[0]; });
+      return { ok: true, user: userObj };
+    }
+
+    if (backendRes.needsPhoneVerification) {
+      // Do NOT create session until mandatory mobile OTP verification finishes
+      return {
+        ok: true,
+        needsPhoneVerification: true,
+        firebaseGoogleIdToken: idToken,
+        user: {
+          name: backendRes.name || u.displayName || 'Trader',
+          email: backendRes.email || u.email || '',
+          emailVerified: true,
+          phoneVerified: false
+        }
+      };
+    }
+
+    return { ok: false, msg: backendRes.error || 'Google sign-in verification failed.' };
   } catch (err) {
     console.error('Google Sign-In failed:', err);
     if (err.code === 'auth/popup-closed-by-user') {
@@ -108,18 +138,19 @@ export async function sendPhoneOtp(phone, containerId = 'recaptcha-container') {
     return { ok: false, msg: 'Please enter a valid 10-digit Indian mobile number.' };
   }
 
-  // Attempt Firebase Phone Auth with reCAPTCHA (with 3.5s timeout for fast fallback)
+  // Attempt Firebase Phone Auth with invisible reCAPTCHA first
   try {
     if (typeof window !== 'undefined') {
       const container = document.getElementById(containerId);
       if (container) {
         const fbPromise = (async () => {
           if (!activeRecaptchaVerifier) {
+            container.innerHTML = '';
             activeRecaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
               size: 'invisible',
               callback: () => {},
               'expired-callback': () => {
-                if (activeRecaptchaVerifier) try { activeRecaptchaVerifier.clear(); } catch(e) {}
+                if (activeRecaptchaVerifier) try { activeRecaptchaVerifier.clear(); } catch (e) {}
                 activeRecaptchaVerifier = null;
               }
             });
@@ -136,7 +167,7 @@ export async function sendPhoneOtp(phone, containerId = 'recaptcha-container') {
         })();
 
         const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Firebase SMS timeout')), 2000)
+          setTimeout(() => reject(new Error('Firebase SMS timeout')), 12000)
         );
 
         return await Promise.race([fbPromise, timeoutPromise]);
@@ -145,12 +176,12 @@ export async function sendPhoneOtp(phone, containerId = 'recaptcha-container') {
   } catch (fbErr) {
     console.warn('Firebase SMS provider fallback active:', fbErr.message);
     if (activeRecaptchaVerifier) {
-      try { activeRecaptchaVerifier.clear(); } catch(e) {}
+      try { activeRecaptchaVerifier.clear(); } catch (e) {}
       activeRecaptchaVerifier = null;
     }
   }
 
-  // Robust backend OTP fallback (works even if reCAPTCHA domain is restricted on localhost)
+  // Fallback to backend SMS OTP gateway
   try {
     const rawDigits = formatted.replace('+91', '');
     const backendRes = await sendOtp('phone', rawDigits);
@@ -158,7 +189,7 @@ export async function sendPhoneOtp(phone, containerId = 'recaptcha-container') {
       activePhoneConfirmation = { backend: true, phone: rawDigits };
       return {
         ok: true,
-        provider: 'backend',
+        provider: backendRes.provider || 'backend',
         devCode: backendRes.devCode,
         msg: backendRes.hint || `Verification code sent to ${formatted}.`
       };
@@ -175,28 +206,35 @@ export async function verifyPhoneOtp(code, phone) {
     return { ok: false, msg: 'Enter the 6-digit phone verification code.' };
   }
 
-  // Try Firebase confirmation first if active
+  // Try Firebase SMS confirmation first if active
   if (activePhoneConfirmation && typeof activePhoneConfirmation.confirm === 'function') {
     try {
       const cred = await activePhoneConfirmation.confirm(code.trim());
       const u = cred.user;
+      const firebasePhoneIdToken = await u.getIdToken();
       return {
         ok: true,
         uid: u.uid,
-        phone: u.phoneNumber || phone,
+        phone: u.phoneNumber || normPhone(phone),
+        firebasePhoneIdToken,
         verified: true
       };
     } catch (err) {
-      console.warn('Firebase OTP verification failed, testing fallback:', err.message);
+      return { ok: false, msg: 'Invalid or expired Firebase SMS code. Please try again.' };
     }
   }
 
-  // Fallback to backend verification
+  // Backend OTP verification -> returns signed HMAC phoneToken
   try {
     const rawDigits = String(phone || '').replace('+91', '').replace(/\D/g, '');
     const res = await checkOtp('phone', rawDigits, code.trim());
-    if (res.ok && res.verified) {
-      return { ok: true, phone: '+91' + rawDigits, verified: true };
+    if (res.ok && res.verified && res.token) {
+      return {
+        ok: true,
+        phone: '+91' + rawDigits,
+        phoneToken: res.token,
+        verified: true
+      };
     }
     return { ok: false, msg: res.error || 'Invalid phone verification code.' };
   } catch (e) {
@@ -216,13 +254,14 @@ export async function sendEmailOtp(email, password = '', name = '') {
       return {
         ok: true,
         mode: 'otp',
+        provider: res.provider,
         delivered: !!res.delivered,
         devCode: res.devCode,
         msg: res.hint || `6-digit verification code sent to ${norm}.`
       };
     }
 
-    // Fallback to Firebase Email Verification link if OTP server is unreachable
+    // Fallback to Firebase Email Verification link ONLY if backend server is unreachable
     if (res.unreachable && password) {
       try {
         let fbUser = null;
@@ -243,9 +282,11 @@ export async function sendEmailOtp(email, password = '', name = '') {
 
         if (fbUser) {
           if (fbUser.emailVerified) {
+            const firebaseEmailIdToken = await fbUser.getIdToken();
             return {
               ok: true,
               mode: 'firebase-already-verified',
+              firebaseEmailIdToken,
               msg: 'Email already verified via Firebase.'
             };
           }
@@ -260,7 +301,7 @@ export async function sendEmailOtp(email, password = '', name = '') {
         if (fbErr.code === 'auth/operation-not-allowed') {
           return {
             ok: false,
-            msg: 'Verification server (port 8787) is offline. Start it with "npm run dev" or enable Email/Password sign-in in Firebase Console.'
+            msg: 'Verification server (port 8787) is offline. Start it with "npm run dev" to send email OTPs.'
           };
         }
         return { ok: false, msg: fbErr.message || res.error };
@@ -279,7 +320,8 @@ export async function checkFirebaseEmailVerified() {
   try {
     await u.reload();
     if (u.emailVerified) {
-      return { ok: true, verified: true, email: u.email };
+      const firebaseEmailIdToken = await u.getIdToken(true);
+      return { ok: true, verified: true, email: u.email, firebaseEmailIdToken };
     }
     return { ok: false, msg: 'Email is not verified yet. Please click the verification link in your inbox (check spam too) and try again.' };
   } catch (e) {
@@ -305,8 +347,8 @@ export async function verifyEmailOtp(email, code) {
   }
   try {
     const res = await checkOtp('email', norm, code.trim());
-    if (res.ok && res.verified) {
-      return { ok: true, email: norm, verified: true };
+    if (res.ok && res.verified && res.token) {
+      return { ok: true, email: norm, emailToken: res.token, verified: true };
     }
     return { ok: false, msg: res.error || 'That email verification code is incorrect or has expired.' };
   } catch (e) {
@@ -314,31 +356,32 @@ export async function verifyEmailOtp(email, code) {
   }
 }
 
-// ── 5. Phone-Only Direct Sign-In ───────────────────────────────────
+// ── 5. Phone-Only Direct Sign-In (Requires already registered verified account) ──
 export async function loginWithPhoneOnly(phone, code) {
   const v = await verifyPhoneOtp(code, phone);
   if (!v.ok) return v;
 
   const formatted = normPhone(phone);
-  const acc = rd(AK, {});
-  const existingKey = Object.keys(acc).find(k => acc[k].phone === formatted);
-  const userData = existingKey ? acc[existingKey] : null;
-
-  const newSession = {
-    name: userData ? userData.name : 'Trader ' + formatted.slice(-4),
+  const res = await loginWithPhoneAccount({
     phone: formatted,
-    email: userData ? userData.email : '',
-    uid: v.uid || 'user-phone-' + formatted.slice(-6),
-    phoneVerified: true,
-    emailVerified: !!userData?.emailVerified,
-    ts: Date.now()
+    phoneToken: v.phoneToken,
+    firebasePhoneIdToken: v.firebasePhoneIdToken
+  });
+
+  if (res.ok && res.user) {
+    const s = { ...res.user, sessionToken: res.sessionToken, ts: Date.now() };
+    set(s);
+    mutate((st) => { st.name = s.name.split(' ')[0]; });
+    return { ok: true, user: s };
+  }
+  return {
+    ok: false,
+    needSignup: !!res.needSignup,
+    msg: res.error || 'No verified account found for this mobile number. Please sign up first.'
   };
-  set(newSession);
-  mutate((s) => { s.name = newSession.name.split(' ')[0]; });
-  return { ok: true, user: newSession };
 }
 
-// ── 6. Full Sign-Up with Verified Email & Phone ────────────────────
+// ── 6. Full Sign-Up (Backend-Enforced: Cannot create account unless BOTH Email & Mobile verified) ──
 export function validateSignupFields({ name, email, phone, password }) {
   name = String(name || '').trim();
   email = String(email || '').trim().toLowerCase();
@@ -351,70 +394,74 @@ export function validateSignupFields({ name, email, phone, password }) {
   return { ok: true };
 }
 
-export async function completeVerifiedSignup({ name, email, phone, password }) {
-  name = name.trim();
-  email = email.trim().toLowerCase();
+export async function completeVerifiedSignup({
+  name,
+  email,
+  phone,
+  password,
+  emailToken,
+  firebaseEmailIdToken,
+  phoneToken,
+  firebasePhoneIdToken,
+  firebaseGoogleIdToken
+}) {
   const formattedPhone = normPhone(phone);
+  if (!formattedPhone) {
+    return { ok: false, msg: 'A valid 10-digit Indian mobile number is mandatory.' };
+  }
 
-  const acc = rd(AK, {});
-  acc[email] = {
-    name,
-    email,
-    phone: formattedPhone,
-    emailVerified: true,
-    phoneVerified: true,
-    ts: Date.now()
-  };
-  wr(AK, acc);
+  let res;
+  if (firebaseGoogleIdToken) {
+    res = await loginWithGoogleAccount({
+      firebaseIdToken: firebaseGoogleIdToken,
+      phone: formattedPhone,
+      phoneToken,
+      firebasePhoneIdToken
+    });
+  } else {
+    res = await registerAccount({
+      name: String(name || '').trim(),
+      email: String(email || '').trim().toLowerCase(),
+      phone: formattedPhone,
+      password,
+      emailToken,
+      firebaseEmailIdToken,
+      phoneToken,
+      firebasePhoneIdToken
+    });
+  }
 
-  const newSession = {
-    name,
-    email,
-    phone: formattedPhone,
-    uid: 'finora-u-' + Date.now().toString(36),
-    emailVerified: true,
-    phoneVerified: true,
-    ts: Date.now()
+  if (res.ok && res.user && res.user.emailVerified && res.user.phoneVerified) {
+    const newSession = {
+      ...res.user,
+      sessionToken: res.sessionToken,
+      ts: Date.now()
+    };
+    set(newSession);
+    mutate((s) => { s.name = newSession.name.split(' ')[0]; });
+    return { ok: true, user: newSession };
+  }
+
+  return {
+    ok: false,
+    msg: res.error || 'Account cannot be created until both email and mobile number are verified.'
   };
-  set(newSession);
-  mutate((s) => { s.name = name.split(' ')[0]; });
-  return { ok: true, user: newSession };
 }
 export const signup = completeVerifiedSignup;
 
-// ── 7. Email & Password Sign-In (Legacy/Fallback) ──────────────────
+// ── 7. Email & Password Sign-In (Backend Verified Accounts Only) ───
 export async function login(email, password) {
-  email = email.trim().toLowerCase();
-  const acc = rd(AK, {});
-  const userAcc = acc[email];
+  email = String(email || '').trim().toLowerCase();
+  if (!email || !password) return { ok: false, msg: 'Enter both email and password.' };
 
-  if (userAcc) {
-    const s = {
-      name: userAcc.name || 'Trader',
-      email,
-      phone: userAcc.phone || '',
-      emailVerified: !!userAcc.emailVerified,
-      phoneVerified: !!userAcc.phoneVerified,
-      uid: 'user-' + email.replace(/[^a-z0-9]/gi, ''),
-      ts: Date.now()
-    };
+  const res = await loginAccount({ email, password });
+  if (res.ok && res.user) {
+    const s = { ...res.user, sessionToken: res.sessionToken, ts: Date.now() };
     set(s);
     mutate((st) => { st.name = s.name.split(' ')[0]; });
     return { ok: true, user: s };
   }
-
-  // If user doesn't exist in local accounts, create instant session
-  const defaultUser = {
-    name: email.split('@')[0],
-    email,
-    uid: 'user-' + Date.now().toString(36),
-    emailVerified: true,
-    phoneVerified: false,
-    ts: Date.now()
-  };
-  set(defaultUser);
-  mutate((st) => { st.name = defaultUser.name; });
-  return { ok: true, user: defaultUser };
+  return { ok: false, msg: res.error || 'Invalid email or password.' };
 }
 
 // ── 8. Sign Out ───────────────────────────────────────────────────
