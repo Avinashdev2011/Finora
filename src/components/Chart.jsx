@@ -23,7 +23,7 @@ import { fmt, pc, sg } from '../lib/util.js';
 import { openTicket, openGTT } from '../lib/ui.js';
 import {
   POINTER_TOOLS, ONE_CLICK_TOOLS, FREEHAND_TOOLS, MULTI_POINT_COUNTS,
-  renderDrawingItem
+  renderDrawingItem, hitTestDrawing, renderSelectionHandles
 } from '../lib/chartDraw.js';
 
 const DRAW = new Map();
@@ -135,6 +135,7 @@ export default function Chart({
   showLegend = true,
   onBarHover = null,
   onToolDone = null,
+  paneOrder = ['rsi', 'macd', 'stoch', 'atr'],
 }) {
   const hostRef = useRef(null);
   const drawCvRef = useRef(null);
@@ -147,6 +148,8 @@ export default function Chart({
   const pendDrawRef = useRef(null);
   const pointerPosRef = useRef(null);
   const brushRef = useRef(null);
+  const selectedIdxRef = useRef(null);
+  const dragDrawRef = useRef(null);
   const lastSigRef = useRef('');
   const lastLegendRef = useRef('');
 
@@ -230,7 +233,12 @@ export default function Chart({
 
     if (!drawPrefs.hidden) {
       const items = DRAW.get(curSym) || [];
-      items.forEach((d) => renderDrawingItem(g, d, env, false));
+      items.forEach((d, idx) => {
+        renderDrawingItem(g, d, env, false);
+        if (selectedIdxRef.current === idx) {
+          renderSelectionHandles(g, d, env);
+        }
+      });
     }
 
     // Active brush stroke preview
@@ -438,23 +446,26 @@ export default function Chart({
     const bbLoSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#6366F1', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }) : null;
     const stSeries = ind.st ? chart.addSeries(LineSeries, { lineWidth: 2, priceLineVisible: false, lastValueVisible: false }) : null;
 
-    // Sub-pane Indicator Series (RSI, MACD, Stochastic, ATR)
+    // Sub-pane Indicator Series arranged cleanly according to user's paneOrder
     let nextPane = 1;
-    const rsiSeries = ind.rsi ? chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.5, priceLineVisible: false }, nextPane++) : null;
-    let macdHist = null, macdLine = null, macdSig = null;
-    if (ind.macd) {
-      const mPane = nextPane++;
-      macdHist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, mPane);
-      macdLine = chart.addSeries(LineSeries, { color: '#3B82F6', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
-      macdSig = chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
-    }
-    let stochK = null, stochD = null;
-    if (ind.stoch) {
-      const sPane = nextPane++;
-      stochK = chart.addSeries(LineSeries, { color: '#089981', lineWidth: 1.4, priceLineVisible: false }, sPane);
-      stochD = chart.addSeries(LineSeries, { color: '#F23645', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, sPane);
-    }
-    const atrSeries = ind.atr ? chart.addSeries(LineSeries, { color: '#A855F7', lineWidth: 1.5, priceLineVisible: false }, nextPane++) : null;
+    let rsiSeries = null, macdHist = null, macdLine = null, macdSig = null, stochK = null, stochD = null, atrSeries = null;
+    const orderKey = (paneOrder || ['rsi', 'macd', 'stoch', 'atr']).join(',');
+    (paneOrder || ['rsi', 'macd', 'stoch', 'atr']).forEach((id) => {
+      if (id === 'rsi' && ind.rsi) {
+        rsiSeries = chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.5, priceLineVisible: false }, nextPane++);
+      } else if (id === 'macd' && ind.macd) {
+        const mPane = nextPane++;
+        macdHist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, mPane);
+        macdLine = chart.addSeries(LineSeries, { color: '#3B82F6', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
+        macdSig = chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
+      } else if (id === 'stoch' && ind.stoch) {
+        const sPane = nextPane++;
+        stochK = chart.addSeries(LineSeries, { color: '#089981', lineWidth: 1.4, priceLineVisible: false }, sPane);
+        stochD = chart.addSeries(LineSeries, { color: '#F23645', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, sPane);
+      } else if (id === 'atr' && ind.atr) {
+        atrSeries = chart.addSeries(LineSeries, { color: '#A855F7', lineWidth: 1.5, priceLineVisible: false }, nextPane++);
+      }
+    });
 
     const loadAllData = (fit = false) => {
       const raw = agg(sym, TF[tf] || 5);
@@ -634,9 +645,152 @@ export default function Chart({
       volSeriesRef.current = null;
       priceLinesRef.current = [];
     };
-  }, [sym, tf, type, compact, chartTheme, ind.ema9, ind.ema, ind.sma, ind.sma200, ind.vwap, ind.bb, ind.st, ind.vol, ind.rsi, ind.macd, ind.stoch, ind.atr]);
+  }, [sym, tf, type, compact, chartTheme, (paneOrder || []).join(','), ind.ema9, ind.ema, ind.sma, ind.sma200, ind.vwap, ind.bb, ind.st, ind.vol, ind.rsi, ind.macd, ind.stoch, ind.atr]);
 
-  // Interactive Drawing Pointer Handlers
+  // Select, move/drag drawings or delete selected drawing in Cursor/Pointer mode
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const hitEnv = () => {
+      const chart = chartRef.current, series = mainSeriesRef.current;
+      if (!chart || !series) return null;
+      const ts = chart.timeScale();
+      return {
+        toX: (t) => ts.timeToCoordinate(t),
+        toY: (p) => series.priceToCoordinate(p),
+        W: host.clientWidth,
+        H: host.clientHeight,
+        ts,
+        series,
+      };
+    };
+
+    const coordToTP = (x, y, env) => {
+      let t = env.ts.coordinateToTime(x);
+      const p = env.series.coordinateToPrice(y);
+      if (t == null && barsRef.current.length >= 2) {
+        const b = barsRef.current;
+        const firstX = env.ts.timeToCoordinate(b[0].time);
+        const lastX = env.ts.timeToCoordinate(b[b.length - 1].time);
+        if (firstX != null && lastX != null && lastX !== firstX) {
+          const frac = (x - firstX) / (lastX - firstX);
+          t = Math.round(b[0].time + frac * (b[b.length - 1].time - b[0].time));
+        }
+      }
+      return t != null && p != null ? { t, p } : null;
+    };
+
+    const onPointerDown = (e) => {
+      if (e.button !== 0 || !POINTER_TOOLS.has(propsRef.current.tool) || drawPrefs.hidden) return;
+      const env = hitEnv();
+      if (!env) return;
+      const r = host.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      const list = DRAW.get(propsRef.current.sym) || [];
+      let found = null;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const hit = hitTestDrawing(list[i], mx, my, env);
+        if (hit) { found = { idx: i, ...hit }; break; }
+      }
+      if (!found) {
+        if (selectedIdxRef.current != null) {
+          selectedIdxRef.current = null;
+          renderOverlay();
+        }
+        return;
+      }
+      e.stopPropagation();
+      selectedIdxRef.current = found.idx;
+      renderOverlay();
+      if (drawPrefs.locked) return;
+      const startTP = coordToTP(mx, my, env);
+      if (!startTP) return;
+      dragDrawRef.current = {
+        idx: found.idx,
+        mode: found.mode,
+        ptIdx: found.ptIdx,
+        startTP,
+        orig: JSON.parse(JSON.stringify(list[found.idx])),
+      };
+    };
+
+    const onPointerMove = (e) => {
+      if (!POINTER_TOOLS.has(propsRef.current.tool) || drawPrefs.hidden) return;
+      const env = hitEnv();
+      if (!env) return;
+      const r = host.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+
+      const drag = dragDrawRef.current;
+      if (drag) {
+        e.stopPropagation();
+        const curTP = coordToTP(mx, my, env);
+        const list = DRAW.get(propsRef.current.sym);
+        const item = list && list[drag.idx];
+        if (!curTP || !item) return;
+        const dt = curTP.t - drag.startTP.t;
+        const dp = curTP.p - drag.startTP.p;
+        if (drag.mode === 'a' && item.a) {
+          item.a = { t: drag.orig.a.t + dt, p: drag.orig.a.p + dp };
+        } else if (drag.mode === 'b' && item.b) {
+          item.b = { t: drag.orig.b.t + dt, p: drag.orig.b.p + dp };
+        } else if (drag.mode === 'pts' && Array.isArray(item.pts)) {
+          item.pts[drag.ptIdx] = { t: drag.orig.pts[drag.ptIdx].t + dt, p: drag.orig.pts[drag.ptIdx].p + dp };
+        } else if (drag.mode === 'all') {
+          if (drag.orig.a) item.a = { t: drag.orig.a.t + dt, p: drag.orig.a.p + dp };
+          if (drag.orig.b) item.b = { t: drag.orig.b.t + dt, p: drag.orig.b.p + dp };
+          if (Array.isArray(drag.orig.pts)) {
+            item.pts = drag.orig.pts.map((pt) => ({ t: pt.t + dt, p: pt.p + dp }));
+          }
+        }
+        renderOverlay();
+        return;
+      }
+
+      const list = DRAW.get(propsRef.current.sym) || [];
+      let hovering = false;
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (hitTestDrawing(list[i], mx, my, env)) { hovering = true; break; }
+      }
+      host.style.cursor = hovering ? 'move' : '';
+    };
+
+    const onPointerUp = () => {
+      if (dragDrawRef.current) {
+        dragDrawRef.current = null;
+        notifyDraw();
+      }
+    };
+
+    const onKeyDown = (e) => {
+      if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIdxRef.current != null && !drawPrefs.locked) {
+        const list = DRAW.get(propsRef.current.sym) || [];
+        const idx = selectedIdxRef.current;
+        if (idx >= 0 && idx < list.length) {
+          const removed = list.splice(idx, 1)[0];
+          const redo = REDO.get(propsRef.current.sym) || [];
+          redo.push(removed);
+          REDO.set(propsRef.current.sym, redo);
+          selectedIdxRef.current = null;
+          notifyDraw();
+        }
+      }
+    };
+
+    host.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointermove', onPointerMove, true);
+    window.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      host.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('pointermove', onPointerMove, true);
+      window.removeEventListener('pointerup', onPointerUp, true);
+      window.removeEventListener('keydown', onKeyDown);
+      host.style.cursor = '';
+    };
+  }, [sym]);
   const getRelPos = (e) => {
     const r = hostRef.current.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };

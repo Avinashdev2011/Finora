@@ -79,6 +79,17 @@ export default function Home() {
   const [tool, setTool] = useState('cursor');
   const [indOpen, setIndOpen] = useState(false);
   const [ind, setInd] = useState({ vol: true });
+  const [paneOrder, setPaneOrder] = useState(['rsi', 'macd', 'stoch', 'atr']);
+  const movePane = (id, dir) => {
+    setPaneOrder((prev) => {
+      const idx = prev.indexOf(id);
+      const tgt = idx + dir;
+      if (idx === -1 || tgt < 0 || tgt >= prev.length) return prev;
+      const copy = [...prev];
+      [copy[idx], copy[tgt]] = [copy[tgt], copy[idx]];
+      return copy;
+    });
+  };
   const [instantOrders, setInstantOrders] = useState(true);
   const [scalperMode, setScalperMode] = useState(false);
   const [quickQty, setQuickQty] = useState(1);
@@ -652,21 +663,52 @@ export default function Home() {
                     </button>
                   </div>
 
-                  {/* Clean TradingView-style Active Indicators Status Line */}
+                  {/* Clean TradingView-style Active Indicators Status Line with Pane Move Controls */}
                   {INDICATOR_CATALOG.some((it) => it.id !== 'vol' && ind[it.id]) && (
                     <div className="tv-hud-ind-list">
-                      {INDICATOR_CATALOG.filter((it) => it.id !== 'vol' && ind[it.id]).map((it) => (
-                        <button
-                          key={it.id}
-                          type="button"
-                          className="tv-hud-ind-item"
-                          onClick={() => setInd((p) => ({ ...p, [it.id]: false }))}
-                          title={`Click to remove ${it.full}`}
-                        >
-                          <span>{it.name}</span>
-                          <FiX size={11} />
-                        </button>
-                      ))}
+                      {INDICATOR_CATALOG.filter((it) => it.id !== 'vol' && ind[it.id]).map((it) => {
+                        const isPane = it.tag === 'Pane';
+                        const activePanes = paneOrder.filter((pid) => ind[pid]);
+                        const pIdx = activePanes.indexOf(it.id);
+                        return (
+                          <div key={it.id} className="tv-hud-ind-chip">
+                            <span className="tv-hud-ind-lbl">{it.name}</span>
+                            {isPane && activePanes.length > 1 && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="tv-hud-ind-act"
+                                  disabled={pIdx <= 0}
+                                  onClick={() => movePane(it.id, -1)}
+                                  title="Move indicator pane up"
+                                  aria-label={`Move ${it.name} up`}
+                                >
+                                  &uarr;
+                                </button>
+                                <button
+                                  type="button"
+                                  className="tv-hud-ind-act"
+                                  disabled={pIdx >= activePanes.length - 1}
+                                  onClick={() => movePane(it.id, 1)}
+                                  title="Move indicator pane down"
+                                  aria-label={`Move ${it.name} down`}
+                                >
+                                  &darr;
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              className="tv-hud-ind-act"
+                              onClick={() => setInd((p) => ({ ...p, [it.id]: false }))}
+                              title={`Remove ${it.full}`}
+                              aria-label={`Remove ${it.name}`}
+                            >
+                              <FiX size={11} />
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -691,6 +733,7 @@ export default function Home() {
                     showLegend={false}
                     onBarHover={setHoverBar}
                     onToolDone={() => setTool('cursor')}
+                    paneOrder={paneOrder}
                   />
                 </div>
 

@@ -9,99 +9,314 @@ import {
   getDrawPrefs, setDrawPrefs, subscribeDraw
 } from './Chart.jsx';
 
-// Crisp monochrome TradingView-style vector glyphs (zero emojis)
+// Crisp monochrome TradingView-matched 20x20 vector drafting icons (zero emojis)
 export function ToolGlyph({ id }) {
-  const s = { width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' };
+  const s = {
+    width: 19,
+    height: 19,
+    viewBox: '0 0 22 22',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.35,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  };
+  const nd = 'var(--wd-rail-bg, #10141d)';
   switch (id) {
     case 'cursor':
+      return (
+        <svg {...s}>
+          <path d="M11 3v5.2M11 13.8V19M3 11h5.2M13.8 11H19" />
+          <circle cx="11" cy="11" r="1.1" fill="currentColor" stroke="none" />
+        </svg>
+      );
     case 'cross_line':
-      return <svg {...s}><path d="M9 2v14M2 9h14" /><circle cx="9" cy="9" r="1.5" fill="currentColor" stroke="none" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M11 3v16M3 11h16" />
+          <circle cx="11" cy="11" r="2" fill={nd} />
+        </svg>
+      );
     case 'dot':
-      return <svg {...s}><circle cx="9" cy="9" r="3" fill="currentColor" stroke="none" /></svg>;
+      return <svg {...s}><circle cx="11" cy="11" r="2.6" fill="currentColor" stroke="none" /></svg>;
     case 'arrow':
-      return <svg {...s}><path d="M4 3l10 6-4.5 1.5L8 15z" /></svg>;
+      return <svg {...s}><path d="M5 4l11.5 6.8-4.8 1.5-1.8 4.9z" /></svg>;
     case 'tl':
-      return <svg {...s}><path d="M3 14L15 4" /><circle cx="3" cy="14" r="1.5" /><circle cx="15" cy="4" r="1.5" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M4.5 16.5L17.5 5.5" />
+          <circle cx="5.2" cy="16" r="2" fill={nd} />
+          <circle cx="16.8" cy="6" r="2" fill={nd} />
+        </svg>
+      );
     case 'ray':
-      return <svg {...s}><path d="M3 14L16 3M12 3h4v4" /><circle cx="3" cy="14" r="1.5" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M4.5 16.5L18 4.5M13.5 4.5H18V9" />
+          <circle cx="5.2" cy="16" r="2" fill={nd} />
+        </svg>
+      );
     case 'info_line':
-      return <svg {...s}><path d="M3 13L15 5" /><rect x="6" y="10" width="8" height="5" rx="1" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M4 14.5L16.5 5.5" />
+          <circle cx="4.5" cy="14.2" r="1.7" fill={nd} />
+          <rect x="8.5" y="11.5" width="9" height="5.5" rx="1.2" />
+        </svg>
+      );
     case 'ext_line':
-      return <svg {...s}><path d="M2 15L16 3" /><circle cx="6" cy="11.5" r="1.4" /><circle cx="12" cy="6.5" r="1.4" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M3 17.5L19 4.5" />
+          <circle cx="7.5" cy="13.8" r="1.8" fill={nd} />
+          <circle cx="14.5" cy="8.2" r="1.8" fill={nd} />
+        </svg>
+      );
     case 'hl':
     case 'hray':
-      return <svg {...s}><path d="M2 9h14" /><circle cx="5" cy="9" r="1.5" /><circle cx="13" cy="9" r="1.5" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M3 11h16" />
+          <circle cx="6.5" cy="11" r="2" fill={nd} />
+          <circle cx="15.5" cy="11" r="2" fill={nd} />
+        </svg>
+      );
     case 'vl':
-      return <svg {...s}><path d="M9 2v14" /><circle cx="9" cy="6" r="1.5" /><circle cx="9" cy="12" r="1.5" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M11 3v16" />
+          <circle cx="11" cy="7" r="2" fill={nd} />
+          <circle cx="11" cy="15" r="2" fill={nd} />
+        </svg>
+      );
     case 'channel':
-      return <svg {...s}><path d="M3 12L14 4M4 15L15 7" /><circle cx="6" cy="9.8" r="1.3" /><circle cx="12" cy="9.2" r="1.3" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M3.5 13.5L16.5 4.5M5.5 17.5L18.5 8.5" />
+          <circle cx="8" cy="10.4" r="1.7" fill={nd} />
+          <circle cx="14" cy="11.6" r="1.7" fill={nd} />
+        </svg>
+      );
     case 'fib':
-      return <svg {...s}><path d="M2 4h14M2 7.5h14M2 11h14M2 14.5h14" /><circle cx="4" cy="4" r="1.2" /><circle cx="13" cy="11" r="1.2" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M3 5h16M3 9h16M3 13h16M3 17h16" />
+          <circle cx="6.5" cy="5" r="1.8" fill={nd} />
+          <circle cx="15.5" cy="13" r="1.8" fill={nd} />
+        </svg>
+      );
     case 'fib_ext':
-      return <svg {...s}><path d="M3 13L7 6l4 4M3 13h12M6 6h9M5 9.5h10" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M4 16L8.5 7.5 13.5 12" />
+          <path d="M4 16h14M8.5 7.5h9.5M7 12h11" />
+          <circle cx="4.2" cy="16" r="1.7" fill={nd} />
+          <circle cx="8.5" cy="7.5" r="1.7" fill={nd} />
+        </svg>
+      );
     case 'fib_chan':
-      return <svg {...s}><path d="M3 14L15 7M3 10L15 3M3 12L15 5" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M3.5 17.5L18.5 8.5M3.5 13.5L18.5 4.5M3.5 10L15 3" />
+          <circle cx="7" cy="15.4" r="1.6" fill={nd} />
+        </svg>
+      );
     case 'fib_tz':
     case 'fib_time':
-      return <svg {...s}><path d="M4 3v12M7 3v12M11 3v12M15 3v12" /><circle cx="4" cy="6" r="1.2" /><circle cx="7" cy="11" r="1.2" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M5 4v14M8.5 4v14M13 4v14M17.5 4v14" />
+          <circle cx="5" cy="8" r="1.6" fill={nd} />
+          <circle cx="8.5" cy="14" r="1.6" fill={nd} />
+        </svg>
+      );
     case 'fib_fan':
     case 'pitchfan':
     case 'gann_fan':
-      return <svg {...s}><path d="M3 15L15 3M3 15L15 8M3 15L15 13M3 15L8 3M3 15h12" /><circle cx="3" cy="15" r="1.4" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M4 18L18 4M4 18L18 10M4 18L18 15M4 18L10 4M4 18h14" />
+          <circle cx="4.5" cy="17.5" r="1.8" fill={nd} />
+        </svg>
+      );
     case 'fib_circles':
-      return <svg {...s}><circle cx="9" cy="9" r="6" /><circle cx="9" cy="9" r="3.5" /><circle cx="9" cy="9" r="1.3" /></svg>;
+      return (
+        <svg {...s}>
+          <circle cx="11" cy="11" r="7" />
+          <circle cx="11" cy="11" r="4.2" />
+          <circle cx="11" cy="11" r="1.6" fill={nd} />
+        </svg>
+      );
     case 'fib_spiral':
-      return <svg {...s}><path d="M9 9a1 1 0 0 1 2 0 2 2 0 0 1-4 0 3.5 3.5 0 0 1 7 0 5.2 5.2 0 0 1-10.4 0" /></svg>;
+      return <svg {...s}><path d="M11 11a1.1 1.1 0 0 1 2.2 0 2.4 2.4 0 0 1-4.8 0 4 4 0 0 1 8 0 6 6 0 0 1-12 0" /></svg>;
     case 'fib_arcs':
-      return <svg {...s}><path d="M3 14a6 6 0 0 1 12 0M5.5 14a3.5 3.5 0 0 1 7 0" /></svg>;
+      return <svg {...s}><path d="M3.5 16.5a7.5 7.5 0 0 1 15 0M6.5 16.5a4.5 4.5 0 0 1 9 0M9 16.5a2 2 0 0 1 4 0" /></svg>;
     case 'fib_wedge':
-      return <svg {...s}><path d="M3 14L15 6M3 14L15 14M9 10a5 5 0 0 1 2 4" /></svg>;
+      return <svg {...s}><path d="M4 16.5L17 6.5M4 16.5h14M10.5 11.5a6.5 6.5 0 0 1 2.2 5" /></svg>;
     case 'gann_box':
     case 'gann_sq':
     case 'gann_sq_fixed':
-      return <svg {...s}><rect x="3" y="3" width="12" height="12" /><path d="M3 9h12M9 3v12M3 3l12 12M15 3L3 15" /></svg>;
+      return (
+        <svg {...s}>
+          <rect x="4" y="4" width="14" height="14" />
+          <path d="M4 11h14M11 4v14M4 4l14 14M18 4L4 18" />
+        </svg>
+      );
     case 'long_pos':
-      return <svg {...s}><rect x="3" y="4" width="12" height="5" fill="rgba(8,153,129,0.28)" /><rect x="3" y="9" width="12" height="5" fill="rgba(242,54,69,0.25)" /><path d="M3 9h12" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M4 6.5h14M4 11h14M4 15.5h14" />
+          <circle cx="6.5" cy="6.5" r="1.7" fill={nd} />
+          <circle cx="15.5" cy="11" r="1.7" fill={nd} />
+          <circle cx="8.5" cy="15.5" r="1.7" fill={nd} />
+        </svg>
+      );
     case 'short_pos':
-      return <svg {...s}><rect x="3" y="4" width="12" height="5" fill="rgba(242,54,69,0.25)" /><rect x="3" y="9" width="12" height="5" fill="rgba(8,153,129,0.28)" /><path d="M3 9h12" /></svg>;
+      return (
+        <svg {...s}>
+          <rect x="4" y="4.5" width="14" height="6" fill="rgba(242,54,69,0.22)" />
+          <rect x="4" y="10.5" width="14" height="6.5" fill="rgba(8,153,129,0.22)" />
+          <path d="M4 10.5h14" />
+        </svg>
+      );
     case 'price_range':
-    case 'measure':
-      return <svg {...s}><path d="M4 14L14 4M11 4h3v3M4 11v3h3" /><path d="M6 12l2-2M9 9l2-2" /></svg>;
+      return <svg {...s}><path d="M4 5h14M4 17h14M11 5v12M8.5 7.5L11 5l2.5 2.5M8.5 14.5L11 17l2.5-2.5" /></svg>;
     case 'date_range':
-      return <svg {...s}><path d="M3 5v8M15 5v8M3 9h12M12 7l3 2-3 2" /></svg>;
+      return <svg {...s}><path d="M4 5v12M18 5v12M4 11h14M15.5 8.5L18 11l-2.5 2.5M6.5 8.5L4 11l2.5 2.5" /></svg>;
+    case 'measure':
+      return (
+        <svg {...s}>
+          <path d="M3.8 15.2L15.2 3.8l3 3L6.8 18.2z" />
+          <path d="M7.5 11.5l1.6 1.6M10 9l1.6 1.6M12.5 6.5l1.6 1.6" />
+        </svg>
+      );
+    case 'zoom':
+      return (
+        <svg {...s}>
+          <circle cx="10" cy="10" r="5.6" />
+          <path d="M14.2 14.2L18.5 18.5M10 7.6v4.8M7.6 10h4.8" />
+        </svg>
+      );
+    case 'magnet':
+      return (
+        <svg {...s}>
+          <path d="M6.5 5v6.5a4.5 4.5 0 0 0 9 0V5" />
+          <path d="M6.5 5h2.7v6.5a1.8 1.8 0 0 0 3.6 0V5h2.7" />
+          <path d="M6.5 8h2.7M12.8 8h2.7" />
+        </svg>
+      );
+    case 'stay':
+      return (
+        <svg {...s}>
+          <path d="M12.8 4.2l2.5 2.5L7.5 14.5 4.5 15l.5-3z" />
+          <rect x="13" y="13" width="5" height="4.2" rx="0.8" />
+          <path d="M14.2 13v-1.2a1.3 1.3 0 0 1 2.6 0V13" />
+        </svg>
+      );
+    case 'lock':
+      return (
+        <svg {...s}>
+          <rect x="5.5" y="10" width="11" height="7.5" rx="1.6" />
+          <path d="M8 10V7.2a3 3 0 0 1 6 0V10" />
+          <circle cx="11" cy="13.8" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case 'hide':
+      return (
+        <svg {...s}>
+          <path d="M3 11s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z" />
+          <circle cx="11" cy="11" r="2.2" />
+        </svg>
+      );
+    case 'hide_off':
+      return (
+        <svg {...s}>
+          <path d="M3.5 11s3-5 7.5-5 7.5 5 7.5 5-3 5-7.5 5-7.5-5-7.5-5z" />
+          <path d="M4.5 17.5L17.5 4.5" />
+        </svg>
+      );
+    case 'trash':
+      return (
+        <svg {...s}>
+          <path d="M4.5 6.5h13M8.5 6.5V4.8h5v1.7M6.5 6.5l.8 11h7.4l.8-11M9.5 9.5v5M12.5 9.5v5" />
+        </svg>
+      );
+    case 'undo':
+      return <svg {...s}><path d="M8.5 6L4 10.5 8.5 15M4 10.5h9a4.5 4.5 0 0 1 0 9h-2" /></svg>;
+    case 'redo':
+      return <svg {...s}><path d="M13.5 6l4.5 4.5-4.5 4.5M18 10.5H9a4.5 4.5 0 0 0 0 9h2" /></svg>;
     case 'brush':
     case 'hl_brush':
-      return <svg {...s}><path d="M12.5 3.5l2 2L7 13H4v-3l8.5-6.5z" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M15.8 3.8c.9.9.8 2.2-.2 3.2l-5.8 5.8-2.8-2.8 5.8-5.8c1-1 2.1-1.3 3-.4z" />
+          <path d="M7 10c-1.8.4-2.8 1.6-2.8 3.2 0 .9-.6 1.7-1.4 2.3 2 .8 4.4.4 5.6-1.1.7-.9.9-2 .6-2.9" />
+        </svg>
+      );
     case 'rc':
     case 'rot_rc':
-      return <svg {...s}><rect x="3" y="4" width="12" height="10" rx="1" /><circle cx="3" cy="4" r="1.2" /><circle cx="15" cy="14" r="1.2" /></svg>;
+      return (
+        <svg {...s}>
+          <rect x="4.5" y="5.5" width="13" height="11" rx="1" />
+          <circle cx="4.5" cy="5.5" r="1.7" fill={nd} />
+          <circle cx="17.5" cy="16.5" r="1.7" fill={nd} />
+        </svg>
+      );
     case 'circle':
-      return <svg {...s}><circle cx="9" cy="9" r="5.5" /></svg>;
+      return <svg {...s}><circle cx="11" cy="11" r="6.5" /></svg>;
     case 'triangle':
-      return <svg {...s}><path d="M9 3L15.5 14H2.5z" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M11 4.5L18 17H4z" />
+          <circle cx="11" cy="4.8" r="1.6" fill={nd} />
+        </svg>
+      );
     case 'xabcd':
-      return <svg {...s}><path d="M2 13L5.5 5l3.5 6 3-7 3.5 8" /></svg>;
+      return (
+        <svg {...s}>
+          <path d="M3.5 15L7.5 6.5 11.5 13.5 15 6 18.5 15.5" />
+          <circle cx="3.8" cy="14.8" r="1.7" fill={nd} />
+          <circle cx="7.5" cy="6.8" r="1.7" fill={nd} />
+          <circle cx="11.5" cy="13.2" r="1.7" fill={nd} />
+          <circle cx="15" cy="6.2" r="1.7" fill={nd} />
+        </svg>
+      );
     case 'elliott':
-      return <svg {...s}><path d="M2 14l3-6 2.5 3L11 4l2.5 4L16 3" /></svg>;
+      return <svg {...s}><path d="M3 16l3.5-7 3 3.5 4-8 3 5L19 4" /></svg>;
     case 'note':
-      return <svg {...s}><path d="M4 4h10M9 4v10M7 14h4" /></svg>;
+      return <svg {...s}><path d="M5.5 5.5h11M11 5.5v11.5M8.5 17h5M5.5 5.5v2M16.5 5.5v2" /></svg>;
     case 'callout':
     case 'price_note':
-      return <svg {...s}><path d="M3 4h12v8H8l-3 3v-3H3z" /></svg>;
+      return <svg {...s}><path d="M4.5 5.5h13v8.5H9.5l-3 3v-3h-2z" /></svg>;
     case 'arrow_mark':
     case 'mark_up':
-      return <svg {...s}><path d="M9 15V4M4.5 8.5L9 4l4.5 4.5" /></svg>;
+      return <svg {...s}><path d="M11 17V5M6 9.5L11 4.5l5 5" /></svg>;
     case 'mark_dn':
-      return <svg {...s}><path d="M9 3v11M4.5 9.5L9 14l4.5-4.5" /></svg>;
+      return <svg {...s}><path d="M11 5v12M6 12.5l5 5 5-5" /></svg>;
     case 'flag':
     case 'mark_flag':
-      return <svg {...s}><path d="M4 15V3h9l-2 3.5L13 10H4" /></svg>;
+      return <svg {...s}><path d="M5.5 18V4.5h10.5l-2.3 3.8 2.3 3.7H5.5" /></svg>;
     case 'mark_star':
-      return <svg {...s}><path d="M9 2.5l2 4.2 4.6.6-3.3 3.2.8 4.6L9 13l-4.1 2.1.8-4.6L2.4 7.3 7 6.7z" /></svg>;
+      return <svg {...s}><path d="M11 3.8l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L3.8 9l5-.7z" /></svg>;
     case 'mark_target':
-      return <svg {...s}><circle cx="9" cy="9" r="6" /><circle cx="9" cy="9" r="2.2" /></svg>;
+      return (
+        <svg {...s}>
+          <circle cx="11" cy="11" r="6.8" />
+          <circle cx="11" cy="11" r="2.6" />
+          <path d="M11 2.5v2.2M11 17.3v2.2M2.5 11h2.2M17.3 11h2.2" />
+        </svg>
+      );
+    case 'smiley':
+      return (
+        <svg {...s}>
+          <circle cx="11" cy="11" r="7" />
+          <circle cx="8.6" cy="9.4" r="0.9" fill="currentColor" stroke="none" />
+          <circle cx="13.4" cy="9.4" r="0.9" fill="currentColor" stroke="none" />
+          <path d="M8.2 13.2a3.5 3.5 0 0 0 5.6 0" />
+        </svg>
+      );
     default:
-      return <svg {...s}><path d="M3 14L15 4" /></svg>;
+      return <svg {...s}><path d="M4.5 16.5L17.5 5.5" /></svg>;
   }
 }
 
@@ -184,9 +399,33 @@ export const SIDEBAR_GROUPS = [
   },
   {
     id: 'patterns',
-    label: 'Forecasting, Shapes & Patterns',
-    defaultTool: 'long_pos',
+    label: 'Patterns & Harmonics',
+    defaultTool: 'xabcd',
     Icon: FiGrid,
+    sections: [
+      {
+        title: 'PATTERNS',
+        items: [
+          { id: 'xabcd', label: 'XABCD Pattern (5-Click)' },
+          { id: 'elliott', label: 'Elliott Impulse Wave (6-Click)' },
+        ],
+      },
+      {
+        title: 'GEOMETRIC SHAPES',
+        items: [
+          { id: 'rc', label: 'Rectangle' },
+          { id: 'rot_rc', label: 'Highlight Zone' },
+          { id: 'circle', label: 'Circle' },
+          { id: 'triangle', label: 'Triangle' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'forecast',
+    label: 'Forecasting & Measurement',
+    defaultTool: 'long_pos',
+    Icon: FiSliders,
     sections: [
       {
         title: 'PROJECTION',
@@ -195,17 +434,6 @@ export const SIDEBAR_GROUPS = [
           { id: 'short_pos', label: 'Short Position' },
           { id: 'price_range', label: 'Price Range' },
           { id: 'date_range', label: 'Date Range' },
-        ],
-      },
-      {
-        title: 'SHAPES & HARMONICS',
-        items: [
-          { id: 'rc', label: 'Rectangle' },
-          { id: 'rot_rc', label: 'Highlight Zone' },
-          { id: 'circle', label: 'Circle' },
-          { id: 'triangle', label: 'Triangle' },
-          { id: 'xabcd', label: 'XABCD Pattern (5-Click)' },
-          { id: 'elliott', label: 'Elliott Impulse Wave (6-Click)' },
         ],
       },
     ],
@@ -365,7 +593,9 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
               title={`Open ${g.label}`}
               aria-label={`Open ${g.label}`}
             >
-              <FiChevronRight size={9} />
+              <svg width="5" height="5" viewBox="0 0 6 6" fill="currentColor">
+                <path d="M6 1v5H1z" />
+              </svg>
             </button>
           </div>
         );
@@ -392,7 +622,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         title="Zoom In Chart"
         aria-label="Zoom In"
       >
-        <FiZoomIn size={15} />
+        <ToolGlyph id="zoom" />
       </button>
 
       <div className="wd-draw-sep" />
@@ -405,7 +635,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         title={prefs.magnet ? 'Weak Magnet: ON (Snap to OHLC)' : 'Magnet Mode (Snap to OHLC)'}
         aria-label="Magnet Mode"
       >
-        <FiCompass size={15} />
+        <ToolGlyph id="magnet" />
       </button>
 
       {/* Stay in Drawing Mode */}
@@ -416,7 +646,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         title={prefs.stayInMode ? 'Stay in Drawing Mode: ON' : 'Stay in Drawing Mode'}
         aria-label="Stay in Drawing Mode"
       >
-        <FiEdit2 size={14} />
+        <ToolGlyph id="stay" />
       </button>
 
       {/* Lock All Drawings */}
@@ -427,7 +657,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         title={prefs.locked ? 'Drawings Locked' : 'Lock All Drawings'}
         aria-label="Lock All Drawings"
       >
-        {prefs.locked ? <FiLock size={14} /> : <FiUnlock size={14} />}
+        <ToolGlyph id="lock" />
       </button>
 
       {/* Hide All Drawings */}
@@ -438,7 +668,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         title={prefs.hidden ? 'Show All Drawings' : 'Hide All Drawings'}
         aria-label="Hide All Drawings"
       >
-        {prefs.hidden ? <FiEyeOff size={14} /> : <FiEye size={14} />}
+        <ToolGlyph id={prefs.hidden ? 'hide_off' : 'hide'} />
       </button>
 
       <div className="wd-draw-sep" />
@@ -452,7 +682,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         title="Undo Last Drawing (Ctrl + Z)"
         aria-label="Undo Last Drawing"
       >
-        <FiCornerUpLeft size={14} />
+        <ToolGlyph id="undo" />
       </button>
       <button
         type="button"
@@ -462,7 +692,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         title="Redo Drawing (Ctrl + Y)"
         aria-label="Redo Drawing"
       >
-        <FiCornerUpRight size={14} />
+        <ToolGlyph id="redo" />
       </button>
       <button
         type="button"
@@ -472,7 +702,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         title="Remove All Drawings"
         aria-label="Remove All Drawings"
       >
-        <FiTrash2 size={15} />
+        <ToolGlyph id="trash" />
       </button>
 
       {/* TradingView-style Flyout Category Sub-Menu */}

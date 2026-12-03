@@ -13332,3 +13332,85 @@ body {
 :root[data-theme="light"] .tv-ind-row:hover {
   background: #f1f5f9;
 }
+
+
+/* Polished TradingView-matched Sidebar Icons & Movable HUD Controls */
+.wd-draw-rail {
+  --wd-rail-bg: #10141d;
+}
+
+:root[data-theme="light"] .wd-draw-rail {
+  --wd-rail-bg: #ffffff;
+}
+
+.wd-draw-group-wrap .wd-draw-caret {
+  right: 1px;
+  bottom: 1px;
+  width: 9px;
+  height: 9px;
+  opacity: 0.48;
+  background: transparent;
+}
+
+.wd-draw-group-wrap:hover .wd-draw-caret,
+.wd-draw-caret.open {
+  opacity: 1;
+  color: #60a5fa;
+  background: transparent;
+}
+
+.tv-ind-hd {
+  cursor: grab;
+  user-select: none;
+}
+
+.tv-ind-hd:active {
+  cursor: grabbing;
+}
+
+.tv-hud-ind-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #94a3b8;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.tv-hud-ind-chip:hover {
+  background: rgba(148, 163, 184, 0.12);
+  color: #f8fafc;
+}
+
+.tv-hud-ind-act {
+  background: transparent;
+  border: none;
+  padding: 0 2px;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0.72;
+  font-size: 10.5px;
+}
+
+.tv-hud-ind-act:hover:not(:disabled) {
+  opacity: 1;
+  color: #60a5fa;
+}
+
+.tv-hud-ind-act:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+:root[data-theme="light"] .tv-hud-ind-chip {
+  color: #475569;
+}
+
+:root[data-theme="light"] .tv-hud-ind-chip:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+}

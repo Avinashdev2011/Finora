@@ -440,3 +440,74 @@ export function renderDrawingItem(g, d, env, isPreview = false) {
 
   g.restore();
 }
+
+function distToSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+export function hitTestDrawing(d, mx, my, { toX, toY, W, H }) {
+  const R = 9;
+  if (Array.isArray(d.pts)) {
+    for (let i = 0; i < d.pts.length; i++) {
+      const px = toX(d.pts[i].t), py = toY(d.pts[i].p);
+      if (px != null && py != null && Math.hypot(mx - px, my - py) <= R) {
+        return { mode: 'pts', ptIdx: i };
+      }
+    }
+    for (let i = 1; i < d.pts.length; i++) {
+      const x1 = toX(d.pts[i - 1].t), y1 = toY(d.pts[i - 1].p);
+      const x2 = toX(d.pts[i].t), y2 = toY(d.pts[i].p);
+      if (x1 != null && y1 != null && x2 != null && y2 != null && distToSeg(mx, my, x1, y1, x2, y2) <= R) {
+        return { mode: 'all', ptIdx: -1 };
+      }
+    }
+    return null;
+  }
+
+  const x1 = d.a ? toX(d.a.t) : null, y1 = d.a ? toY(d.a.p) : null;
+  const x2 = d.b ? toX(d.b.t) : null, y2 = d.b ? toY(d.b.p) : null;
+  if (x1 != null && y1 != null && Math.hypot(mx - x1, my - y1) <= R) return { mode: 'a', ptIdx: 0 };
+  if (x2 != null && y2 != null && Math.hypot(mx - x2, my - y2) <= R) return { mode: 'b', ptIdx: 1 };
+
+  if ((d.k === 'hl' || d.k === 'hray') && y1 != null && Math.abs(my - y1) <= R) {
+    if (d.k === 'hl' || (x1 != null && mx >= x1 - R)) return { mode: 'all', ptIdx: -1 };
+  }
+  if (d.k === 'vl' && x1 != null && Math.abs(mx - x1) <= R) return { mode: 'all', ptIdx: -1 };
+  if (d.k === 'cross_line' && ((x1 != null && Math.abs(mx - x1) <= R) || (y1 != null && Math.abs(my - y1) <= R))) {
+    return { mode: 'all', ptIdx: -1 };
+  }
+  if (!d.b && x1 != null && y1 != null && Math.hypot(mx - x1, my - y1) <= 18) {
+    return { mode: 'all', ptIdx: -1 };
+  }
+  if (x1 != null && y1 != null && x2 != null && y2 != null) {
+    const left = Math.min(x1, x2) - R, right = Math.max(x1, x2) + R;
+    const top = Math.min(y1, y2) - R, bot = Math.max(y1, y2) + R;
+    if (['rc', 'rot_rc', 'gann_box', 'gann_sq', 'gann_sq_fixed', 'fib', 'fib_ext', 'long_pos', 'short_pos', 'price_range', 'date_range'].includes(d.k)) {
+      if (mx >= left && mx <= right && my >= top && my <= bot) return { mode: 'all', ptIdx: -1 };
+    } else if (distToSeg(mx, my, x1, y1, x2, y2) <= R) {
+      return { mode: 'all', ptIdx: -1 };
+    }
+  }
+  return null;
+}
+
+export function renderSelectionHandles(g, d, { toX, toY }) {
+  const pts = Array.isArray(d.pts) ? d.pts : [d.a, d.b].filter(Boolean);
+  g.save();
+  for (const pt of pts) {
+    const px = toX(pt.t), py = toY(pt.p);
+    if (px == null || py == null) continue;
+    g.fillStyle = '#FFFFFF';
+    g.strokeStyle = '#2962FF';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(px, py, 4.5, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+  }
+  g.restore();
+}

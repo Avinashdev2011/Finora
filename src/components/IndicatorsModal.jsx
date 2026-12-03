@@ -21,10 +21,14 @@ const CATEGORIES = ['All', 'Moving Averages', 'Oscillators', 'Trend & Volatility
 export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset }) {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('All');
+  const [dragPos, setDragPos] = useState({ x: 0, y: 0 });
   const inputRef = useRef(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setDragPos({ x: 0, y: 0 });
+      return;
+    }
     const t = setTimeout(() => inputRef.current?.focus(), 40);
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
@@ -35,6 +39,26 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset 
       window.removeEventListener('keydown', onKey);
     };
   }, [open, onClose]);
+
+  const startHeaderDrag = (e) => {
+    if (e.target.closest('button')) return;
+    const startX = e.clientX - dragPos.x;
+    const startY = e.clientY - dragPos.y;
+    const onMove = (ev) => {
+      const maxDx = Math.max(80, window.innerWidth * 0.42);
+      const maxDy = Math.max(60, window.innerHeight * 0.36);
+      setDragPos({
+        x: Math.max(-maxDx, Math.min(maxDx, ev.clientX - startX)),
+        y: Math.max(-maxDy, Math.min(maxDy, ev.clientY - startY)),
+      });
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -53,9 +77,13 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset 
 
   return (
     <div className="tv-ind-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Indicators, Metrics & Strategies">
-      <div className="tv-ind-modal" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div className="tv-ind-hd">
+      <div
+        className="tv-ind-modal"
+        style={{ transform: `translate(${dragPos.x}px, ${dragPos.y}px)` }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Draggable Header */}
+        <div className="tv-ind-hd" onPointerDown={startHeaderDrag} title="Drag to move Indicators window">
           <div className="tv-ind-title">
             <FiActivity size={16} />
             <span>Indicators, Metrics &amp; Strategies</span>
