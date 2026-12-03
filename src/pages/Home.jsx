@@ -16,6 +16,7 @@ import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
 import { openTicket } from '../lib/ui.js';
 import { go } from '../lib/router.jsx';
 import Chart, { clearDrawings, undoDrawing } from '../components/Chart.jsx';
+import DrawingSidebar from '../components/DrawingSidebar.jsx';
 
 const WL_TABS = [
   { id: 'mywatchlist', label: 'My List' },
@@ -42,16 +43,6 @@ const BANK_LIST = [
 ];
 
 const MCX_LIST = ['GOLD', 'GOLDM', 'SILVER', 'SILVERM', 'CRUDEOIL', 'CRUDEOILM', 'NATURALGAS', 'COPPER', 'ZINC', 'ALUMINIUM', 'NIFTY', 'BANKNIFTY'];
-
-const DRAW_TOOLS = [
-  ['cursor', 'Crosshair', FiCrosshair],
-  ['tl', 'Trendline', FiTrendingUp],
-  ['fib', 'Fibonacci Retracement', FiBarChart2],
-  ['hl', 'Horizontal Line', FiMinus],
-  ['vl', 'Vertical Line', FiActivity],
-  ['rc', 'Rectangle Zone', FiSquare],
-  ['note', 'Annotation', FiEdit2],
-];
 
 const INDICATORS = [
   ['ema', 'EMA 20'],
@@ -591,29 +582,8 @@ export default function Home() {
 
             {/* Stage: Left Vertical Drawing Rail + Canvas */}
             <div className="wd-stage">
-              {/* Left Drawing Rail */}
-              <div className="wd-draw-rail" aria-label="Chart Drawing Tools">
-                {DRAW_TOOLS.map(([k, title, Icon]) => (
-                  <button
-                    key={k}
-                    className={'wd-draw-btn ' + (tool === k ? 'active' : '')}
-                    onClick={() => setTool(k)}
-                    title={title}
-                    aria-label={title}
-                  >
-                    <Icon size={15} />
-                  </button>
-                ))}
-                <div className="wd-draw-sep" />
-                <button
-                  className="wd-draw-btn"
-                  onClick={() => clearDrawings(sym)}
-                  title="Remove All Drawings"
-                  aria-label="Remove All Drawings"
-                >
-                  <FiTrash2 size={15} />
-                </button>
-              </div>
+              {/* Full TradingView-Style Left Drawing Sidebar */}
+              <DrawingSidebar sym={sym} tool={tool} setTool={setTool} />
 
               {/* Main Chart Canvas Container */}
               <div className="wd-canvas-outer">
@@ -677,6 +647,7 @@ export default function Home() {
                     trade={false}
                     showLegend={false}
                     onBarHover={setHoverBar}
+                    onToolDone={() => setTool('cursor')}
                   />
                 </div>
 

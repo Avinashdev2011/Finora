@@ -12851,3 +12851,188 @@ body {
   background: #ffffff;
   border-color: #dde3ee;
 }
+
+
+/* ================================================================
+   TRADINGVIEW LEFT DRAWING SIDEBAR & FLYOUT CATEGORY MENUS
+   ================================================================ */
+.wd-draw-rail {
+  position: relative;
+  overflow: visible;
+  z-index: 30;
+}
+
+.wd-draw-group-wrap {
+  position: relative;
+  width: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wd-draw-caret {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  width: 11px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  display: grid;
+  place-items: center;
+  opacity: 0.7;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.wd-draw-group-wrap:hover .wd-draw-caret,
+.wd-draw-caret.open {
+  opacity: 1;
+  color: #60a5fa;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.wd-draw-flyout {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 6px;
+  max-height: calc(100% - 14px);
+  width: 248px;
+  overflow-y: auto;
+  background: #141923;
+  border: 1px solid #252e40;
+  border-radius: 9px;
+  padding: 6px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+  z-index: 95;
+  scrollbar-width: thin;
+}
+
+.wd-flyout-sec + .wd-flyout-sec {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #202839;
+}
+
+.wd-flyout-hd {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+  padding: 4px 8px 5px;
+}
+
+.wd-flyout-hd.primary {
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: #cbd5e1;
+}
+
+.wd-flyout-item {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wd-flyout-item:hover {
+  background: #1c2434;
+  color: #ffffff;
+}
+
+.wd-flyout-item.active {
+  background: rgba(41, 98, 255, 0.18);
+  color: #60a5fa;
+}
+
+.wd-flyout-ico {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.wd-flyout-lbl {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wd-flyout-kbd {
+  font-family: inherit;
+  font-size: 10px;
+  color: #64748b;
+  margin-left: auto;
+}
+
+.ltools > .wd-draw-rail {
+  width: 100%;
+  min-width: 0;
+  border-right: none;
+  background: transparent;
+}
+
+/* Light theme overrides for DrawingSidebar Flyout */
+:root[data-theme="light"] .wd-draw-flyout {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="light"] .wd-flyout-sec + .wd-flyout-sec {
+  border-top-color: #e2e8f0;
+}
+
+:root[data-theme="light"] .wd-flyout-hd.primary {
+  color: #334155;
+}
+
+:root[data-theme="light"] .wd-flyout-item {
+  color: #1e293b;
+}
+
+:root[data-theme="light"] .wd-flyout-item:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .wd-flyout-item.active {
+  background: rgba(37, 99, 235, 0.12);
+  color: #2563eb;
+}
+
+@media (max-width: 768px), (max-height: 760px) {
+  .wd-draw-rail {
+    padding: 4px 0;
+    gap: 2px;
+  }
+
+  .wd-draw-rail .wd-draw-btn {
+    width: 26px;
+    height: 25px;
+  }
+
+  .wd-draw-group-wrap {
+    width: 30px;
+  }
+
+  .wd-draw-flyout {
+    width: 220px;
+    max-height: 360px;
+  }
+}

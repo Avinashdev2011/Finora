@@ -7,7 +7,8 @@ import {
 import { useLive, getS, equity, activeList, inst, px } from '../lib/engine.js';
 import { M, META, TF, angelFeed, seriesSource } from '../lib/market.js';
 import { fmt, inr } from '../lib/util.js';
-import Chart, { clearDrawings, undoDrawing } from '../components/Chart.jsx';
+import Chart from '../components/Chart.jsx';
+import DrawingSidebar from '../components/DrawingSidebar.jsx';
 import Ticket from '../components/Ticket.jsx';
 import { Chg, SymbolPicker, Pills } from '../components/ui.jsx';
 import { PositionsTable, OrdersTable, TradesTable, HoldingsTable } from '../components/tables.jsx';
@@ -180,32 +181,16 @@ export default function Charts() {
         <Pills label="Panel" value={mt} onChange={setMt} options={[['chart', 'Chart'], ['trade', 'Trade'], ['book', 'Positions']]} />
       </div>
 
-      {/* Left Drawing Toolbar */}
-      <div className={'ltools' + (mt !== 'chart' ? ' hidem' : '')} role="toolbar" aria-label="Drawing tools">
-        {TOOLS.map(([k, n, I]) => (
-          <button
-            key={k}
-            title={n}
-            aria-label={n}
-            aria-pressed={tool === k}
-            onClick={() => setTool(k)}
-          >
-            <I />
-          </button>
-        ))}
-        <button title="Undo last drawing" aria-label="Undo last drawing" onClick={() => undoDrawing(sym)}>
-          <FiCornerUpLeft />
-        </button>
-        <button title="Remove all drawings" aria-label="Remove all drawings" onClick={() => clearDrawings(sym)}>
-          <FiTrash2 />
-        </button>
+      {/* Left Drawing Toolbar (Shared TradingView Sidebar) */}
+      <div className={'ltools' + (mt !== 'chart' ? ' hidem' : '')}>
+        <DrawingSidebar sym={sym} tool={tool} setTool={setTool} />
       </div>
 
       {/* Central Chart Workspace with Split Layout Support */}
       <div className={'cwrap' + (mt !== 'chart' ? ' hidem' : '')}>
         {layout === '1' && (
           <div className="chart-grid-1">
-            <Chart sym={sym} tf={tf} type={type} ind={ind} tool={tool} trade={false} />
+            <Chart sym={sym} tf={tf} type={type} ind={ind} tool={tool} trade={false} onToolDone={() => setTool('cursor')} />
           </div>
         )}
 

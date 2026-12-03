@@ -21,11 +21,40 @@ import {
 import { subscribe, getS, inst, mutate, notify } from '../lib/engine.js';
 import { fmt, pc, sg } from '../lib/util.js';
 import { openTicket, openGTT } from '../lib/ui.js';
+import {
+  POINTER_TOOLS, ONE_CLICK_TOOLS, FREEHAND_TOOLS, MULTI_POINT_COUNTS,
+  renderDrawingItem
+} from '../lib/chartDraw.js';
 
 const DRAW = new Map();
+const CHART_REG = new Map();
 const DRAW_LISTENERS = new Set();
+const drawPrefs = { magnet: false, stayInMode: false, locked: false, hidden: false };
 const notifyDraw = () => DRAW_LISTENERS.forEach((fn) => fn());
 
+export const getDrawPrefs = () => ({ ...drawPrefs });
+export const setDrawPrefs = (patch) => {
+  Object.assign(drawPrefs, patch);
+  notifyDraw();
+};
+export const subscribeDraw = (fn) => {
+  DRAW_LISTENERS.add(fn);
+  return () => DRAW_LISTENERS.delete(fn);
+};
+export const zoomChart = (sym, factor = 0.72) => {
+  const chart = CHART_REG.get(sym);
+  if (!chart) return;
+  const ts = chart.timeScale();
+  if (factor === 'fit') {
+    ts.fitContent();
+    return;
+  }
+  const range = ts.getVisibleLogicalRange();
+  if (!range) return;
+  const mid = (range.from + range.to) / 2;
+  const half = Math.max(8, ((range.to - range.from) / 2) * factor);
+  ts.setVisibleLogicalRange({ from: mid - half, to: mid + half });
+};
 export const clearDrawings = (s) => {
   DRAW.set(s, []);
   notifyDraw();
@@ -78,6 +107,7 @@ export default function Chart({
   compact = false,
   showLegend = true,
   onBarHover = null,
+  onToolDone = null,
 }) {
   const hostRef = useRef(null);
   const drawCvRef = useRef(null);
@@ -89,11 +119,12 @@ export default function Chart({
   const barsRef = useRef([]);
   const pendDrawRef = useRef(null);
   const pointerPosRef = useRef(null);
+  const brushRef = useRef(null);
   const lastSigRef = useRef('');
   const lastLegendRef = useRef('');
 
-  const propsRef = useRef({ sym, tf, type, ind, tool, compact, onBarHover });
-  propsRef.current = { sym, tf, type, ind, tool, compact, onBarHover };
+  const propsRef = useRef({ sym, tf, type, ind, tool, compact, onBarHover, onToolDone });
+  propsRef.current = { sym, tf, type, ind, tool, compact, onBarHover, onToolDone };
 
   const [lg, setLg] = useState(null);
   const [emptyState, setEmptyState] = useState('loading');
@@ -133,7 +164,7 @@ export default function Chart({
     };
   }, [ctxMenu]);
 
-  // Draw overlay (Trendlines, Fibonacci, Horizontal, Vertical, Rectangles, Annotations)
+  // Draw overlay (All TradingView line, Gann/Fib, pattern, brush, projection, and marker tools)
   const renderOverlay = () => {
     const cv = drawCvRef.current;
     const host = hostRef.current;
@@ -159,106 +190,39 @@ export default function Chart({
     if (!chart || !series) return;
     const ts = chart.timeScale();
     const curSym = propsRef.current.sym;
-    const items = DRAW.get(curSym) || [];
-    const pend = pendDrawRef.current;
-    const ptr = pointerPosRef.current;
-
-    const drawOne = (d, isPreview = false) => {
-      const toX = (t) => ts.timeToCoordinate(t);
-      const toY = (p) => series.priceToCoordinate(p);
-      g.save();
-      g.lineWidth = 1.5;
-      if (isPreview) g.setLineDash([4, 4]);
-
-      if (d.k === 'hl') {
-        const y = toY(d.a.p);
-        if (y != null) {
-          g.strokeStyle = '#3B82F6';
-          g.beginPath(); g.moveTo(0, y); g.lineTo(W - 64, y); g.stroke();
-          g.fillStyle = '#3B82F6';
-          g.font = '600 10.5px "JetBrains Mono",monospace';
-          g.fillText(fmt(d.a.p), 10, y - 6);
-        }
-      } else if (d.k === 'vl') {
-        const x = toX(d.a.t);
-        if (x != null) {
-          g.strokeStyle = '#3B82F6';
-          g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H - 26); g.stroke();
-        }
-      } else if (d.k === 'tl') {
-        const x1 = toX(d.a.t), y1 = toY(d.a.p);
-        const x2 = toX(d.b.t), y2 = toY(d.b.p);
-        if (x1 != null && y1 != null && x2 != null && y2 != null) {
-          g.strokeStyle = '#60A5FA';
-          g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
-          g.fillStyle = '#60A5FA';
-          g.beginPath(); g.arc(x1, y1, 3.5, 0, Math.PI * 2); g.arc(x2, y2, 3.5, 0, Math.PI * 2); g.fill();
-        }
-      } else if (d.k === 'rc') {
-        const x1 = toX(d.a.t), y1 = toY(d.a.p);
-        const x2 = toX(d.b.t), y2 = toY(d.b.p);
-        if (x1 != null && y1 != null && x2 != null && y2 != null) {
-          const rx = Math.min(x1, x2), ry = Math.min(y1, y2);
-          const rw = Math.abs(x2 - x1), rh = Math.abs(y2 - y1);
-          g.fillStyle = 'rgba(59, 130, 246, 0.14)';
-          g.fillRect(rx, ry, rw, rh);
-          g.strokeStyle = '#60A5FA';
-          g.strokeRect(rx, ry, rw, rh);
-        }
-      } else if (d.k === 'fib') {
-        const x1 = toX(d.a.t), y1 = toY(d.a.p);
-        const x2 = toX(d.b.t), y2 = toY(d.b.p);
-        if (x1 != null && y1 != null && x2 != null && y2 != null) {
-          const left = Math.min(x1, x2), right = Math.max(x1, x2);
-          const span = Math.max(60, right - left);
-          const yMid = y1 + (y2 - y1) * 0.5;
-          // TradeOne / TradingView-style translucent Fibonacci zone shading
-          g.fillStyle = 'rgba(8, 153, 129, 0.13)';
-          g.fillRect(left, Math.min(y1, yMid), span, Math.abs(yMid - y1));
-          g.fillStyle = 'rgba(148, 163, 184, 0.10)';
-          g.fillRect(left, Math.min(yMid, y2), span, Math.abs(y2 - yMid));
-
-          // Diagonal anchor dashed guide
-          g.setLineDash([4, 4]);
-          g.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-          g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
-          g.setLineDash([]);
-
-          const levels = [
-            [0, '#94A3B8'],
-            [0.382, '#60A5FA'],
-            [0.5, '#089981'],
-            [0.618, '#F59E0B'],
-            [1, '#94A3B8'],
-          ];
-          g.font = '500 10.5px "JetBrains Mono",monospace';
-          levels.forEach(([lvl, col]) => {
-            const y = y1 + (y2 - y1) * lvl;
-            const p = d.a.p + (d.b.p - d.a.p) * lvl;
-            g.strokeStyle = col;
-            g.beginPath(); g.moveTo(left, y); g.lineTo(left + span, y); g.stroke();
-            g.fillStyle = col;
-            g.textAlign = 'right';
-            g.fillText(`${lvl} (${fmt(p)})`, left - 6, y + 3);
-          });
-        }
-      } else if (d.k === 'note') {
-        const x = toX(d.a.t), y = toY(d.a.p);
-        if (x != null && y != null) {
-          g.fillStyle = '#F59E0B';
-          g.font = '600 11.5px Inter,sans-serif';
-          g.fillText(d.text || 'Level', x + 4, y - 4);
-        }
-      }
-      g.restore();
+    const bars = barsRef.current;
+    const env = {
+      toX: (t) => ts.timeToCoordinate(t),
+      toY: (p) => series.priceToCoordinate(p),
+      W,
+      H,
+      bars,
+      isDark: chartTheme !== 'light' && (getS().theme || 'dark') !== 'light',
+      fmtFn: fmt,
     };
 
-    items.forEach((d) => drawOne(d, false));
+    if (!drawPrefs.hidden) {
+      const items = DRAW.get(curSym) || [];
+      items.forEach((d) => renderDrawingItem(g, d, env, false));
+    }
+
+    // Active brush stroke preview
+    if (brushRef.current && brushRef.current.pts.length > 1) {
+      renderDrawingItem(g, brushRef.current, env, true);
+    }
+
+    // Active 2-point / multi-point / measure preview
+    const pend = pendDrawRef.current;
+    const ptr = pointerPosRef.current;
     if (pend && ptr) {
       const t2 = ts.coordinateToTime(ptr.x);
       const p2 = series.coordinateToPrice(ptr.y);
       if (t2 != null && p2 != null) {
-        drawOne({ k: propsRef.current.tool, a: pend, b: { t: t2, p: p2 } }, true);
+        if (Array.isArray(pend.pts)) {
+          renderDrawingItem(g, { k: pend.k, pts: [...pend.pts, { t: t2, p: p2 }] }, env, true);
+        } else {
+          renderDrawingItem(g, { k: propsRef.current.tool, a: pend, b: { t: t2, p: p2 } }, env, true);
+        }
       }
     }
   };
@@ -368,6 +332,7 @@ export default function Chart({
     });
 
     chartRef.current = chart;
+    CHART_REG.set(sym, chart);
 
     // Subtle background watermark in main pane
     try {
@@ -618,6 +583,7 @@ export default function Chart({
       offSub();
       DRAW_LISTENERS.delete(offDraw);
       ro.disconnect();
+      if (CHART_REG.get(sym) === chart) CHART_REG.delete(sym);
       chart.remove();
       chartRef.current = null;
       mainSeriesRef.current = null;
@@ -632,41 +598,118 @@ export default function Chart({
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
-  const handleDrawDown = (e) => {
-    if (tool === 'cursor' || !chartRef.current || !mainSeriesRef.current) return;
-    const p = getRelPos(e);
-    const t = chartRef.current.timeScale().coordinateToTime(p.x);
-    const price = mainSeriesRef.current.coordinateToPrice(p.y);
-    if (t == null || price == null) return;
+  const toChartPt = (e) => {
+    if (!chartRef.current || !mainSeriesRef.current) return null;
+    const pos = getRelPos(e);
+    const t = chartRef.current.timeScale().coordinateToTime(pos.x);
+    let p = mainSeriesRef.current.coordinateToPrice(pos.y);
+    if (t == null || p == null) return null;
 
-    const pt = { t, p: price };
+    if (drawPrefs.magnet && barsRef.current.length) {
+      const bar = barsRef.current.find((b) => b.time === t);
+      if (bar) {
+        const cands = [bar.open, bar.high, bar.low, bar.close];
+        p = cands.reduce((best, c) => (Math.abs(c - p) < Math.abs(best - p) ? c : best), cands[0]);
+      }
+    }
+    return { pt: { t, p }, pos };
+  };
+
+  const finishToolIfSingle = () => {
+    if (!drawPrefs.stayInMode && propsRef.current.tool !== 'measure' && propsRef.current.onToolDone) {
+      propsRef.current.onToolDone();
+    }
+  };
+
+  const handleDrawDown = (e) => {
+    if (POINTER_TOOLS.has(tool)) return;
+    if (drawPrefs.locked && tool !== 'measure') {
+      notify('Drawings are locked. Unlock in sidebar to edit.', 'warn', false);
+      return;
+    }
+    const res = toChartPt(e);
+    if (!res) return;
+    const { pt, pos } = res;
+
+    if (FREEHAND_TOOLS.has(tool)) {
+      brushRef.current = { k: tool, pts: [pt] };
+      renderOverlay();
+      return;
+    }
+
     const list = DRAW.get(sym) || [];
     DRAW.set(sym, list);
 
-    if (tool === 'hl' || tool === 'vl') {
-      list.push({ k: tool, a: pt });
-      renderOverlay();
-    } else if (tool === 'note') {
-      const txt = window.prompt('Chart annotation text:', 'Key Level');
-      if (txt) {
-        list.push({ k: 'note', a: pt, text: txt });
-        renderOverlay();
+    if (ONE_CLICK_TOOLS.has(tool)) {
+      if (tool === 'note' || tool === 'callout') {
+        const txt = window.prompt('Chart annotation text:', tool === 'callout' ? 'Breakout' : 'Key Level');
+        if (!txt) return;
+        list.push({ k: tool, a: pt, text: txt });
+      } else {
+        list.push({ k: tool, a: pt });
       }
-    } else if (!pendDrawRef.current) {
+      renderOverlay();
+      finishToolIfSingle();
+      return;
+    }
+
+    const multiMax = MULTI_POINT_COUNTS[tool];
+    if (multiMax) {
+      if (!pendDrawRef.current || pendDrawRef.current.k !== tool) {
+        pendDrawRef.current = { k: tool, pts: [pt] };
+      } else {
+        pendDrawRef.current.pts.push(pt);
+        if (pendDrawRef.current.pts.length >= multiMax) {
+          list.push({ k: tool, pts: pendDrawRef.current.pts });
+          pendDrawRef.current = null;
+          pointerPosRef.current = null;
+          finishToolIfSingle();
+        }
+      }
+      pointerPosRef.current = pos;
+      renderOverlay();
+      return;
+    }
+
+    if (!pendDrawRef.current) {
       pendDrawRef.current = pt;
-      pointerPosRef.current = p;
+      pointerPosRef.current = pos;
       renderOverlay();
     } else {
-      list.push({ k: tool, a: pendDrawRef.current, b: pt });
+      if (tool !== 'measure') {
+        list.push({ k: tool, a: pendDrawRef.current, b: pt });
+      }
       pendDrawRef.current = null;
+      pointerPosRef.current = null;
       renderOverlay();
+      finishToolIfSingle();
     }
   };
 
   const handleDrawMove = (e) => {
+    if (brushRef.current) {
+      const res = toChartPt(e);
+      if (res) {
+        brushRef.current.pts.push(res.pt);
+        renderOverlay();
+      }
+      return;
+    }
     if (!pendDrawRef.current) return;
     pointerPosRef.current = getRelPos(e);
     renderOverlay();
+  };
+
+  const handleDrawUp = () => {
+    if (!brushRef.current) return;
+    if (brushRef.current.pts.length > 1) {
+      const list = DRAW.get(sym) || [];
+      list.push(brushRef.current);
+      DRAW.set(sym, list);
+    }
+    brushRef.current = null;
+    renderOverlay();
+    finishToolIfSingle();
   };
 
   const handleContextMenu = (e) => {
@@ -698,18 +741,19 @@ export default function Chart({
         aria-label={'Price chart for ' + sym}
       />
 
-      {/* Drawing Overlay Canvas (active only when a drawing tool is chosen) */}
+      {/* Drawing Overlay Canvas (active whenever a non-pointer drawing tool is chosen) */}
       <canvas
         ref={drawCvRef}
         style={{
           position: 'absolute',
           inset: 0,
           zIndex: 5,
-          pointerEvents: tool !== 'cursor' ? 'auto' : 'none',
-          cursor: tool !== 'cursor' ? 'crosshair' : 'default',
+          pointerEvents: !POINTER_TOOLS.has(tool) ? 'auto' : 'none',
+          cursor: !POINTER_TOOLS.has(tool) ? 'crosshair' : 'default',
         }}
         onPointerDown={handleDrawDown}
         onPointerMove={handleDrawMove}
+        onPointerUp={handleDrawUp}
       />
 
       {/* Empty / Loading Overlay (no boxes) */}
