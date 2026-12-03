@@ -62,7 +62,13 @@ export default function Chart({ sym, tf = '5m', type = 'candle', ind = {}, tool 
     if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px'; }
     const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     const css = getComputedStyle(document.documentElement), C = (n) => css.getPropertyValue(n).trim();
-    const up = C('--up'), dn = C('--dn'), mut = C('--mut'), line = C('--line'), fg = C('--fg'), acc = C('--acc-t'), info = C('--info'), warn = C('--warn'), bg = C('--bg'), s2 = C('--s2');
+    const isDarkTheme = document.documentElement.getAttribute('data-theme') !== 'light';
+    const up = isDarkTheme ? '#089981' : (C('--up') || '#089981');
+    const dn = isDarkTheme ? '#F23645' : (C('--dn') || '#F23645');
+    const mut = isDarkTheme ? '#788296' : C('--mut');
+    const gridCol = isDarkTheme ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.05)';
+    const axisLine = isDarkTheme ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.12)';
+    const line = C('--line'), fg = C('--fg'), acc = C('--acc-t'), info = C('--info'), warn = C('--warn'), bg = C('--bg'), s2 = C('--s2');
 
     let rawData = agg(sym, TF[tf] || 5);
     const len = rawData.length;
@@ -115,29 +121,38 @@ export default function Chart({ sym, tf = '5m', type = 'candle', ind = {}, tool 
     const bw = (W - padL - padR) / n, X = (k) => padL + (n - vis.length + k + 0.5) * bw, Y = (p) => padT + ((hi - p) / (hi - lo)) * mainH;
     st.geo = { padL, padR, padT, mainH, lo, hi, bw, n, start, vis, data, W, H, padB };
 
-    // Watermark symbol
-    g.fillStyle = mut; g.globalAlpha = 0.05; g.font = '700 64px Sora,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    // Watermark symbol (subtle TradingView-style)
+    g.fillStyle = mut; g.globalAlpha = 0.028; g.font = '700 60px Sora,Inter,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(sym, padL + (W - padL - padR) / 2, padT + mainH / 2); g.globalAlpha = 1;
 
-    // Price Grid & Axis
+    // Subtle Price Grid & Right Price Axis
     g.font = '11px "JetBrains Mono",monospace'; g.lineWidth = 1;
     const dec = hi - lo < 5 ? 3 : 2;
     for (let i = 0; i <= 6; i++) {
       const p = lo + ((hi - lo) * i) / 6, y = Math.round(Y(p)) + 0.5;
-      g.strokeStyle = line; g.beginPath(); g.moveTo(padL, y); g.lineTo(W - padR, y); g.stroke();
-      g.fillStyle = mut; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(fmt(p, dec), W - padR + 6, y);
+      g.strokeStyle = gridCol; g.beginPath(); g.moveTo(padL, y); g.lineTo(W - padR, y); g.stroke();
+      g.fillStyle = mut; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(fmt(p, dec), W - padR + 7, y);
     }
 
-    // Time Axis
+    // Subtle Vertical Time Grid & Bottom Time Axis
     const every = Math.max(1, Math.round(n / (compact ? 4 : 6)));
     g.textAlign = 'center'; g.textBaseline = 'top';
     for (let k = 0; k < vis.length; k += every) {
       const x = Math.round(X(k)) + 0.5;
-      g.strokeStyle = line; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + mainH); g.stroke();
+      g.strokeStyle = gridCol; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + mainH + (panels.length ? gap + panels.length * (ph + gap) - gap : 0)); g.stroke();
       const d = new Date(vis[k].t);
       g.fillStyle = mut;
       g.fillText(tf === '1D' ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }), x, H - padB + 6);
     }
+
+    // Clean Axis Dividers (Right Price Axis + Bottom Time Axis)
+    g.strokeStyle = axisLine;
+    g.beginPath();
+    g.moveTo(Math.round(W - padR) + 0.5, padT);
+    g.lineTo(Math.round(W - padR) + 0.5, H - padB);
+    g.moveTo(padL, Math.round(H - padB) + 0.5);
+    g.lineTo(W - padR, Math.round(H - padB) + 0.5);
+    g.stroke();
 
     // Main Chart Bars / Candles
     g.save(); g.beginPath(); g.rect(padL, padT, W - padL - padR, mainH); g.clip();
@@ -323,15 +338,15 @@ export default function Chart({ sym, tf = '5m', type = 'candle', ind = {}, tool 
     // Sub-panels (Volume, RSI, MACD)
     let y0 = padT + mainH + gap;
     panels.forEach((p) => {
-      g.font = '11px Inter,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = mut;
+      g.font = '10.5px Inter,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = mut;
       if (p === 'vol') {
         const mv = Math.max(...vis.map((d) => d.v)) || 1;
         vis.forEach((d, k) => {
-          g.globalAlpha = 0.55; g.fillStyle = d.c >= d.o ? up : dn;
+          g.globalAlpha = 0.38; g.fillStyle = d.c >= d.o ? up : dn;
           const h = (d.v / mv) * ph;
           g.fillRect(X(k) - bw * 0.36, y0 + ph - h, bw * 0.72, h);
         });
-        g.globalAlpha = 1; g.fillStyle = mut; g.fillText('Volume', padL + 4, y0 + 2);
+        g.globalAlpha = 1;
       }
       if (p === 'rsi') {
         g.strokeStyle = line; [30, 70].forEach((v) => { const y = y0 + ph * (1 - v / 100); g.beginPath(); g.moveTo(padL, y); g.lineTo(W - padR, y); g.stroke(); });
@@ -634,11 +649,6 @@ export default function Chart({ sym, tf = '5m', type = 'candle', ind = {}, tool 
           )}
         </div>
       )}
-      {meta && !marketOpen(meta.seg) && <div className="closedtag">MARKET CLOSED · showing last close</div>}
-      <div className="zoom">
-        <button className="iconbtn sm" aria-label="Zoom in" onClick={() => { s.current.n -= 12; schedule(); }}><FiPlus /></button>
-        <button className="iconbtn sm" aria-label="Zoom out" onClick={() => { s.current.n += 12; schedule(); }}><FiMinus /></button>
-      </div>
       {trade && quote && !compact && (
         <div className="quick">
           <button className="qs" onClick={() => openTicket(sym, 'SELL')}><small>SELL</small>{quote[0]}</button>

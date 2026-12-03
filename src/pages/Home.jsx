@@ -608,10 +608,10 @@ export default function Home() {
                     </span>
                     <span className="wd-live-dot" />
                     <span className="wd-ohlc-nums mono">
-                      <span>O <b>{fmt(dispO)}</b></span>
-                      <span>H <b>{fmt(dispH)}</b></span>
-                      <span>L <b>{fmt(dispL)}</b></span>
-                      <span>C <b>{fmt(dispC)}</b></span>
+                      <span>O <b className={delta >= 0 ? 'up' : 'dn'}>{fmt(dispO)}</b></span>
+                      <span>H <b className={delta >= 0 ? 'up' : 'dn'}>{fmt(dispH)}</b></span>
+                      <span>L <b className={delta >= 0 ? 'up' : 'dn'}>{fmt(dispL)}</b></span>
+                      <span>C <b className={delta >= 0 ? 'up' : 'dn'}>{fmt(dispC)}</b></span>
                       <span className={delta >= 0 ? 'up' : 'dn'}>
                         {sg(delta)} ({pc(deltaPct)})
                       </span>
