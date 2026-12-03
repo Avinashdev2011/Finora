@@ -282,6 +282,7 @@ export default function Chart({
   onRemoveInd = null,
   paneOrder = PANE_INDICATOR_IDS,
   paneHeights = {},
+  overrideBars = null,
 }) {
   const hostRef = useRef(null);
   const drawCvRef = useRef(null);
@@ -299,9 +300,10 @@ export default function Chart({
   const lastSigRef = useRef('');
   const lastLegendRef = useRef('');
   const lastIndStrRef = useRef('');
+  const loadDataRef = useRef(null);
 
-  const propsRef = useRef({ sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, onRemoveInd, paneOrder, paneHeights });
-  propsRef.current = { sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, onRemoveInd, paneOrder, paneHeights };
+  const propsRef = useRef({ sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, onRemoveInd, paneOrder, paneHeights, overrideBars });
+  propsRef.current = { sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, onRemoveInd, paneOrder, paneHeights, overrideBars };
 
   const [lg, setLg] = useState(null);
   const [emptyState, setEmptyState] = useState('loading');
@@ -713,9 +715,11 @@ export default function Chart({
     const applyPaneHeights = () => syncChartPaneSizes(chart, host, activePaneIds, propsRef.current.paneHeights);
 
     const loadAllData = (fit = false) => {
-      const raw = agg(sym, TF[tf] || 5);
+      const customBars = propsRef.current.overrideBars;
+      const isOverride = Array.isArray(customBars) && customBars.length > 0;
+      const raw = isOverride ? customBars : agg(sym, TF[tf] || 5);
       if (!raw || !raw.length) {
-        setEmptyState(seriesState(sym, TF[tf] || 5));
+        setEmptyState(isOverride ? 'ok' : seriesState(sym, TF[tf] || 5));
         barsRef.current = [];
         return;
       }
@@ -725,13 +729,15 @@ export default function Chart({
       const bars = buildAscBars(transformed);
       if (!bars.length) return;
 
-      // Sync latest LTP into active forming bar
-      const m = M[sym];
-      if (m && m.ltp > 0) {
-        const last = bars[bars.length - 1];
-        last.close = +m.ltp;
-        if (m.ltp > last.high) last.high = +m.ltp;
-        if (m.ltp < last.low) last.low = +m.ltp;
+      // Only overlay today's live LTP when rendering live real-time data (never in historical Simulator mode)
+      if (!isOverride) {
+        const m = M[sym];
+        if (m && m.ltp > 0) {
+          const last = bars[bars.length - 1];
+          last.close = +m.ltp;
+          if (m.ltp > last.high) last.high = +m.ltp;
+          if (m.ltp < last.low) last.low = +m.ltp;
+        }
       }
 
       barsRef.current = bars;
@@ -740,7 +746,7 @@ export default function Chart({
       const lastBar = bars[bars.length - 1];
       const nIdx = bars.length - 1;
 
-      const sig = `${sym}|${tf}|${type}|${bars.length}|${bars[0].time}`;
+      const sig = `${sym}|${tf}|${type}|${isOverride ? 'OV' : 'LIVE'}|${bars.length}|${bars[0].time}|${lastBar.time}`;
       const isNewDataset = sig !== lastSigRef.current;
 
       if (isNewDataset) {
@@ -924,6 +930,7 @@ export default function Chart({
     };
 
     lastSigRef.current = '';
+    loadDataRef.current = loadAllData;
     loadAllData(true);
 
     // Crosshair hover OHLC sync
@@ -966,6 +973,7 @@ export default function Chart({
     const liveInterval = setInterval(() => loadAllData(false), 1000);
 
     return () => {
+      loadDataRef.current = null;
       clearInterval(liveInterval);
       offSub();
       DRAW_LISTENERS.delete(offDraw);
@@ -978,6 +986,14 @@ export default function Chart({
       priceLinesRef.current = [];
     };
   }, [sym, tf, type, compact, chartTheme, (paneOrder || []).join(','), ALL_IND_KEYS.map((k) => (ind[k] ? '1' : '0')).join('')]);
+
+  // Re-render smoothly when historical Range or Simulator bar replay cursor changes
+  const overrideSig = Array.isArray(overrideBars) && overrideBars.length
+    ? `${overrideBars.length}|${overrideBars[0].t}|${overrideBars[overrideBars.length - 1].t}`
+    : 'live';
+  useEffect(() => {
+    if (loadDataRef.current) loadDataRef.current(true);
+  }, [overrideSig]);
 
   // Apply custom indicator sub-pane heights live without recreating the chart
   useEffect(() => {

@@ -13616,3 +13616,185 @@ body {
   border-color: #cbd5e1;
   color: #0f172a;
 }
+
+
+/* ================================================================
+   ANGEL ONE TRADEONE (1ref) PALETTE & 5Y MARKET SIMULATOR BAR
+   ================================================================ */
+.wd-sim-trigger.active {
+  background: rgba(63, 91, 217, 0.22);
+  color: #7c96ff;
+  border-color: rgba(63, 91, 217, 0.45);
+}
+
+.wd-sim-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 12px;
+  background: #111622;
+  border-bottom: 1px solid #1f2738;
+  font-size: 11.5px;
+}
+
+.wd-sim-dates,
+.wd-sim-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wd-sim-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #60a5fa;
+  background: rgba(63, 91, 217, 0.16);
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+
+.wd-date-input {
+  width: auto !important;
+  min-width: 118px;
+  flex: 0 0 auto;
+  background: #0d1118;
+  border: 1px solid #283247;
+  color: #e2e8f0;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.wd-sim-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #192030;
+  border: 1px solid #2a344a;
+  color: #cbd5e1;
+  border-radius: 5px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wd-sim-btn:hover:not(:disabled) {
+  background: #222c42;
+  color: #ffffff;
+}
+
+.wd-sim-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.wd-sim-btn.primary {
+  background: #3F5BD9;
+  border-color: #3F5BD9;
+  color: #ffffff;
+}
+
+.wd-sim-btn.primary:hover:not(:disabled) {
+  background: #354CB5;
+}
+
+.wd-sim-btn.go {
+  background: rgba(0, 143, 117, 0.2);
+  border-color: rgba(0, 143, 117, 0.5);
+  color: #34d399;
+}
+
+.wd-sim-btn.warn {
+  background: rgba(214, 77, 77, 0.18);
+  border-color: rgba(214, 77, 77, 0.45);
+  color: #f87171;
+}
+
+.wd-sim-speed {
+  width: auto !important;
+  flex: 0 0 auto;
+  background: #0d1118;
+  border: 1px solid #283247;
+  color: #cbd5e1;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
+.wd-sim-slider {
+  flex: 1;
+  min-width: 110px;
+  max-width: 240px;
+  accent-color: #3F5BD9;
+}
+
+.wd-sim-meta,
+.wd-sim-cursor {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.wd-sim-pnl {
+  margin-left: auto;
+  font-size: 11px;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.5);
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid #232d42;
+}
+
+/* Angel One TradeOne (1ref) Light Theme Tokens */
+:root[data-theme="light"] .wd-qp-buy {
+  background: #008F75;
+}
+
+:root[data-theme="light"] .wd-qp-sell {
+  background: #D64D4D;
+}
+
+:root[data-theme="light"] .wd-sim-bar {
+  background: #F1F4FD;
+  border-bottom-color: #DDDFE4;
+}
+
+:root[data-theme="light"] .wd-sim-tag {
+  background: #E8ECFC;
+  color: #3F5BD9;
+}
+
+:root[data-theme="light"] .wd-date-input,
+:root[data-theme="light"] .wd-sim-speed {
+  background: #ffffff;
+  border-color: #DDDFE4;
+  color: #253040;
+}
+
+:root[data-theme="light"] .wd-sim-btn {
+  background: #ffffff;
+  border-color: #DDDFE4;
+  color: #425061;
+}
+
+:root[data-theme="light"] .wd-sim-btn:hover:not(:disabled) {
+  background: #E8ECFC;
+  color: #3F5BD9;
+}
+
+:root[data-theme="light"] .wd-sim-btn.primary {
+  background: #3F5BD9;
+  border-color: #3F5BD9;
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .wd-sim-pnl {
+  background: #ffffff;
+  border-color: #DDDFE4;
+  color: #253040;
+}

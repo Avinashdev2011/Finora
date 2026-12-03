@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const angel = require('./angel.js');
+const history5y = require('./history5y.js');
 
 let nodemailer = null;
 try { nodemailer = require('nodemailer'); } catch (e) { /* optional unless smtp provider active */ }
@@ -653,6 +654,21 @@ const server = http.createServer(async (req, res) => {
         return bad(res, 500, err.message);
       }
     }
+    if (reqPath === '/api/history/5y') {
+      const sym = u.searchParams.get('symbol') || 'NIFTY';
+      const from = u.searchParams.get('from') || '';
+      const to = u.searchParams.get('to') || '';
+      const sync = u.searchParams.get('sync') === '1';
+      try {
+        const data = await history5y.get5YHistory(sym, { from, to, sync }, env);
+        return send(res, 200, data);
+      } catch (err) {
+        return bad(res, 500, err.message);
+      }
+    }
+    if (reqPath === '/api/history/5y/status') {
+      return send(res, 200, history5y.getArchiveStatus());
+    }
     if (reqPath.startsWith('/yf/')) {
       const target = 'https://query1.finance.yahoo.com/' + reqPath.slice(4) + (u.search || '');
       try {
@@ -738,6 +754,18 @@ const server = http.createServer(async (req, res) => {
         return bad(res, 400, err.message || 'Could not authenticate Angel One SmartAPI credentials.');
       }
     }
+    if (reqPath === '/api/history/5y/download') {
+      try {
+        if (body && body.symbol) {
+          const rec = await history5y.downloadAndSyncSymbol(body.symbol, env, !!body.force);
+          return send(res, 200, rec);
+        }
+        const status = await history5y.syncBatch(body?.symbols || null, env, !!body?.force);
+        return send(res, 200, status);
+      } catch (err) {
+        return bad(res, 500, err.message);
+      }
+    }
     bad(res, 404, 'Not found.');
   } catch (e) { console.error(e); bad(res, 500, 'Server error.'); }
 });
@@ -745,7 +773,12 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(CFG.port, () => {
     console.log(`FINORA verification API on :${CFG.port} (email: ${CFG.emailProvider}, sms: ${CFG.smsProvider})`);
-    angel.ensureScripTokens().then(() => angel.startStream(env)).catch(() => {});
+    angel.ensureScripTokens().then(() => {
+      angel.startStream(env);
+      history5y.startDailyScheduler(env);
+    }).catch(() => {
+      history5y.startDailyScheduler(env);
+    });
   });
 }
 module.exports = { server, normPhone, CFG };

@@ -482,6 +482,26 @@ async function fetchCandleSeries(id, k) {
   const base = getApiBase();
   const angelCfg = ANGEL_INTERVALS[k] || ANGEL_INTERVALS[15];
 
+  // For Daily candles (1D), pull the persistent rolling 5-year real archive first
+  if (base && k === DAY) {
+    try {
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), 10000);
+      const res = await fetch(`${base}/api/history/5y?symbol=${encodeURIComponent(id)}`, {
+        signal: ac.signal,
+        cache: 'no-store',
+      });
+      clearTimeout(t);
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.ok && Array.isArray(json.bars) && json.bars.length > 0) {
+          angelFeed.status = 'active';
+          return { candles: json.bars, source: json.source || '5y-archive' };
+        }
+      }
+    } catch (e) {}
+  }
+
   // 1. Try Angel One SmartAPI endpoint first if backend microservice is available
   if (base) {
     try {
@@ -1007,4 +1027,58 @@ export function candlestickSignals(id) {
 export function searchSyms(q, limit = 8) {
   const v = q.trim().toUpperCase(); if (!v) return [];
   return UNIVERSE.filter((u) => M[u.id].ok && (u.id.includes(v) || u.name.toUpperCase().includes(v))).sort((a, b) => (b.id.startsWith(v) ? 1 : 0) - (a.id.startsWith(v) ? 1 : 0)).slice(0, limit);
+}
+
+/* ---------- 5-Year Real Historical Archive & Simulator API ---------- */
+export async function fetch5YHistory(sym, { from = '', to = '', sync = false } = {}) {
+  const base = getApiBase();
+  const q = new URLSearchParams({ symbol: String(sym || 'NIFTY') });
+  if (from) q.set('from', from);
+  if (to) q.set('to', to);
+  if (sync) q.set('sync', '1');
+  if (base) {
+    const res = await fetch(`${base}/api/history/5y?${q.toString()}`, { cache: 'no-store' });
+    const json = await res.json();
+    if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to load 5Y archive');
+    return json;
+  }
+  const meta = META.get(sym);
+  if (!meta) throw new Error('Unknown symbol ' + sym);
+  const j = await getJSON('yf', chartPath(meta.y, '1d', '5y'));
+  const r = j?.chart?.result?.[0];
+  if (!r) throw new Error('No 5Y chart data');
+  let bars = parseCandles(r, sym);
+  if (from) { const ms = Date.parse(from + 'T00:00:00Z'); if (Number.isFinite(ms)) bars = bars.filter((b) => b.t >= ms); }
+  if (to) { const ms = Date.parse(to + 'T23:59:59Z'); if (Number.isFinite(ms)) bars = bars.filter((b) => b.t <= ms); }
+  return {
+    ok: true,
+    symbol: sym,
+    source: 'yahoo-5y',
+    totalBars: bars.length,
+    oldestDate: bars.length ? new Date(bars[0].t).toISOString().slice(0, 10) : '',
+    newestDate: bars.length ? new Date(bars[bars.length - 1].t).toISOString().slice(0, 10) : '',
+    lastAddedCount: 0,
+    lastTrimmedCount: 0,
+    bars,
+  };
+}
+
+export async function sync5YArchive(symbol = null, force = false) {
+  const base = getApiBase();
+  if (!base) throw new Error('Backend server unavailable');
+  const res = await fetch(`${base}/api/history/5y/download`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(symbol ? { symbol, force } : { force }),
+  });
+  const json = await res.json();
+  if (!res.ok || !json.ok) throw new Error(json.error || '5Y sync failed');
+  return json;
+}
+
+export async function get5YArchiveStatus() {
+  const base = getApiBase();
+  if (!base) return { ok: false, symbolCount: 0, items: [] };
+  const res = await fetch(`${base}/api/history/5y/status`, { cache: 'no-store' });
+  return res.json();
 }

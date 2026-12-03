@@ -4,14 +4,17 @@ import {
   FiActivity, FiBarChart2, FiLayers, FiZap, FiMaximize2, FiMinimize2,
   FiCrosshair, FiTrendingUp, FiMinus, FiSquare, FiTrash2, FiCornerUpLeft,
   FiGrid, FiCamera, FiSettings, FiList, FiBriefcase, FiMoreHorizontal,
-  FiBookmark, FiLock, FiUnlock, FiCompass, FiEdit2, FiAlertOctagon, FiCornerUpRight
+  FiBookmark, FiLock, FiUnlock, FiCompass, FiEdit2, FiAlertOctagon, FiCornerUpRight,
+  FiPlay, FiPause, FiSkipBack, FiSkipForward, FiRefreshCw, FiCalendar, FiDownload
 } from 'react-icons/fi';
 import {
   useLive, getS, equity, dayPnl, available, unreal, blocked,
   inst, px, bid, ask, placeOrder, squareOff, squareOffAll, cancelOrder,
   notify, toastErr, activeList, LOT_SIZES
 } from '../lib/engine.js';
-import { M, META, UNIVERSE, TF, chg, chgp, agg } from '../lib/market.js';
+import {
+  M, META, UNIVERSE, TF, chg, chgp, agg, fetch5YHistory, sync5YArchive
+} from '../lib/market.js';
 import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
 import { openTicket } from '../lib/ui.js';
 import { go } from '../lib/router.jsx';
@@ -107,6 +110,24 @@ export default function Home() {
   const [hoverBar, setHoverBar] = useState(null);
   const [, setDrawVer] = useState(0);
 
+  // 5-Year Historical Archive, Custom Date Range & Market Simulator (Bar Replay) state
+  const [customRangeActive, setCustomRangeActive] = useState(false);
+  const [rangeFrom, setRangeFrom] = useState(() => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - 5);
+    return d.toISOString().slice(0, 10);
+  });
+  const [rangeTo, setRangeTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [archiveMeta, setArchiveMeta] = useState(null);
+  const [archiveBars, setArchiveBars] = useState([]);
+  const [syncing5y, setSyncing5y] = useState(false);
+
+  const [simOpen, setSimOpen] = useState(false);
+  const [simIdx, setSimIdx] = useState(60);
+  const [simPlaying, setSimPlaying] = useState(false);
+  const [simSpeed, setSimSpeed] = useState(1);
+  const [simAccount, setSimAccount] = useState({ qty: 0, avg: 0, realized: 0, trades: 0 });
+
   useEffect(() => subscribeDraw(() => setDrawVer((v) => v + 1)), []);
 
   // Overview / Option Chain states
@@ -167,6 +188,86 @@ export default function Home() {
     return () => clearInterval(id);
   }, []);
 
+  // Load 5-year real historical archive for Simulator or Custom Date Range
+  const load5YRange = async (fromStr = rangeFrom, toStr = rangeTo, forSim = false) => {
+    try {
+      const res = await fetch5YHistory(sym, { from: fromStr, to: toStr });
+      setArchiveMeta(res);
+      setArchiveBars(res.bars || []);
+      if (forSim && res.bars && res.bars.length) {
+        const startCursor = Math.min(Math.max(15, Math.floor(res.bars.length * 0.4)), res.bars.length - 1);
+        setSimIdx(startCursor);
+        setSimPlaying(false);
+        setSimAccount({ qty: 0, avg: 0, realized: 0, trades: 0 });
+      }
+      return res;
+    } catch (e) {
+      toastErr(e.message || 'Could not load 5-year archive');
+      return null;
+    }
+  };
+
+  const handleSync5Y = async () => {
+    setSyncing5y(true);
+    try {
+      const res = await sync5YArchive(sym, true);
+      setArchiveMeta(res);
+      const reloaded = await fetch5YHistory(sym, { from: customRangeActive || simOpen ? rangeFrom : '', to: customRangeActive || simOpen ? rangeTo : '' });
+      setArchiveMeta(reloaded);
+      setArchiveBars(reloaded.bars || []);
+      notify(`5Y archive synced for ${sym}: ${reloaded.totalBars} days (+${reloaded.lastAddedCount || 0} new, -${reloaded.lastTrimmedCount || 0} oldest trimmed)`, 'ok');
+    } catch (e) {
+      toastErr(e.message || '5Y archive sync failed');
+    } finally {
+      setSyncing5y(false);
+    }
+  };
+
+  const toggleSimulator = async () => {
+    if (simOpen) {
+      setSimPlaying(false);
+      setSimOpen(false);
+      setHoverBar(null);
+      return;
+    }
+    setSimOpen(true);
+    setTf('1D');
+    setRangeBtn('5Y');
+    await load5YRange(rangeFrom, rangeTo, true);
+  };
+
+  // Reload 5Y archive cleanly when switching symbols inside Simulator or Custom Range mode
+  useEffect(() => {
+    if (!simOpen && !customRangeActive) return;
+    load5YRange(rangeFrom, rangeTo, simOpen);
+  }, [sym, simOpen, customRangeActive]);
+
+  // Simulator bar-replay auto-play loop
+  useEffect(() => {
+    if (!simOpen || !simPlaying || !archiveBars.length) return;
+    const ms = Math.max(120, Math.round(900 / simSpeed));
+    const timer = setInterval(() => {
+      setSimIdx((prev) => {
+        if (prev >= archiveBars.length - 1) {
+          setSimPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, ms);
+    return () => clearInterval(timer);
+  }, [simOpen, simPlaying, simSpeed, archiveBars.length]);
+
+  const visibleOverrideBars = useMemo(() => {
+    if (simOpen && archiveBars.length) {
+      return archiveBars.slice(0, Math.max(1, Math.min(archiveBars.length, simIdx + 1)));
+    }
+    if (customRangeActive && archiveBars.length) {
+      return archiveBars;
+    }
+    return null;
+  }, [simOpen, customRangeActive, archiveBars, simIdx]);
+
   // Active instrument metrics
   const meta = META.get(sym) || { id: sym, name: sym, seg: 'EQ', sec: 'NSE' };
   const m = M[sym] || { ltp: 0, prev: 0, open: 0, hi: 0, lo: 0 };
@@ -177,15 +278,53 @@ export default function Home() {
   const deltaPct = chgp(sym);
 
   // Latest or crosshair-hovered candle OHLC for floating chart header
-  const bars = agg(sym, TF[tf] || 5);
+  const bars = visibleOverrideBars || agg(sym, TF[tf] || 5);
   const lastBar = bars.length ? bars[bars.length - 1] : null;
+  const prevVisBar = bars.length > 1 ? bars[bars.length - 2] : lastBar;
   const srcBar = hoverBar || lastBar;
   const dispO = srcBar ? (srcBar.open ?? srcBar.o) : (m.open || m.ltp);
   const dispH = srcBar ? (srcBar.high ?? srcBar.h) : (m.hi || m.ltp);
   const dispL = srcBar ? (srcBar.low ?? srcBar.l) : (m.lo || m.ltp);
-  const dispC = hoverBar ? (hoverBar.close ?? hoverBar.c) : (m.ltp || (lastBar ? lastBar.c : 0));
-  const buyPrice = rawBuy > 1 || dispC <= 1 ? rawBuy : dispC;
-  const sellPrice = rawSell > 1 || dispC <= 1 ? rawSell : dispC;
+  const dispC = simOpen && lastBar
+    ? (lastBar.close ?? lastBar.c)
+    : hoverBar
+    ? (hoverBar.close ?? hoverBar.c)
+    : (m.ltp || (lastBar ? lastBar.c : 0));
+  const simDelta = simOpen && lastBar && prevVisBar ? (lastBar.c - prevVisBar.c) : delta;
+  const simDeltaPct = simOpen && lastBar && prevVisBar && prevVisBar.c ? (simDelta / prevVisBar.c) * 100 : deltaPct;
+  const buyPrice = simOpen && lastBar ? lastBar.c : (rawBuy > 1 || dispC <= 1 ? rawBuy : dispC);
+  const sellPrice = simOpen && lastBar ? lastBar.c : (rawSell > 1 || dispC <= 1 ? rawSell : dispC);
+  const simCurDate = lastBar ? new Date(lastBar.t + 5.5 * 3600 * 1000).toISOString().slice(0, 10) : '';
+  const simUnreal = simAccount.qty !== 0 && lastBar ? (lastBar.c - simAccount.avg) * simAccount.qty : 0;
+
+  const execSimOrder = (side, q = Math.max(1, parseInt(quickQty, 10) || 1)) => {
+    const fillPx = lastBar ? lastBar.c : dispC;
+    if (!(fillPx > 0)) { toastErr('Waiting for historical bar data.'); return; }
+    const signed = side === 'BUY' ? q : -q;
+    setSimAccount((prev) => {
+      let { qty: curQty, avg, realized, trades } = prev;
+      if (curQty === 0 || Math.sign(curQty) === Math.sign(signed)) {
+        const newQty = curQty + signed;
+        avg = (Math.abs(curQty) * avg + q * fillPx) / Math.abs(newQty);
+        curQty = newQty;
+      } else {
+        const closeQty = Math.min(Math.abs(curQty), q);
+        realized += (fillPx - avg) * Math.sign(curQty) * closeQty;
+        const rem = Math.abs(curQty) - q;
+        if (rem > 0) {
+          curQty = Math.sign(curQty) * rem;
+        } else if (rem < 0) {
+          curQty = Math.sign(signed) * Math.abs(rem);
+          avg = fillPx;
+        } else {
+          curQty = 0;
+          avg = 0;
+        }
+      }
+      return { qty: curQty, avg, realized, trades: trades + 1 };
+    });
+    notify(`SIM ${side} ${q} ${sym} @ ₹${fmt(fillPx)} (${simCurDate})`, 'ok');
+  };
 
   // Watchlist symbols
   const wlSymbols = useMemo(() => {
@@ -212,8 +351,12 @@ export default function Home() {
     return list;
   }, [wlTab, wlQuery, wlSort, S.wl, S.wls]);
 
-  // Quick buy/sell handler
+  // Quick buy/sell handler (routes to Market Simulator when replay active)
   const handleQuickOrder = (side) => {
+    if (simOpen) {
+      execSimOrder(side);
+      return;
+    }
     if (!activeInst) {
       openTicket(sym, side, { type: 'MARKET' });
       return;
@@ -543,6 +686,39 @@ export default function Home() {
                 <FiActivity size={13} /> <span>Indicators</span>
               </button>
 
+              {/* Market Simulator / 5Y Bar Replay Toggle Button */}
+              <button
+                type="button"
+                className={'wd-tb-btn wd-sim-trigger ' + (simOpen ? 'active' : '')}
+                onClick={toggleSimulator}
+                title="Practice & Simulate Old 5-Year Market Data (Bar Replay)"
+                aria-label="Market Simulator"
+                aria-pressed={simOpen}
+              >
+                <FiPlay size={13} /> <span>{simOpen ? 'Exit Simulator' : 'Simulator'}</span>
+              </button>
+
+              {/* Custom Date Range Toggle */}
+              <button
+                type="button"
+                className={'wd-tb-btn ' + (customRangeActive ? 'active' : '')}
+                onClick={async () => {
+                  const next = !customRangeActive;
+                  setCustomRangeActive(next);
+                  if (next) {
+                    setTf('1D');
+                    setRangeBtn('5Y');
+                    await load5YRange(rangeFrom, rangeTo, false);
+                  } else if (!simOpen) {
+                    setArchiveBars([]);
+                  }
+                }}
+                title="Browse 5-Year Real Historical Date Range"
+                aria-label="Historical Date Range"
+              >
+                <FiCalendar size={13} /> <span>5Y Range</span>
+              </button>
+
               <button
                 className="wd-tb-btn"
                 onClick={() => go('/charts?sym=' + sym)}
@@ -616,6 +792,147 @@ export default function Home() {
               </button>
             </div>
 
+            {/* Simulator & 5-Year Historical Date Range Bar */}
+            {(simOpen || customRangeActive) && (
+              <div className="wd-sim-bar" aria-label="Historical Date Range & Simulator Controls">
+                <div className="wd-sim-dates">
+                  <span className="wd-sim-tag">
+                    <FiCalendar size={12} /> 5Y Real Data
+                  </span>
+                  <input
+                    type="date"
+                    className="wd-date-input"
+                    value={rangeFrom}
+                    onChange={(e) => setRangeFrom(e.target.value)}
+                    aria-label="Start Date"
+                    title="Historical From Date"
+                  />
+                  <span className="mut">to</span>
+                  <input
+                    type="date"
+                    className="wd-date-input"
+                    value={rangeTo}
+                    onChange={(e) => setRangeTo(e.target.value)}
+                    aria-label="End Date"
+                    title="Historical To Date"
+                  />
+                  <button
+                    type="button"
+                    className="wd-sim-btn primary"
+                    onClick={() => load5YRange(rangeFrom, rangeTo, simOpen)}
+                    aria-label="Apply Date Range"
+                  >
+                    Apply Range
+                  </button>
+                  <button
+                    type="button"
+                    className="wd-sim-btn"
+                    disabled={syncing5y}
+                    onClick={handleSync5Y}
+                    title="Download / Roll 5-Year Real Data (append new trading days & trim equal oldest days)"
+                    aria-label="Sync 5Y Data"
+                  >
+                    <FiDownload size={12} /> {syncing5y ? 'Syncing...' : 'Sync 5Y'}
+                  </button>
+                  {archiveMeta && (
+                    <span className="wd-sim-meta mono" title={`Source: ${archiveMeta.source || '5Y Archive'}`}>
+                      {archiveBars.length}d ({archiveMeta.oldestDate || rangeFrom} &rarr; {archiveMeta.newestDate || rangeTo})
+                      {archiveMeta.lastAddedCount > 0 ? ` · +${archiveMeta.lastAddedCount}/-${archiveMeta.lastTrimmedCount}d` : ''}
+                    </span>
+                  )}
+                </div>
+
+                {simOpen && (
+                  <div className="wd-sim-controls">
+                    <button
+                      type="button"
+                      className="wd-sim-btn"
+                      onClick={() => {
+                        setSimPlaying(false);
+                        setSimIdx(Math.min(15, Math.max(0, archiveBars.length - 1)));
+                        setSimAccount({ qty: 0, avg: 0, realized: 0, trades: 0 });
+                      }}
+                      title="Reset Simulator to Start of Range"
+                      aria-label="Reset Simulator"
+                    >
+                      <FiRefreshCw size={12} /> Reset
+                    </button>
+                    <button
+                      type="button"
+                      className="wd-sim-btn"
+                      disabled={simIdx <= 1}
+                      onClick={() => { setSimPlaying(false); setSimIdx((i) => Math.max(1, i - 1)); }}
+                      title="Step Back 1 Candle"
+                      aria-label="Step Back"
+                    >
+                      <FiSkipBack size={12} /> -1
+                    </button>
+                    <button
+                      type="button"
+                      className={'wd-sim-btn ' + (simPlaying ? 'warn' : 'go')}
+                      disabled={!archiveBars.length}
+                      onClick={() => setSimPlaying((p) => !p)}
+                      title={simPlaying ? 'Pause Replay' : 'Play Replay'}
+                      aria-label={simPlaying ? 'Pause Replay' : 'Play Replay'}
+                    >
+                      {simPlaying ? <><FiPause size={12} /> Pause</> : <><FiPlay size={12} /> Play</>}
+                    </button>
+                    <button
+                      type="button"
+                      className="wd-sim-btn"
+                      disabled={!archiveBars.length || simIdx >= archiveBars.length - 1}
+                      onClick={() => setSimIdx((i) => Math.min(archiveBars.length - 1, i + 1))}
+                      title="Step Forward 1 Candle"
+                      aria-label="Step Forward"
+                    >
+                      +1 <FiSkipForward size={12} />
+                    </button>
+                    <select
+                      className="wd-sim-speed"
+                      value={simSpeed}
+                      onChange={(e) => setSimSpeed(+e.target.value)}
+                      aria-label="Replay Speed"
+                    >
+                      <option value={0.5}>0.5x</option>
+                      <option value={1}>1x</option>
+                      <option value={2}>2x</option>
+                      <option value={5}>5x</option>
+                      <option value={10}>10x</option>
+                    </select>
+                    <input
+                      type="range"
+                      className="wd-sim-slider"
+                      min={1}
+                      max={Math.max(1, archiveBars.length - 1)}
+                      value={Math.min(simIdx, Math.max(1, archiveBars.length - 1))}
+                      onChange={(e) => { setSimPlaying(false); setSimIdx(+e.target.value); }}
+                      aria-label="Simulator Timeline Cursor"
+                    />
+                    <span className="wd-sim-cursor mono">
+                      {simCurDate || '---'} ({Math.min(simIdx + 1, archiveBars.length)}/{archiveBars.length})
+                    </span>
+
+                    <span className="wd-sim-pnl mono">
+                      Pos: <b>{simAccount.qty}</b>
+                      {simAccount.qty !== 0 && ` @ ${fmt(simAccount.avg)}`}
+                      {' · '}Unrl: <b className={simUnreal >= 0 ? 'up' : 'dn'}>{sg(simUnreal)}</b>
+                      {' · '}Real: <b className={simAccount.realized >= 0 ? 'up' : 'dn'}>{sg(simAccount.realized)}</b>
+                    </span>
+                    {simAccount.qty !== 0 && (
+                      <button
+                        type="button"
+                        className="wd-sim-btn warn"
+                        onClick={() => execSimOrder(simAccount.qty > 0 ? 'SELL' : 'BUY', Math.abs(simAccount.qty))}
+                        aria-label="Square Off Sim Position"
+                      >
+                        Close Pos
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Stage: Left Vertical Drawing Rail + Canvas */}
             <div className="wd-stage">
               {/* Full TradingView-Style Left Drawing Sidebar */}
@@ -627,16 +944,16 @@ export default function Home() {
                 <div className="wd-float-hud">
                   <div className="wd-ohlc-line">
                     <span className="wd-hud-sym">
-                      {meta.id} · {tf.toUpperCase()} · {meta.seg === 'COM' ? 'MCX' : 'NSE'}
+                      {meta.id} · {tf.toUpperCase()} · {simOpen ? `SIM ${simCurDate}` : (meta.seg === 'COM' ? 'MCX' : 'NSE')}
                     </span>
                     <span className="wd-live-dot" />
                     <span className="wd-ohlc-nums mono">
-                      <span>O <b className={delta >= 0 ? 'up' : 'dn'}>{fmt(dispO)}</b></span>
-                      <span>H <b className={delta >= 0 ? 'up' : 'dn'}>{fmt(dispH)}</b></span>
-                      <span>L <b className={delta >= 0 ? 'up' : 'dn'}>{fmt(dispL)}</b></span>
-                      <span>C <b className={delta >= 0 ? 'up' : 'dn'}>{fmt(dispC)}</b></span>
-                      <span className={delta >= 0 ? 'up' : 'dn'}>
-                        {sg(delta)} ({pc(deltaPct)})
+                      <span>O <b className={simDelta >= 0 ? 'up' : 'dn'}>{fmt(dispO)}</b></span>
+                      <span>H <b className={simDelta >= 0 ? 'up' : 'dn'}>{fmt(dispH)}</b></span>
+                      <span>L <b className={simDelta >= 0 ? 'up' : 'dn'}>{fmt(dispL)}</b></span>
+                      <span>C <b className={simDelta >= 0 ? 'up' : 'dn'}>{fmt(dispC)}</b></span>
+                      <span className={simDelta >= 0 ? 'up' : 'dn'}>
+                        {sg(simDelta)} ({pc(simDeltaPct)})
                       </span>
                     </span>
                   </div>
@@ -763,7 +1080,7 @@ export default function Home() {
                   onReset={() => setInd({ vol: true })}
                 />
 
-                {/* Live Chart Component */}
+                {/* Live / Simulator Chart Component */}
                 <div className="wd-canvas-mount">
                   <Chart
                     sym={sym}
@@ -778,6 +1095,7 @@ export default function Home() {
                     onIndValues={setIndValues}
                     paneOrder={paneOrder}
                     paneHeights={paneHeights}
+                    overrideBars={visibleOverrideBars}
                   />
                 </div>
 
@@ -785,18 +1103,36 @@ export default function Home() {
                 <div className="wd-bottom-strip">
                   <div className="wd-ranges">
                     {[
-                      ['1D', '1m'],
-                      ['5D', '5m'],
-                      ['1M', '15m'],
-                      ['3M', '1h'],
-                      ['6M', '1h'],
-                      ['1Y', '1D'],
-                      ['5Y', '1D'],
-                    ].map(([r, targetTf]) => (
+                      ['1D', '1m', 0],
+                      ['5D', '5m', 0],
+                      ['1M', '15m', 0],
+                      ['3M', '1h', 0],
+                      ['6M', '1h', 0],
+                      ['1Y', '1D', 1],
+                      ['3Y', '1D', 3],
+                      ['5Y', '1D', 5],
+                    ].map(([r, targetTf, yrSpan]) => (
                       <button
                         key={r}
                         className={'wd-range-btn ' + (rangeBtn === r ? 'active' : '')}
-                        onClick={() => { setRangeBtn(r); setTf(targetTf); }}
+                        onClick={async () => {
+                          setRangeBtn(r);
+                          setTf(targetTf);
+                          if (yrSpan > 0) {
+                            const toD = new Date();
+                            const frD = new Date();
+                            frD.setFullYear(frD.getFullYear() - yrSpan);
+                            const fStr = frD.toISOString().slice(0, 10);
+                            const tStr = toD.toISOString().slice(0, 10);
+                            setRangeFrom(fStr);
+                            setRangeTo(tStr);
+                            setCustomRangeActive(true);
+                            await load5YRange(fStr, tStr, simOpen);
+                          } else if (!simOpen) {
+                            setCustomRangeActive(false);
+                            setArchiveBars([]);
+                          }
+                        }}
                       >
                         {r}
                       </button>
