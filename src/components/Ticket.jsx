@@ -209,9 +209,9 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
             className={'tk-seg-btn ' + (activeSeg === 'EQ' ? 'on' : '')}
             disabled={isIndex}
             onClick={() => handleSegSwitch('EQ')}
-            title={isIndex ? 'Indices cannot be traded directly in cash' : 'Cash / Equity shares'}
+            title={isIndex ? 'Indices cannot be traded directly in cash' : (i.kind === 'COM' ? 'MCX Commodity Contract' : 'Cash / Equity shares')}
           >
-            {isIndex ? 'Spot (Index)' : 'Cash / Equity'}
+            {isIndex ? 'Spot (Index)' : i.kind === 'COM' ? 'Commodity (MCX)' : 'Cash / Equity'}
           </button>
 
           <button

@@ -160,13 +160,21 @@ export default function Scalper() {
     else toastErr(r.msg);
   };
 
-  // Simulated Level-2 Market Depth Ladder
-  const ladderDepth = [
-    { bidQty: 450, bid: buyPx - 0.15, ask: sellPx + 0.15, askQty: 320 },
-    { bidQty: 820, bid: buyPx - 0.10, ask: sellPx + 0.10, askQty: 640 },
-    { bidQty: 1200, bid: buyPx - 0.05, ask: sellPx + 0.05, askQty: 980 },
-    { bidQty: 2500, bid: buyPx, ask: sellPx, askQty: 2100 },
-  ];
+  // Real SmartStream 5-level Market Depth when available (clean spread fallback)
+  const realDepth = activeM?.depth;
+  const ladderDepth = realDepth && (realDepth.buy?.length || realDepth.sell?.length)
+    ? Array.from({ length: 4 }, (_, i) => ({
+        bidQty: realDepth.buy[i]?.quantity || 0,
+        bid: realDepth.buy[i]?.price || buyPx,
+        ask: realDepth.sell[i]?.price || sellPx,
+        askQty: realDepth.sell[i]?.quantity || 0,
+      })).reverse()
+    : [
+        { bidQty: 0, bid: +(buyPx - 0.15).toFixed(2), ask: +(sellPx + 0.15).toFixed(2), askQty: 0 },
+        { bidQty: 0, bid: +(buyPx - 0.10).toFixed(2), ask: +(sellPx + 0.10).toFixed(2), askQty: 0 },
+        { bidQty: 0, bid: +(buyPx - 0.05).toFixed(2), ask: +(sellPx + 0.05).toFixed(2), askQty: 0 },
+        { bidQty: 0, bid: +buyPx.toFixed(2), ask: +sellPx.toFixed(2), askQty: 0 },
+      ];
 
   return (
     <div className="scalper-terminal">
@@ -174,8 +182,13 @@ export default function Scalper() {
       <div className="scalper-bar">
         <div className="row" style={{ gap: 12 }}>
           <span className="scalper-badge"><FiZap /> PRO SCALPER v2.0</span>
-          <div style={{ width: 200 }}>
+          <div style={{ width: 170 }}>
             <SymbolPicker placeholder={sym} onPick={setSym} />
+          </div>
+          <div className="seg sm" title="Quick Switch Index / MCX Commodities">
+            {['NIFTY', 'BANKNIFTY', 'GOLD', 'CRUDEOIL', 'SILVER'].map((qSym) => (
+              <button key={qSym} aria-pressed={sym === qSym} onClick={() => setSym(qSym)}>{qSym}</button>
+            ))}
           </div>
           <span className="mono ltpbig" style={{ fontSize: 18, fontWeight: 700 }}>₹{fmt(pM.ltp)}</span>
           <span className={'mono sm ' + cl(pM.ltp - pM.prev)}>

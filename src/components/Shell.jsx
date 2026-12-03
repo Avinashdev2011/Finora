@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   FiHome, FiBarChart2, FiActivity, FiZap, FiList, FiBriefcase,
   FiSearch, FiX, FiMenu, FiLayers, FiBell, FiChevronDown,
-  FiUser, FiSliders, FiAlertOctagon, FiGlobe
+  FiUser, FiSliders, FiAlertOctagon, FiGlobe, FiSun, FiMoon
 } from 'react-icons/fi';
 import { useLive, getS, mutate, available, dayPnl, getToasts, notify, squareOff } from '../lib/engine.js';
 import { searchSyms, M, chg, chgp } from '../lib/market.js';
@@ -48,7 +48,7 @@ function Palette() {
       const next = [sym, ...recents.filter((x) => x !== sym)].slice(0, 6);
       setRecents(next);
       localStorage.setItem('finora.recent_search', JSON.stringify(next));
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const pages = (filter === 'ALL' || filter === 'PAGES')
@@ -57,8 +57,8 @@ function Palette() {
 
   const syms = (filter !== 'PAGES')
     ? searchSyms(q, 12)
-        .filter((u) => filter === 'ALL' || (filter === 'EQ' && u.seg === 'EQ') || (filter === 'IDX' && u.seg === 'IDX') || (filter === 'COM' && u.seg === 'COM'))
-        .map((u) => ({ t: 'sym', k: u.id, n: u.name, s: u.seg === 'COM' ? 'MCX' : 'NSE', seg: u.seg }))
+      .filter((u) => filter === 'ALL' || (filter === 'EQ' && u.seg === 'EQ') || (filter === 'IDX' && u.seg === 'IDX') || (filter === 'COM' && u.seg === 'COM'))
+      .map((u) => ({ t: 'sym', k: u.id, n: u.name, s: u.seg === 'COM' ? 'MCX' : 'NSE', seg: u.seg }))
     : [];
 
   const res = [...pages, ...syms];
@@ -172,14 +172,16 @@ export default function Shell({ children, fill }) {
     .map((p) => p[0].toUpperCase())
     .join('') || 'TR';
 
-  // Ensure institutional dark workstation theme inside authenticated Shell
+  // Sync workstation theme attribute without removing it between dark/light transitions
   useEffect(() => {
-    const theme = S.theme || 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-theme', S.theme || 'dark');
+  }, [S.theme]);
+
+  useEffect(() => {
     return () => {
       document.documentElement.removeAttribute('data-theme');
     };
-  }, [S.theme]);
+  }, []);
 
   // Global search shortcuts (Ctrl+K, Ctrl+S, '/')
   useEffect(() => {
@@ -411,6 +413,20 @@ export default function Shell({ children, fill }) {
               <FiAlertOctagon size={13} /> Exit ({posCount})
             </button>
           )}
+
+          {/* Theme Toggle (Dark / Light) */}
+          <button
+            className="to-icon-btn to-theme-btn"
+            onClick={() => {
+              const next = (S.theme || 'dark') === 'light' ? 'dark' : 'light';
+              mutate((st) => { st.theme = next; });
+              applyTheme(next);
+            }}
+            aria-label="Toggle Dark or Light Theme"
+            title={(S.theme || 'dark') === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme'}
+          >
+            {(S.theme || 'dark') === 'light' ? <FiMoon size={16} /> : <FiSun size={16} />}
+          </button>
 
           {/* Notifications Bell */}
           <div className="to-rel" ref={notifRef}>

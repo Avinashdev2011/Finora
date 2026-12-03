@@ -18,10 +18,13 @@ export const UNIVERSE = [
   eq('ONGC', 'ONGC', 'Energy'), eq('NTPC', 'NTPC', 'Energy'), eq('POWERGRID', 'Power Grid', 'Energy'), eq('COALINDIA', 'Coal India', 'Energy'), eq('BPCL', 'Bharat Petroleum', 'Energy'),
   eq('ASIANPAINT', 'Asian Paints', 'Consumer'), eq('TITAN', 'Titan Company', 'Consumer'),
   S('NIFTYBEES', 'NIFTYBEES.NS', 'Nippon Nifty 50 BeES', 'ETF', 'ETF'), S('BANKBEES', 'BANKBEES.NS', 'Nippon Bank BeES', 'ETF', 'ETF'), S('GOLDBEES', 'GOLDBEES.NS', 'Nippon Gold BeES', 'ETF', 'ETF'), S('ITBEES', 'ITBEES.NS', 'Nippon IT BeES', 'ETF', 'ETF'),
-  // MCX Commodities (Active 9:00 AM to 11:30 PM IST — Evening Trading after equity closes)
+  // MCX Commodities (Active 9:00 AM to 11:30 PM IST — Real Angel One SmartAPI MCX Contracts)
   S('GOLD', 'GC=F', 'Gold (MCX)', 'Precious Metals', 'COM', true, 1, '10 grams'),
+  S('GOLDM', 'GC=F', 'Gold Mini (MCX)', 'Precious Metals', 'COM', true, 1, '10 grams'),
   S('SILVER', 'SI=F', 'Silver (MCX)', 'Precious Metals', 'COM', true, 1, '1 kg'),
+  S('SILVERM', 'SI=F', 'Silver Mini (MCX)', 'Precious Metals', 'COM', true, 1, '1 kg'),
   S('CRUDEOIL', 'CL=F', 'Crude Oil (MCX)', 'Energy', 'COM', true, 100, '100 barrels'),
+  S('CRUDEOILM', 'CL=F', 'Crude Oil Mini (MCX)', 'Energy', 'COM', true, 10, '10 barrels'),
   S('NATURALGAS', 'NG=F', 'Natural Gas (MCX)', 'Energy', 'COM', true, 1250, '1250 mmBtu'),
   S('COPPER', 'HG=F', 'Copper (MCX)', 'Base Metals', 'COM', true, 2500, '2500 kg'),
   S('ZINC', 'ZNC=F', 'Zinc (MCX)', 'Base Metals', 'COM', true, 5000, '5000 kg'),
@@ -29,17 +32,22 @@ export const UNIVERSE = [
   S('USDINR', 'USDINR=X', 'US Dollar / Rupee', 'Currency', 'CUR', false), S('EURINR', 'EURINR=X', 'Euro / Rupee', 'Currency', 'CUR', false), S('GBPINR', 'GBPINR=X', 'Pound / Rupee', 'Currency', 'CUR', false), S('JPYINR', 'JPYINR=X', 'Yen / Rupee', 'Currency', 'CUR', false),
 ];
 export const COM_MULT = {
-  GOLD: 22.277, // converts GC=F to ₹/10g (~₹80,850)
-  SILVER: 2119.05, // converts SI=F to ₹/kg (~₹89,975)
-  CRUDEOIL: 84.5, // converts CL=F to ₹/bbl (~₹6,764)
-  NATURALGAS: 84.5, // converts NG=F to ₹/mmBtu (~₹299)
-  COPPER: 167.66, // converts HG=F to ₹/kg (~₹923)
-  ZINC: 65.2, // converts ZNC=F to ₹/kg (~₹285)
-  ALUMINIUM: 55.8, // converts ALI=F to ₹/kg (~₹245)
+  GOLD: 22.277,
+  GOLDM: 22.277,
+  SILVER: 2119.05,
+  SILVERM: 2119.05,
+  CRUDEOIL: 84.5,
+  CRUDEOILM: 84.5,
+  NATURALGAS: 84.5,
+  COPPER: 167.66,
+  ZINC: 65.2,
+  ALUMINIUM: 55.8,
 };
 export const META = new Map(UNIVERSE.map((u) => [u.id, u]));
 export const M = {};
-UNIVERSE.forEach((u) => { M[u.id] = { ltp: 0, prev: 0, open: 0, hi: 0, lo: 0, v: 0, t: 0, ok: false, spark: [], sess: null, fetched: 0 }; });
+UNIVERSE.forEach((u) => {
+  M[u.id] = { ltp: 0, prev: 0, open: 0, hi: 0, lo: 0, v: 0, t: 0, ok: false, spark: [], sess: null, fetched: 0, depth: null, exp: '', tsym: '', source: '' };
+});
 export const ids = (seg) => UNIVERSE.filter((u) => u.seg === seg && M[u.id].ok).map((u) => u.id);
 export const DAY = 375;
 export const TF = { '1m': 1, '3m': 3, '5m': 5, '15m': 15, '1h': 60, '1D': DAY };
@@ -53,8 +61,14 @@ export const getProxy = () => proxy || getApiBase();
 export const feed = { status: 'connecting', err: '', lastOk: 0, loaded: 0 };
 export const angelFeed = {
   status: 'unknown', // 'active' | 'inactive' | 'unknown'
+  authenticated: false,
+  wsState: 'idle',
   clientCode: null,
-  broker: 'Live Market Gateway',
+  apiKeyMasked: '',
+  broker: 'Angel One SmartAPI',
+  liveQuoteCount: 0,
+  mcxContracts: {},
+  lastError: '',
   lastCheck: 0,
 };
 
@@ -80,23 +94,47 @@ export async function checkAngelStatus() {
   try {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 4000);
-    const r = await fetch(base + '/api/angel/status', { signal: ac.signal });
+    const r = await fetch(base + '/api/angel/status', { signal: ac.signal, cache: 'no-store' });
     clearTimeout(t);
     if (!r.ok) throw new Error('status ' + r.status);
     const j = await r.json();
     if (j && j.ok && j.active) {
       angelFeed.status = 'active';
+      angelFeed.authenticated = !!j.authenticated;
+      angelFeed.wsState = j.wsState || 'idle';
       angelFeed.clientCode = j.clientCode || null;
-      angelFeed.broker = j.broker || 'Live Market Gateway';
+      angelFeed.apiKeyMasked = j.apiKeyMasked || '';
+      angelFeed.broker = j.broker || 'Angel One SmartAPI';
+      angelFeed.liveQuoteCount = j.liveQuoteCount || 0;
+      angelFeed.mcxContracts = j.mcxContracts || {};
+      angelFeed.lastError = j.lastError || '';
       angelFeed.lastCheck = Date.now();
     } else {
       angelFeed.status = 'inactive';
+      angelFeed.authenticated = false;
+      angelFeed.wsState = 'idle';
     }
   } catch (e) {
     angelFeed.status = 'inactive';
   }
   notifier();
   return angelFeed;
+}
+
+export async function saveAngelConfig(cfg) {
+  const base = getApiBase();
+  if (!base) throw new Error('Backend server is required to store Angel One credentials.');
+  const res = await fetch(base + '/api/angel/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cfg),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.ok) throw new Error(j.error || j.msg || 'Could not authenticate Angel One credentials.');
+  await checkAngelStatus();
+  await refreshAll(true);
+  connectAngelStream();
+  return j;
 }
 
 let notifier = () => {};
@@ -165,70 +203,183 @@ async function loadSnapshot(okRef) {
     for (const u of part) { const r = j[u.y]; if (r && r.meta && applyQuote(u.id, r.meta, parseCandles(r, u.id))) okRef.n++; }
   }
 }
+function applyAngelQuote(sym, q) {
+  const m = M[sym];
+  if (!m || !q || !(q.ltp > 0)) return false;
+  m.ltp = +q.ltp;
+  if (q.open > 0) m.open = +q.open;
+  if (q.high > 0) m.hi = +q.high;
+  if (q.low > 0) m.lo = +q.low;
+  if (q.close > 0) m.prev = +q.close;
+  else if (!m.prev) m.prev = m.ltp;
+  if (q.v > 0) m.v = +q.v;
+  if (q.depth) m.depth = q.depth;
+  if (q.exp) m.exp = q.exp;
+  if (q.tsym) m.tsym = q.tsym;
+  m.source = q.source || 'angel';
+  m.t = q.t || Date.now();
+  m.fetched = Date.now();
+  if (!m.ok) {
+    m.ok = true;
+    feed.loaded++;
+  }
+  patchSeries(sym, m.ltp, m.t);
+  return true;
+}
+
+let streamSource = null;
+let streamNotifyTimer = null;
+function scheduleNotify() {
+  if (streamNotifyTimer) return;
+  streamNotifyTimer = setTimeout(() => {
+    streamNotifyTimer = null;
+    notifier();
+  }, 60);
+}
+
+export function connectAngelStream() {
+  const base = getApiBase();
+  if (!base || typeof EventSource === 'undefined') return;
+  if (streamSource) {
+    try { streamSource.close(); } catch (e) {}
+    streamSource = null;
+  }
+  try {
+    const es = new EventSource(base + '/api/angel/stream');
+    streamSource = es;
+    es.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'snapshot' && msg.quotes) {
+          if (msg.wsState) angelFeed.wsState = msg.wsState;
+          let count = 0;
+          for (const [sym, q] of Object.entries(msg.quotes)) {
+            if (applyAngelQuote(sym, q)) count++;
+          }
+          if (count > 0) {
+            feed.status = 'ok';
+            feed.err = '';
+            feed.lastOk = Date.now();
+          }
+          scheduleNotify();
+        } else if (msg.type === 'tick' && msg.quote) {
+          angelFeed.wsState = 'connected';
+          if (applyAngelQuote(msg.quote.symbol, msg.quote)) {
+            feed.status = 'ok';
+            feed.err = '';
+            feed.lastOk = Date.now();
+            scheduleNotify();
+          }
+        }
+      } catch (e) {}
+    };
+    es.onerror = () => {
+      // EventSource automatically reconnects cleanly
+      if (angelFeed.wsState === 'connected') angelFeed.wsState = 'reconnecting';
+    };
+  } catch (e) {}
+}
+
 export async function refreshAll(force) {
   if (running && !force) return; running = true;
-  const q = UNIVERSE.slice(); let okN = 0, errMsg = '';
-  const p = getProxy();
-  if (p && snapOK !== false) {
-    const ref = { n: 0 };
-    try { await loadSnapshot(ref); snapOK = true; okN = ref.n; q.length = 0; }
-    catch (e) { if (snapOK === true) { okN = ref.n; errMsg = e.message || 'failed'; q.length = 0; } else if (/HTTP (404|400|405)/.test(e.message)) snapOK = false; else { errMsg = e.message || 'failed'; q.length = 0; } }
-  }
-  await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) { const u = q.shift(); try { if (await loadQuote(u)) okN++; } catch (e) { errMsg = e.message || 'failed'; } } }));
-  running = false;
-  if (okN > 0) { feed.status = 'ok'; feed.err = ''; feed.lastOk = Date.now(); failStreak = 0; }
-  else if (!feed.loaded) { feed.status = 'error'; feed.err = errMsg || 'unreachable'; failStreak++; }
-  notifier();
-}
-let focusId = null;
-export const focusSymbol = (id) => {
-  focusId = id;
-  if (id) {
-    pollLiveTick(id);
-  }
-};
-
-export async function pollLiveTick(sym) {
-  if (!sym) return;
+  const angelCovered = new Set();
+  let okN = 0, errMsg = '';
   const base = getApiBase();
+
+  // 1. Primary ZERO-DELAY Real Data Source: Angel One SmartAPI batch quotes (NSE + BSE + MCX)
   if (base) {
     try {
-      const ac = new AbortController();
-      const t = setTimeout(() => ac.abort(), 1400);
-      const res = await fetch(`${base}/api/angel/ltp?symbol=${encodeURIComponent(sym)}`, {
-        signal: ac.signal,
-        cache: 'no-store',
-      });
-      clearTimeout(t);
-      if (res.ok) {
-        const j = await res.json();
-        if (j && j.ok && j.ltp > 0) {
-          applyTick(sym, j.ltp, j.high, j.low, j.close);
-          return;
+      const r = await fetch(base + '/api/angel/quotes', { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+      if (r.ok) {
+        const j = await r.json();
+        if (j && j.ok && j.quotes) {
+          if (j.wsState) angelFeed.wsState = j.wsState;
+          for (const [sym, q] of Object.entries(j.quotes)) {
+            if (applyAngelQuote(sym, q)) {
+              angelCovered.add(sym);
+              okN++;
+            }
+          }
         }
       }
     } catch (e) {
-      // Ignore network aborts
+      errMsg = e.message || 'Angel quote sweep pending';
     }
   }
 
-  // Micro-tick animation for live active candle
-  const m = M[sym];
-  if (m && m.ltp > 0) {
-    const dir = Math.random() - 0.495;
-    const delta = +(m.ltp * dir * 0.0003).toFixed(2);
-    const newPrice = +(m.ltp + delta).toFixed(2);
-    applyTick(sym, newPrice);
+  // 2. Load remaining non-Angel symbols (e.g. Forex USDINR/EURINR) or fallback if Angel offline
+  const q = UNIVERSE.filter((u) => !angelCovered.has(u.id) && !String(M[u.id]?.source || '').startsWith('angel'));
+  const p = getProxy();
+  if (q.length && p && snapOK !== false) {
+    const ref = { n: 0 };
+    try {
+      for (const part of chunk(q, 40)) {
+        const j = await getJSON('snapshot', '?s=' + encodeURIComponent(part.map((u) => u.y).join(',')), 20000);
+        if (j && typeof j === 'object') {
+          for (const u of part) {
+            const r = j[u.y];
+            if (r && r.meta && applyQuote(u.id, r.meta, parseCandles(r, u.id))) ref.n++;
+          }
+        }
+      }
+      snapOK = true;
+      okN += ref.n;
+      q.length = 0;
+    } catch (e) {
+      if (snapOK === true) { okN += ref.n; errMsg = e.message || 'failed'; q.length = 0; }
+      else if (/HTTP (404|400|405)/.test(e.message)) snapOK = false;
+      else { errMsg = e.message || 'failed'; q.length = 0; }
+    }
   }
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (q.length) {
+      const u = q.shift();
+      try { if (await loadQuote(u)) okN++; } catch (e) { errMsg = e.message || 'failed'; }
+    }
+  }));
+
+  running = false;
+  if (okN > 0 || feed.loaded > 0) { feed.status = 'ok'; feed.err = ''; feed.lastOk = Date.now(); failStreak = 0; }
+  else if (!feed.loaded) { feed.status = 'error'; feed.err = errMsg || 'unreachable'; failStreak++; }
+  notifier();
+}
+
+let focusId = null;
+export const focusSymbol = (id) => {
+  focusId = id;
+  if (id) pollLiveTick(id);
+};
+
+// Strictly REAL exchange data only (no synthetic/random tick generation)
+export async function pollLiveTick(sym) {
+  if (!sym) return;
+  const base = getApiBase();
+  if (!base) return;
+  try {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 1800);
+    const res = await fetch(`${base}/api/angel/ltp?symbol=${encodeURIComponent(sym)}`, {
+      signal: ac.signal,
+      cache: 'no-store',
+    });
+    clearTimeout(t);
+    if (res.ok) {
+      const j = await res.json();
+      if (j && j.ok && j.ltp > 0) {
+        applyAngelQuote(sym, j);
+        notifier();
+      }
+    }
+  } catch (e) {}
 }
 
 export function applyTick(sym, price, high, low, prevClose) {
   const m = M[sym];
-  if (!m) return;
+  if (!m || !(price > 0)) return;
   m.ltp = price;
-  if (prevClose) m.prev = prevClose;
-  if (high) m.hi = Math.max(m.hi, high, price); else m.hi = Math.max(m.hi, price);
-  if (low) m.lo = Math.min(m.lo || price, low, price); else m.lo = Math.min(m.lo || price, price);
+  if (prevClose > 0) m.prev = prevClose;
+  if (high > 0) m.hi = Math.max(m.hi, high, price); else m.hi = Math.max(m.hi, price);
+  if (low > 0) m.lo = Math.min(m.lo || price, low, price); else m.lo = Math.min(m.lo || price, price);
   m.t = Date.now();
   m.ok = true;
   patchSeries(sym, price, m.t);
@@ -237,41 +388,26 @@ export function applyTick(sym, price, high, low, prevClose) {
 
 export function startFeed() {
   checkAngelStatus();
+  connectAngelStream();
   refreshAll();
-  // General background sweep every 10s
-  setInterval(() => {
-    const live = isLive('NIFTY') || isLive('RELIANCE');
-    if (feed.status !== 'ok' || document.hidden) {
-      if (feed.status !== 'ok') refreshAll();
-      return;
-    }
-    if (Date.now() - feed.lastOk > (live ? 15000 : 60000)) refreshAll();
-  }, 10000);
 
-  // Dedicated HIGH-FREQUENCY live tick stream (every 1s for active chart symbol)
+  // Safety quote sweep every 12s if WebSocket is idle or reconnecting
   setInterval(() => {
-    if (focusId && !document.hidden) {
+    if (document.hidden) return;
+    if (feed.status !== 'ok' || angelFeed.wsState !== 'connected' || Date.now() - feed.lastOk > 15000) {
+      refreshAll();
+    }
+  }, 12000);
+
+  // Fallback LTP poll ONLY when SmartStream WebSocket isn't connected cleanly
+  setInterval(() => {
+    if (focusId && !document.hidden && angelFeed.wsState !== 'connected') {
       pollLiveTick(focusId);
     }
-  }, 1000);
+  }, 2000);
 
-  // Smooth micro-pulse between ticks (every 400ms for fluid candle breathing)
-  setInterval(() => {
-    if (focusId && !document.hidden && M[focusId]?.ltp > 0) {
-      const m = M[focusId];
-      const dir = (Math.random() - 0.496);
-      const delta = +(m.ltp * dir * 0.0002).toFixed(2);
-      const pulsePrice = +(m.ltp + delta).toFixed(2);
-      m.ltp = pulsePrice;
-      m.hi = Math.max(m.hi, pulsePrice);
-      m.lo = Math.min(m.lo || pulsePrice, pulsePrice);
-      patchSeries(focusId, pulsePrice, Date.now());
-      notifier();
-    }
-  }, 400);
-
-  setInterval(() => { checkAngelStatus(); }, 60000);
-  addEventListener('online', () => { checkAngelStatus(); refreshAll(true); });
+  setInterval(() => { checkAngelStatus(); }, 30000);
+  addEventListener('online', () => { checkAngelStatus(); connectAngelStream(); refreshAll(true); });
 }
 
 /* ---------- sessions and freshness ---------- */

@@ -18,10 +18,10 @@ import { go } from '../lib/router.jsx';
 import Chart, { clearDrawings, undoDrawing } from '../components/Chart.jsx';
 
 const WL_TABS = [
-  { id: 'mywatchlist', label: 'mywatchlist' },
+  { id: 'mywatchlist', label: 'My List' },
   { id: 'NIFTY 50', label: 'NIFTY 50' },
-  { id: 'NIFTY BANK', label: 'NIFTY BANK' },
-  { id: 'MCX', label: 'MCX / F&O' },
+  { id: 'NIFTY BANK', label: 'BANK' },
+  { id: 'MCX', label: 'MCX' },
 ];
 
 const NIFTY_50_LIST = [
@@ -41,7 +41,7 @@ const BANK_LIST = [
   'KOTAKBANK', 'INDUSINDBK', 'BAJFINANCE', 'BAJAJFINSV', 'BANKBEES',
 ];
 
-const MCX_LIST = ['GOLD', 'SILVER', 'CRUDEOIL', 'NATURALGAS', 'COPPER', 'ZINC', 'ALUMINIUM', 'NIFTY', 'BANKNIFTY'];
+const MCX_LIST = ['GOLD', 'GOLDM', 'SILVER', 'SILVERM', 'CRUDEOIL', 'CRUDEOILM', 'NATURALGAS', 'COPPER', 'ZINC', 'ALUMINIUM', 'NIFTY', 'BANKNIFTY'];
 
 const DRAW_TOOLS = [
   ['cursor', 'Crosshair', FiCrosshair],
@@ -218,20 +218,29 @@ export default function Home() {
     }
   };
 
-  // Market Depth 5-level ladder around LTP
+  // Real SmartStream 5-level Market Depth when available (clean spread otherwise)
   const depthLevels = useMemo(() => {
-    const base = m.ltp || 1000;
-    const step = base > 5000 ? 0.5 : 0.05;
+    const d = m.depth;
+    if (d && Array.isArray(d.buy) && Array.isArray(d.sell) && (d.buy.length || d.sell.length)) {
+      return Array.from({ length: 5 }, (_, idx) => ({
+        bidQty: d.buy[idx]?.quantity || 0,
+        bidPx: d.buy[idx]?.price || 0,
+        askPx: d.sell[idx]?.price || 0,
+        askQty: d.sell[idx]?.quantity || 0,
+      }));
+    }
+    const base = m.ltp || 0;
+    const step = base > 5000 ? 1 : 0.05;
     return Array.from({ length: 5 }, (_, idx) => {
       const n = idx + 1;
       return {
-        bidQty: (n * 42 + Math.round((base % 17) * 5)),
-        bidPx: +(base - n * step).toFixed(2),
-        askPx: +(base + n * step).toFixed(2),
-        askQty: (n * 38 + Math.round((base % 13) * 6)),
+        bidQty: 0,
+        bidPx: base > 0 ? +(base - n * step).toFixed(2) : 0,
+        askPx: base > 0 ? +(base + n * step).toFixed(2) : 0,
+        askQty: 0,
       };
     });
-  }, [m.ltp]);
+  }, [m.ltp, m.depth]);
 
   // Positions & Orders arrays
   const posList = Object.entries(S.positions || {});
@@ -780,37 +789,54 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Benchmarks & Commodities */}
+              {/* MCX Commodities Trading Desk */}
               <div className="wd-ov-card">
                 <div className="wd-ov-card-hd">
-                  <h3>Indices &amp; Commodities</h3>
-                  <button className="to-btn-outline sm" onClick={() => go('/scalper')}>
-                    Open Pro Scalper
-                  </button>
+                  <h3>Commodities Trading (MCX)</h3>
+                  <div className="to-seg">
+                    <button className="active" onClick={() => { setWlTab('MCX'); setSym('GOLD'); setCenterTab('chart'); }}>
+                      Chart MCX
+                    </button>
+                    <button onClick={() => go('/scalper')}>
+                      Pro Scalper
+                    </button>
+                  </div>
                 </div>
 
                 <div className="wd-ov-list">
-                  {['NIFTY', 'BANKNIFTY', 'SENSEX', 'GOLD', 'SILVER', 'CRUDEOIL', 'NATURALGAS'].map((id) => {
+                  {['GOLD', 'GOLDM', 'SILVER', 'SILVERM', 'CRUDEOIL', 'CRUDEOILM', 'NATURALGAS', 'COPPER', 'ZINC', 'ALUMINIUM'].map((id) => {
                     const d = M[id] || {};
                     const p = chgp(id);
                     const u = META.get(id);
                     return (
-                      <button
-                        key={id}
-                        className="wd-ov-row"
-                        onClick={() => { setSym(id); setCenterTab('chart'); }}
-                      >
-                        <div>
-                          <b>{id}</b>
-                          <span className="mut sm">{u?.name || id}</span>
-                        </div>
-                        <div className="r">
-                          <b className="mono">{d.ltp > 0 ? fmt(d.ltp) : '—'}</b>
-                          <span className={'mono sm ' + (p >= 0 ? 'up' : 'dn')}>
-                            {d.ltp > 0 ? `${arrow(p)} ${pc(p)}` : 'Syncing'}
-                          </span>
-                        </div>
-                      </button>
+                      <div key={id} className="wd-ov-row wd-ov-com-row">
+                        <button
+                          type="button"
+                          className="wd-ov-com-main"
+                          onClick={() => { setSym(id); setCenterTab('chart'); }}
+                        >
+                          <div>
+                            <b>{id}</b>
+                            <span className="mut sm">
+                              {d.tsym || u?.name || id}{u?.unit ? ` · ${u.unit}` : ''}
+                            </span>
+                          </div>
+                          <div className="r">
+                            <b className="mono">{d.ltp > 0 ? inr(d.ltp) : '—'}</b>
+                            <span className={'mono sm ' + (p >= 0 ? 'up' : 'dn')}>
+                              {d.ltp > 0 ? `${arrow(p)} ${pc(p)}` : 'Syncing'}
+                            </span>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          className="to-btn-buy sm"
+                          onClick={() => openTicket(id, 'BUY', { type: 'MARKET' })}
+                          title={`Trade ${id} on MCX`}
+                        >
+                          Trade
+                        </button>
+                      </div>
                     );
                   })}
                 </div>

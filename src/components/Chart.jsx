@@ -98,6 +98,20 @@ export default function Chart({
   const [lg, setLg] = useState(null);
   const [emptyState, setEmptyState] = useState('loading');
   const [ctxMenu, setCtxMenu] = useState(null);
+  const [chartTheme, setChartTheme] = useState(() => (
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
+  ));
+
+  useEffect(() => {
+    if (typeof MutationObserver === 'undefined') return;
+    const syncTheme = () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      setChartTheme((prev) => (prev === next ? prev : next));
+    };
+    const mo = new MutationObserver(syncTheme);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => mo.disconnect();
+  }, []);
 
   // Focus live tick polling on active symbol (project options to underlying)
   useEffect(() => {
@@ -296,7 +310,7 @@ export default function Chart({
     const host = hostRef.current;
     if (!host) return;
 
-    const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+    const isDark = chartTheme !== 'light' && (getS().theme || 'dark') !== 'light';
     const bgCol = isDark ? '#0D1118' : '#FFFFFF';
     const textCol = isDark ? '#8B949E' : '#475569';
     const gridCol = isDark ? 'rgba(255, 255, 255, 0.038)' : 'rgba(15, 23, 42, 0.055)';
@@ -610,7 +624,7 @@ export default function Chart({
       volSeriesRef.current = null;
       priceLinesRef.current = [];
     };
-  }, [sym, tf, type, compact, ind.ema, ind.sma, ind.vwap, ind.bb, ind.st, ind.vol, ind.rsi, ind.macd]);
+  }, [sym, tf, type, compact, chartTheme, ind.ema, ind.sma, ind.vwap, ind.bb, ind.st, ind.vol, ind.rsi, ind.macd]);
 
   // Interactive Drawing Pointer Handlers
   const getRelPos = (e) => {

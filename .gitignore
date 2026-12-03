@@ -12,6 +12,7 @@ dist/
 *.db
 *.sqlite3
 backend/users.json
+backend/scrip_cache.json
 
 # Logs
 *.log

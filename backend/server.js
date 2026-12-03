@@ -617,13 +617,21 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET') {
     if (reqPath === '/health') return send(res, 200, { ok: true, email: CFG.emailProvider, sms: CFG.smsProvider, angel: !!env.ANGEL_API_KEY });
     if (reqPath === '/api/angel/status') {
-      return send(res, 200, {
-        ok: true,
-        active: !!env.ANGEL_API_KEY,
-        broker: 'Angel One SmartAPI',
-        clientCode: env.ANGEL_CLIENT_CODE || 'AACG150673',
-        symbolsSupported: Object.keys(angel.TOKENS).length,
-      });
+      await angel.ensureScripTokens().catch(() => {});
+      return send(res, 200, angel.getStatus(env));
+    }
+    if (reqPath === '/api/angel/stream') {
+      return angel.subscribeStreamClient(res, env);
+    }
+    if (reqPath === '/api/angel/quotes') {
+      const symsParam = u.searchParams.get('symbols') || '';
+      const list = symsParam ? symsParam.split(',').map((s) => s.trim()).filter(Boolean) : null;
+      try {
+        const data = await angel.getBatchQuotes(list, env);
+        return send(res, 200, data);
+      } catch (err) {
+        return bad(res, 500, err.message);
+      }
     }
     if (reqPath === '/api/angel/candle') {
       const sym = u.searchParams.get('symbol') || 'NIFTY';
@@ -722,11 +730,22 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/auth/login-phone') return await handleAuthLoginPhone(req, res, body);
     if (reqPath === '/api/auth/google') return await handleAuthGoogle(req, res, body);
     if (reqPath === '/api/phone/confirm') return await phoneConfirm(req, res, body);
+    if (reqPath === '/api/angel/config') {
+      try {
+        const status = await angel.saveConfig(body || {}, env);
+        return send(res, 200, status);
+      } catch (err) {
+        return bad(res, 400, err.message || 'Could not authenticate Angel One SmartAPI credentials.');
+      }
+    }
     bad(res, 404, 'Not found.');
   } catch (e) { console.error(e); bad(res, 500, 'Server error.'); }
 });
 
 if (require.main === module) {
-  server.listen(CFG.port, () => console.log(`FINORA verification API on :${CFG.port} (email: ${CFG.emailProvider}, sms: ${CFG.smsProvider})`));
+  server.listen(CFG.port, () => {
+    console.log(`FINORA verification API on :${CFG.port} (email: ${CFG.emailProvider}, sms: ${CFG.smsProvider})`);
+    angel.ensureScripTokens().then(() => angel.startStream(env)).catch(() => {});
+  });
 }
 module.exports = { server, normPhone, CFG };

@@ -2,13 +2,14 @@ import { useState } from 'react';
 import {
   FiUser, FiShield, FiCheckCircle, FiMail, FiPhone, FiDollarSign,
   FiSliders, FiActivity, FiRefreshCw, FiLogOut, FiArrowLeft,
-  FiDownload, FiGlobe, FiPlus, FiMinus, FiLayers, FiServer
+  FiDownload, FiGlobe, FiPlus, FiMinus, FiLayers, FiServer, FiSun, FiMoon, FiKey
 } from 'react-icons/fi';
 import {
   useLive, getS, equity, available, blocked, dayPnl, unreal, holdMV, mfValue,
   addFunds, withdrawFunds, resetAccount, mutate, notify, exportData, START
 } from '../lib/engine.js';
-import { feed, angelFeed } from '../lib/market.js';
+import { feed, angelFeed, saveAngelConfig, M } from '../lib/market.js';
+import { applyTheme } from '../components/Shell.jsx';
 import { useAuth, logout } from '../lib/auth.js';
 import { go } from '../lib/router.jsx';
 import { inr, sg, cl, dt } from '../lib/util.js';
@@ -18,6 +19,10 @@ export default function Account() {
   const S = getS();
   const user = useAuth() || {};
   const [fundAmt, setFundAmt] = useState('100000');
+  const [angelOpen, setAngelOpen] = useState(false);
+  const [angelForm, setAngelForm] = useState({ apiKey: '', clientCode: angelFeed.clientCode || '', mpin: '', totpKey: '' });
+  const [angelSaving, setAngelSaving] = useState(false);
+  const [angelMsg, setAngelMsg] = useState('');
 
   const name = user.name || S.name || 'Trader';
   const initials = name
@@ -159,23 +164,100 @@ export default function Account() {
             </div>
           </div>
 
-          {/* Market Connectivity & API Status */}
+          {/* Market Connectivity & Angel One SmartAPI Gateway */}
           <div className="acct-status-strip">
             <div className="acct-status-item">
               <FiActivity size={13} />
-              <span>Exchange Feed:</span>
+              <span>Feed:</span>
               <b className={feed.status === 'ok' ? 'up' : 'mut'}>
-                {feed.status === 'ok' ? 'LIVE STREAM' : feed.status.toUpperCase()}
+                {angelFeed.wsState === 'connected' ? 'ZERO-DELAY WS' : feed.status === 'ok' ? 'LIVE QUOTES' : feed.status.toUpperCase()}
               </b>
             </div>
             <div className="acct-status-item">
               <FiServer size={13} />
-              <span>Broker Gateway:</span>
+              <span>Gateway:</span>
               <b className={angelFeed.status === 'active' ? 'up' : 'mut'}>
-                {angelFeed.status === 'active' ? 'Angel SmartAPI Connected' : 'Simulator Feed'}
+                {angelFeed.status === 'active'
+                  ? `Angel SmartAPI (${angelFeed.clientCode || 'Connected'})`
+                  : 'Not Configured'}
               </b>
             </div>
+            <button
+              type="button"
+              className="to-btn-outline sm"
+              onClick={() => setAngelOpen(!angelOpen)}
+            >
+              <FiKey size={12} /> {angelOpen ? 'Hide SmartAPI' : 'SmartAPI Config'}
+            </button>
           </div>
+
+          {angelOpen && (
+            <form
+              className="acct-angel-box"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAngelSaving(true);
+                setAngelMsg('');
+                try {
+                  const res = await saveAngelConfig(angelForm);
+                  setAngelMsg(`Connected (${res.clientCode}) · WebSocket: ${res.wsState}`);
+                  setAngelForm((p) => ({ ...p, apiKey: '', mpin: '', totpKey: '' }));
+                  notify('Angel One SmartAPI saved and live connected!', 'ok');
+                } catch (err) {
+                  setAngelMsg(err.message || 'Authentication failed');
+                  notify(err.message || 'SmartAPI error', 'bad');
+                } finally {
+                  setAngelSaving(false);
+                }
+              }}
+            >
+              <div className="acct-angel-head">
+                <strong>Angel One SmartAPI Credentials (Stored on Server)</strong>
+                <span className="mut sm">API Key: {angelFeed.apiKeyMasked || 'Not set'} · MCX + NSE + BSE</span>
+              </div>
+              <div className="acct-angel-grid">
+                <input
+                  type="text"
+                  placeholder="API Key (leave blank to keep stored)"
+                  value={angelForm.apiKey}
+                  onChange={(e) => setAngelForm({ ...angelForm, apiKey: e.target.value })}
+                />
+                <input
+                  type="text"
+                  placeholder="Client Code (e.g. AACG150673)"
+                  value={angelForm.clientCode}
+                  onChange={(e) => setAngelForm({ ...angelForm, clientCode: e.target.value })}
+                />
+                <input
+                  type="password"
+                  placeholder="MPIN"
+                  value={angelForm.mpin}
+                  onChange={(e) => setAngelForm({ ...angelForm, mpin: e.target.value })}
+                />
+                <input
+                  type="password"
+                  placeholder="TOTP Secret Key"
+                  value={angelForm.totpKey}
+                  onChange={(e) => setAngelForm({ ...angelForm, totpKey: e.target.value })}
+                />
+              </div>
+              <div className="acct-angel-foot">
+                <button type="submit" className="to-btn-primary sm" disabled={angelSaving}>
+                  {angelSaving ? 'Connecting...' : 'Store & Connect SmartAPI'}
+                </button>
+                {angelMsg && <span className="sm mut">{angelMsg}</span>}
+              </div>
+              {Object.keys(angelFeed.mcxContracts || {}).length > 0 && (
+                <div className="acct-mcx-chips">
+                  {Object.entries(angelFeed.mcxContracts).slice(0, 5).map(([sym, c]) => (
+                    <span key={sym} className="acct-mcx-chip mono">
+                      {sym}: {c.tsym} ({M[sym]?.ltp ? `₹${M[sym].ltp}` : 'Synced'})
+                    </span>
+                  ))}
+                </div>
+              )}
+            </form>
+          )}
         </section>
 
         {/* 2. Virtual Capital & Margin Card */}
@@ -267,6 +349,29 @@ export default function Account() {
           </div>
 
           <div className="acct-prefs-grid">
+            <div className="acct-pref-item">
+              <label>Workstation Theme</label>
+              <div className="to-seg">
+                {[
+                  ['dark', 'Dark', FiMoon],
+                  ['light', 'Light', FiSun],
+                ].map(([th, lbl, Icon]) => (
+                  <button
+                    key={th}
+                    className={(S.theme || 'dark') === th ? 'active' : ''}
+                    onClick={() => {
+                      mutate((st) => { st.theme = th; });
+                      applyTheme(th);
+                      notify(`Switched to ${lbl} theme`, 'ok');
+                    }}
+                  >
+                    <Icon size={12} style={{ marginRight: 4, verticalAlign: '-1px' }} />
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="acct-pref-item">
               <label>Default Product Type</label>
               <div className="to-seg">

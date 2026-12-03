@@ -12380,8 +12380,14 @@ body {
   }
 
   .to-top-center {
-    max-width: 180px;
-    min-width: 100px;
+    max-width: 140px;
+    min-width: 68px;
+  }
+
+  .to-exit-all-btn {
+    padding: 4px 6px;
+    font-size: 10px;
+    gap: 3px;
   }
 
   .to-search-bar kbd,
@@ -12470,4 +12476,378 @@ body {
   .acct-kpi strong {
     font-size: 13px;
   }
+}
+
+
+/* ================================================================
+   COMMODITIES ROW & ANGEL ONE SMARTAPI GATEWAY CARD
+   ================================================================ */
+.wd-ov-com-row {
+  padding: 6px 4px;
+  gap: 8px;
+}
+
+.wd-ov-com-main {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  padding: 4px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  color: inherit;
+}
+
+.wd-ov-com-main div {
+  display: flex;
+  flex-direction: column;
+}
+
+.acct-angel-box {
+  background: #0d1119;
+  border: 1px solid #1e2636;
+  border-radius: 9px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.acct-angel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.acct-angel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.acct-angel-grid input {
+  background: #141925;
+  border: 1px solid #263044;
+  color: #f8fafc;
+  height: 34px;
+  min-height: 34px;
+  font-size: 12px;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+
+.acct-angel-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.acct-mcx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.acct-mcx-chip {
+  font-size: 10.5px;
+  background: #141925;
+  border: 1px solid #222b3d;
+  color: #94a3b8;
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+
+/* ================================================================
+   LIGHT THEME OVERRIDES (Workstation, Charts, Account, Dock)
+   Activated seamlessly via :root[data-theme="light"]
+   ================================================================ */
+:root[data-theme="light"] .to-shell,
+:root[data-theme="light"] .to-main,
+:root[data-theme="light"] .wd-workstation {
+  background: #f3f5f9;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .to-topbar,
+:root[data-theme="light"] .to-bnav,
+:root[data-theme="light"] .wd-dock-rail {
+  background: #ffffff;
+  border-color: #dde3ee;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .to-mob-drawer {
+  background: #ffffff;
+  border-color: #dde3ee;
+}
+
+:root[data-theme="light"] .to-mob-link,
+:root[data-theme="light"] .to-mob-menu-btn {
+  background: #f8fafc;
+  border-color: #dde3ee;
+  color: #1e293b;
+}
+
+:root[data-theme="light"] .to-idx-chip:hover,
+:root[data-theme="light"] .to-idx-more-btn:hover,
+:root[data-theme="light"] .to-nav-icon:hover,
+:root[data-theme="light"] .to-nav-link:hover,
+:root[data-theme="light"] .to-icon-btn:hover,
+:root[data-theme="light"] .wd-dock-item:hover,
+:root[data-theme="light"] .wd-icon-xs:hover,
+:root[data-theme="light"] .wd-icon-btn:hover,
+:root[data-theme="light"] .wd-tb-btn:hover,
+:root[data-theme="light"] .wd-draw-btn:hover {
+  background: #eef2f8;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .to-idx-name,
+:root[data-theme="light"] .to-nav-icon,
+:root[data-theme="light"] .to-nav-link,
+:root[data-theme="light"] .to-icon-btn,
+:root[data-theme="light"] .wd-wl-tab,
+:root[data-theme="light"] .wd-sub-tab,
+:root[data-theme="light"] .wd-tb-btn,
+:root[data-theme="light"] .wd-draw-btn,
+:root[data-theme="light"] .wd-dock-item,
+:root[data-theme="light"] .wd-bottom-strip,
+:root[data-theme="light"] .wd-range-btn,
+:root[data-theme="light"] .to-bnav a {
+  color: #475569;
+}
+
+:root[data-theme="light"] .to-nav-link.active,
+:root[data-theme="light"] .to-nav-icon.active,
+:root[data-theme="light"] .wd-wl-tab.active,
+:root[data-theme="light"] .wd-sub-tab.active,
+:root[data-theme="light"] .wd-tb-btn.active,
+:root[data-theme="light"] .wd-draw-btn.active,
+:root[data-theme="light"] .wd-dock-item.active,
+:root[data-theme="light"] .to-bnav a.on {
+  color: #2563eb;
+}
+
+:root[data-theme="light"] .to-search-bar,
+:root[data-theme="light"] .to-margin-pill,
+:root[data-theme="light"] .to-btn-outline,
+:root[data-theme="light"] .wd-wl-search,
+:root[data-theme="light"] .wd-sub-wl-restore,
+:root[data-theme="light"] .wd-qp-qty,
+:root[data-theme="light"] .to-pill-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .to-search-bar kbd {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+:root[data-theme="light"] .wd-wl-search input {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .to-popover,
+:root[data-theme="light"] .chart-ctx-menu {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .to-pop-item,
+:root[data-theme="light"] .to-pop-row,
+:root[data-theme="light"] .to-notif-item,
+:root[data-theme="light"] .wd-ind-row {
+  color: #1e293b;
+}
+
+:root[data-theme="light"] .to-pop-item:hover,
+:root[data-theme="light"] .to-pop-row:hover,
+:root[data-theme="light"] .wd-ind-row:hover,
+:root[data-theme="light"] .wd-wl-row:hover,
+:root[data-theme="light"] .wd-ov-row:hover {
+  background: #f1f5f9;
+}
+
+:root[data-theme="light"] .to-pop-sep,
+:root[data-theme="light"] .wd-tb-sep,
+:root[data-theme="light"] .wd-draw-sep,
+:root[data-theme="light"] .to-notif-item {
+  background-color: #e2e8f0;
+  border-color: #e2e8f0;
+}
+
+:root[data-theme="light"] .to-seg {
+  background: #f1f5f9;
+  border-color: #d8e0ec;
+}
+
+:root[data-theme="light"] .to-seg button {
+  color: #475569;
+}
+
+:root[data-theme="light"] .to-seg button.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .wd-watchlist,
+:root[data-theme="light"] .wd-subbar,
+:root[data-theme="light"] .wd-toolbar,
+:root[data-theme="light"] .wd-draw-rail,
+:root[data-theme="light"] .wd-bottom-strip,
+:root[data-theme="light"] .wd-drawer {
+  background: #ffffff;
+  border-color: #dde3ee;
+}
+
+:root[data-theme="light"] .wd-wl-head,
+:root[data-theme="light"] .wd-wl-tabs,
+:root[data-theme="light"] .wd-wl-search-wrap,
+:root[data-theme="light"] .wd-wl-row,
+:root[data-theme="light"] .wd-drawer-hd,
+:root[data-theme="light"] .wd-depth-head,
+:root[data-theme="light"] .wd-depth-row,
+:root[data-theme="light"] .wd-ov-row {
+  border-color: #e6ebf2;
+}
+
+:root[data-theme="light"] .wd-wl-title,
+:root[data-theme="light"] .wd-wl-sym,
+:root[data-theme="light"] .wd-hud-sym,
+:root[data-theme="light"] .wd-ohlc-nums b,
+:root[data-theme="light"] .wd-ov-row,
+:root[data-theme="light"] .wd-oc-spot,
+:root[data-theme="light"] .acct-title,
+:root[data-theme="light"] .acct-card-title,
+:root[data-theme="light"] .acct-name-row h2,
+:root[data-theme="light"] .acct-val-sm,
+:root[data-theme="light"] .acct-kpi strong,
+:root[data-theme="light"] .acct-toggle-row strong {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .wd-center,
+:root[data-theme="light"] .wd-stage,
+:root[data-theme="light"] .wd-canvas-mount {
+  background: #ffffff;
+}
+
+:root[data-theme="light"] .wd-wl-footer {
+  background: #f8fafc;
+  border-color: #dde3ee;
+}
+
+:root[data-theme="light"] .wd-wl-footer:hover {
+  background: #eff4fb;
+}
+
+:root[data-theme="light"] .wd-ohlc-line {
+  text-shadow: none;
+}
+
+:root[data-theme="light"] .wd-ohlc-nums {
+  color: #475569;
+}
+
+:root[data-theme="light"] .wd-instant-toggle {
+  color: #334155;
+}
+
+:root[data-theme="light"] .wd-switch-track {
+  background: #cbd5e1;
+}
+
+:root[data-theme="light"] .wd-scalper-pill {
+  background: rgba(110, 82, 250, 0.1);
+  color: #5b21b6;
+  border-color: rgba(110, 82, 250, 0.35);
+}
+
+:root[data-theme="light"] .wd-scalper-strip {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+:root[data-theme="light"] .wd-lot-chip {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+:root[data-theme="light"] .wd-overview-pane,
+:root[data-theme="light"] .wd-oc-pane {
+  background: #f3f5f9;
+}
+
+:root[data-theme="light"] .wd-ov-kpi,
+:root[data-theme="light"] .wd-ov-card,
+:root[data-theme="light"] .wd-oc-table-wrap,
+:root[data-theme="light"] .acct-card {
+  background: #ffffff;
+  border-color: #dde3ee;
+}
+
+:root[data-theme="light"] .wd-oc-table th,
+:root[data-theme="light"] .wd-oc-table td,
+:root[data-theme="light"] .acct-table th,
+:root[data-theme="light"] .acct-table td,
+:root[data-theme="light"] .acct-status-strip {
+  border-color: #e6ebf2;
+}
+
+:root[data-theme="light"] .wd-oc-strike,
+:root[data-theme="light"] .wd-drawer-summary,
+:root[data-theme="light"] .wd-pos-card,
+:root[data-theme="light"] .acct-verify-row,
+:root[data-theme="light"] .acct-kpi,
+:root[data-theme="light"] .acct-fund-controls,
+:root[data-theme="light"] .acct-toggle-row,
+:root[data-theme="light"] .acct-angel-box {
+  background: #f8fafc;
+  border-color: #dde3ee;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .wd-pos-prod,
+:root[data-theme="light"] .acct-ledger-tag,
+:root[data-theme="light"] .acct-mcx-chip {
+  background: #eef2f8;
+  border-color: #d8e0ec;
+  color: #334155;
+}
+
+:root[data-theme="light"] .acct-fund-row input,
+:root[data-theme="light"] .acct-pref-item input,
+:root[data-theme="light"] .acct-angel-grid input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .scalper-terminal {
+  background: #f3f5f9;
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .scalper-bar,
+:root[data-theme="light"] .scalper-chart-pane,
+:root[data-theme="light"] .scalper-chart-subbar,
+:root[data-theme="light"] .desk-card,
+:root[data-theme="light"] .scalper-bottom {
+  background: #ffffff;
+  border-color: #dde3ee;
 }
