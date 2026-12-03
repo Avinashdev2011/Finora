@@ -4,7 +4,7 @@ import {
   equity, notify, toastErr, isOpenFor, closedMsg, squareOff,
   reversePosition, squareOffAll, cancelAllOrders, cancelOrder, LOT_SIZES
 } from '../lib/engine.js';
-import { M, META, UNIVERSE, TF } from '../lib/market.js';
+import { M, META, UNIVERSE, TF, ltp } from '../lib/market.js';
 import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
 import Chart from '../components/Chart.jsx';
 import { SymbolPicker } from '../components/ui.jsx';
@@ -20,14 +20,14 @@ export default function Scalper() {
 
   const prefs = S.tradingPrefs || {};
   const [sym, setSym] = useState(() => {
-    try { return localStorage.getItem('finora.scalper_sym') || 'NIFTY'; } catch(e) { return 'NIFTY'; }
+    try { return localStorage.getItem('finora.scalper_sym') || 'NIFTY'; } catch (e) { return 'NIFTY'; }
   });
   const [dualChart, setDualChart] = useState(true);
   const [tradeTarget, setTradeTarget] = useState('primary'); // 'primary' (sym) or 'secondary' (secSym)
   const [secSym, setSecSym] = useState('');
   const [secType, setSecType] = useState('CE'); // 'CE' or 'PE'
   const [strikeOffset, setStrikeOffset] = useState(0); // 0 = ATM, 1 = +1 step, -1 = -1 step
-  
+
   const [qty, setQty] = useState(() => prefs.defaultQty || 25);
   const [prod, setProd] = useState(() => prefs.defaultProduct || 'INTRADAY');
   const [tf, setTf] = useState('1m');
@@ -55,7 +55,8 @@ export default function Scalper() {
   // Keep secondary symbol in sync unless customized
   const currentSecSym = secSym || autoOptionSym;
   const sInst = inst(currentSecSym);
-  const sM = M[currentSecSym] || { ltp: 0, prev: 0 };
+  const sLtpVal = sInst ? sInst.ltp() : ltp(currentSecSym);
+  const sM = M[currentSecSym] || { ltp: sLtpVal, prev: 0 };
   const sLot = LOT_SIZES[sym] || 25;
 
   // Active trading instrument selection
@@ -73,7 +74,7 @@ export default function Scalper() {
   const openPositionsCount = Object.keys(S.positions || {}).length;
 
   useEffect(() => {
-    try { localStorage.setItem('finora.scalper_sym', sym); } catch (e) {}
+    try { localStorage.setItem('finora.scalper_sym', sym); } catch (e) { }
   }, [sym]);
 
   // Adjust default quantity when instrument or lot size changes
@@ -196,7 +197,7 @@ export default function Scalper() {
             <button aria-pressed={prod === 'INTRADAY'} onClick={() => setProd('INTRADAY')}>MIS (5x)</button>
             <button aria-pressed={prod === 'DELIVERY'} onClick={() => setProd('DELIVERY')}>CNC / NRML</button>
           </div>
-          
+
           <div className="seg sm">
             <button aria-pressed={orderType === 'MARKET'} onClick={() => setOrderType('MARKET')}>Market</button>
             <button aria-pressed={orderType === 'LIMIT'} onClick={() => setOrderType('LIMIT')}>Limit</button>

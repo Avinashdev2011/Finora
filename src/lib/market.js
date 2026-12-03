@@ -42,8 +42,8 @@ export const M = {};
 UNIVERSE.forEach((u) => { M[u.id] = { ltp: 0, prev: 0, open: 0, hi: 0, lo: 0, v: 0, t: 0, ok: false, spark: [], sess: null, fetched: 0 }; });
 export const ids = (seg) => UNIVERSE.filter((u) => u.seg === seg && M[u.id].ok).map((u) => u.id);
 export const DAY = 375;
-export const TF = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '1D': DAY };
-const CFG = { 1: ['1m', '5d'], 5: ['5m', '1mo'], 15: ['15m', '1mo'], 60: ['60m', '6mo'], 375: ['1d', '2y'] };
+export const TF = { '1m': 1, '3m': 3, '5m': 5, '15m': 15, '1h': 60, '1D': DAY };
+const CFG = { 1: ['1m', '5d'], 3: ['5m', '5d'], 5: ['5m', '1mo'], 15: ['15m', '1mo'], 60: ['60m', '6mo'], 375: ['1d', '2y'] };
 
 /* ---------- connection ---------- */
 const FRESH = 20 * 60 * 1000; // a price older than 20 minutes during a session counts as not live
@@ -302,15 +302,40 @@ export function isLive(id) {
 export const marketOpen = (seg) => UNIVERSE.some((u) => u.seg === seg && isLive(u.id)) ;
 export const priceMode = (id) => (isLive(id) ? 'Live' : 'Close');
 export const asOf = (id) => { const t = M[id] && M[id].t; return t ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(t) + ' IST' : ''; };
-export const ltp = (id) => M[id].ltp;
-export const chg = (id) => (M[id].prev ? M[id].ltp - M[id].prev : 0);
-export const chgp = (id) => (M[id].prev ? ((M[id].ltp - M[id].prev) / M[id].prev) * 100 : 0);
+const parseOpt = (id) => {
+  const om = String(id || '').match(/^([A-Za-z0-9]+)\s+(\d+(?:\.\d+)?)\s+(CE|PE)$/);
+  return om && META.get(om[1]) ? { und: om[1], strike: +om[2], optType: om[3] } : null;
+};
+const optPx = (spot, strike, optType) => {
+  const intrinsic = optType === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+  const dist = Math.abs(spot - strike) / Math.max(1, strike);
+  const timeVal = spot * 0.012 * Math.exp(-dist * 18);
+  return +Math.max(0.5, intrinsic + timeVal).toFixed(2);
+};
+const getOptRef = (id) => {
+  const parsed = parseOpt(id);
+  if (!parsed || !M[parsed.und]) return null;
+  const undM = M[parsed.und];
+  const cur = undM.ltp ? optPx(undM.ltp, parsed.strike, parsed.optType) : 0;
+  const prv = undM.prev ? optPx(undM.prev, parsed.strike, parsed.optType) : cur;
+  return { ltp: cur, prev: prv };
+};
+export const ltp = (id) => (M[id] ? M[id].ltp : (getOptRef(id)?.ltp || 0));
+export const chg = (id) => {
+  const m = M[id] || getOptRef(id);
+  return m && m.prev ? m.ltp - m.prev : 0;
+};
+export const chgp = (id) => {
+  const m = M[id] || getOptRef(id);
+  return m && m.prev ? ((m.ltp - m.prev) / m.prev) * 100 : 0;
+};
 
 /* ---------- candle series (real, loaded on demand) ---------- */
 const series = new Map(), EMPTY = []; let inflight = 0;
 
 const ANGEL_INTERVALS = {
   1: { iv: '1m', days: 3 },
+  3: { iv: '3m', days: 5 },
   5: { iv: '5m', days: 10 },
   15: { iv: '15m', days: 30 },
   60: { iv: '1h', days: 60 },
@@ -378,8 +403,41 @@ function want(id, k) {
     notifier();
   });
 }
-export function agg(id, k) { if (!META.get(id)) return EMPTY; want(id, k); const s = series.get(id + '|' + k); return s ? s.c : EMPTY; }
-export const seriesState = (id, k) => { const s = series.get(id + '|' + k); return s ? (s.loading ? 'loading' : s.err && !s.c.length ? 'error' : s.c.length ? 'ok' : 'loading') : 'loading'; };
+export function agg(id, k) {
+  if (!META.get(id)) {
+    const parsed = parseOpt(id);
+    if (parsed) {
+      const undBars = agg(parsed.und, k);
+      if (!undBars.length) return EMPTY;
+      return undBars.map((b) => {
+        const o = optPx(b.o, parsed.strike, parsed.optType);
+        const c = optPx(b.c, parsed.strike, parsed.optType);
+        const hiSrc = parsed.optType === 'CE' ? b.h : b.l;
+        const loSrc = parsed.optType === 'CE' ? b.l : b.h;
+        const hRaw = optPx(hiSrc, parsed.strike, parsed.optType);
+        const lRaw = optPx(loSrc, parsed.strike, parsed.optType);
+        return {
+          t: b.t,
+          o,
+          h: Math.max(o, c, hRaw, lRaw),
+          l: Math.min(o, c, hRaw, lRaw),
+          c,
+          v: Math.max(100, Math.round((b.v || 1000) * 0.25)),
+        };
+      });
+    }
+    return EMPTY;
+  }
+  want(id, k);
+  const s = series.get(id + '|' + k);
+  return s ? s.c : EMPTY;
+}
+export const seriesState = (id, k) => {
+  const parsed = !META.get(id) ? parseOpt(id) : null;
+  if (parsed) return seriesState(parsed.und, k);
+  const s = series.get(id + '|' + k);
+  return s ? (s.loading ? 'loading' : s.err && !s.c.length ? 'error' : s.c.length ? 'ok' : 'loading') : 'loading';
+};
 export const seriesSource = (id, k) => { const s = series.get(id + '|' + k); return s ? s.source : 'none'; };
 export const preload = (id, k) => { want(id, k); };
 function patchSeries(id, price, t) {

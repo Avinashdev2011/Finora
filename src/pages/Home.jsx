@@ -91,6 +91,7 @@ export default function Home() {
   const [fullscreen, setFullscreen] = useState(false);
   const [rangeBtn, setRangeBtn] = useState('5D');
   const [clock, setClock] = useState('');
+  const [hoverBar, setHoverBar] = useState(null);
 
   // Overview / Option Chain states
   const [moverTab, setMoverTab] = useState('gainers');
@@ -124,10 +125,14 @@ export default function Home() {
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
 
-  // Persist active symbol
+  // Persist active symbol & reset hovered bar
   useEffect(() => {
     try { localStorage.setItem('finora.wd.sym', sym); } catch (e) {}
   }, [sym]);
+
+  useEffect(() => {
+    setHoverBar(null);
+  }, [sym, tf]);
 
   // Live IST clock for chart status strip
   useEffect(() => {
@@ -144,18 +149,21 @@ export default function Home() {
   const meta = META.get(sym) || { id: sym, name: sym, seg: 'EQ', sec: 'NSE' };
   const m = M[sym] || { ltp: 0, prev: 0, open: 0, hi: 0, lo: 0 };
   const activeInst = inst(sym);
-  const buyPrice = activeInst ? px(activeInst, 'BUY') : m.ltp;
-  const sellPrice = activeInst ? px(activeInst, 'SELL') : m.ltp;
+  const rawBuy = activeInst ? px(activeInst, 'BUY') : m.ltp;
+  const rawSell = activeInst ? px(activeInst, 'SELL') : m.ltp;
   const delta = chg(sym);
   const deltaPct = chgp(sym);
 
-  // Latest candle OHLC for floating chart header
+  // Latest or crosshair-hovered candle OHLC for floating chart header
   const bars = agg(sym, TF[tf] || 5);
   const lastBar = bars.length ? bars[bars.length - 1] : null;
-  const dispO = lastBar ? lastBar.o : (m.open || m.ltp);
-  const dispH = lastBar ? lastBar.h : (m.hi || m.ltp);
-  const dispL = lastBar ? lastBar.l : (m.lo || m.ltp);
-  const dispC = m.ltp || (lastBar ? lastBar.c : 0);
+  const srcBar = hoverBar || lastBar;
+  const dispO = srcBar ? (srcBar.open ?? srcBar.o) : (m.open || m.ltp);
+  const dispH = srcBar ? (srcBar.high ?? srcBar.h) : (m.hi || m.ltp);
+  const dispL = srcBar ? (srcBar.low ?? srcBar.l) : (m.lo || m.ltp);
+  const dispC = hoverBar ? (hoverBar.close ?? hoverBar.c) : (m.ltp || (lastBar ? lastBar.c : 0));
+  const buyPrice = rawBuy > 1 || dispC <= 1 ? rawBuy : dispC;
+  const sellPrice = rawSell > 1 || dispC <= 1 ? rawSell : dispC;
 
   // Watchlist symbols
   const wlSymbols = useMemo(() => {
@@ -651,7 +659,16 @@ export default function Home() {
 
                 {/* Live Chart Component */}
                 <div className="wd-canvas-mount">
-                  <Chart sym={sym} tf={tf} type={chartType} ind={ind} tool={tool} trade={false} />
+                  <Chart
+                    sym={sym}
+                    tf={tf}
+                    type={chartType}
+                    ind={ind}
+                    tool={tool}
+                    trade={false}
+                    showLegend={false}
+                    onBarHover={setHoverBar}
+                  />
                 </div>
 
                 {/* Bottom Range & IST Clock Strip */}
