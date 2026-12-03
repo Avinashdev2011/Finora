@@ -648,6 +648,31 @@ export function atr(candles, period = 14) {
   return sma(trs, period);
 }
 
+/* Stochastic Oscillator (%K / %D) */
+export function stoch(candles, kPeriod = 14, dPeriod = 3) {
+  if (!candles || candles.length < kPeriod) {
+    const n = candles ? candles.length : 0;
+    return { k: Array(n).fill(null), d: Array(n).fill(null) };
+  }
+  const k = Array(candles.length).fill(null);
+  for (let i = kPeriod - 1; i < candles.length; i++) {
+    let hi = -Infinity, lo = Infinity;
+    for (let j = i - kPeriod + 1; j <= i; j++) {
+      if (candles[j].h > hi) hi = candles[j].h;
+      if (candles[j].l < lo) lo = candles[j].l;
+    }
+    const span = hi - lo;
+    k[i] = span > 0 ? ((candles[i].c - lo) / span) * 100 : 50;
+  }
+  const d = Array(candles.length).fill(null);
+  for (let i = kPeriod - 1 + dPeriod - 1; i < candles.length; i++) {
+    let sum = 0;
+    for (let j = i - dPeriod + 1; j <= i; j++) sum += k[j] ?? 50;
+    d[i] = sum / dPeriod;
+  }
+  return { k, d };
+}
+
 /* Supertrend indicator (Trend line & direction) */
 export function supertrend(candles, period = 10, multiplier = 3) {
   const atrs = atr(candles, period);

@@ -9,6 +9,7 @@ import { M, META, TF, angelFeed, seriesSource } from '../lib/market.js';
 import { fmt, inr } from '../lib/util.js';
 import Chart from '../components/Chart.jsx';
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
+import IndicatorsModal from '../components/IndicatorsModal.jsx';
 import Ticket from '../components/Ticket.jsx';
 import { Chg, SymbolPicker, Pills } from '../components/ui.jsx';
 import { PositionsTable, OrdersTable, TradesTable, HoldingsTable } from '../components/tables.jsx';
@@ -47,7 +48,7 @@ export default function Charts() {
   const [tool, setTool] = useState('cursor');
   const [ind, setInd] = useState(() => {
     try {
-      const s = localStorage.getItem('finora.chart.ind');
+      const s = localStorage.getItem('finora.chart.ind.v2');
       return s ? JSON.parse(s) : { vol: true };
     } catch (e) {
       return { vol: true };
@@ -82,7 +83,7 @@ export default function Charts() {
   const toggleInd = (k) => {
     const next = { ...ind, [k]: !ind[k] };
     setInd(next);
-    try { localStorage.setItem('finora.chart.ind', JSON.stringify(next)); } catch (e) {}
+    try { localStorage.setItem('finora.chart.ind.v2', JSON.stringify(next)); } catch (e) {}
   };
 
   const m = M[sym] || { ltp: 0, prev: 0 };
@@ -151,27 +152,21 @@ export default function Charts() {
           <button title="Quad 4 Charts" aria-pressed={layout === '4'} onClick={() => setLayout('4')}>4x</button>
         </div>
 
-        {/* Technical Indicators Dropdown */}
-        <div className="menuwrap">
-          <button className="btn sm" onClick={() => setMenu(!menu)} aria-expanded={menu}>
-            <FiLayers /> Indicators <FiChevronDown />
-          </button>
-          {menu && (
-            <div className="menu" onMouseLeave={() => setMenu(false)} style={{ minWidth: 240, padding: 8 }}>
-              <div className="mut sm" style={{ marginBottom: 6, fontWeight: 600 }}>Active Indicators</div>
-              {IND.map(([k, n]) => (
-                <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 6px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={!!ind[k]}
-                    onChange={() => toggleInd(k)}
-                  />
-                  <span>{n}</span>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* Technical Indicators Modal Trigger */}
+        <button className="btn sm" onClick={() => setMenu(true)} aria-expanded={menu}>
+          <FiLayers /> Indicators
+        </button>
+        <IndicatorsModal
+          open={menu}
+          onClose={() => setMenu(false)}
+          ind={ind}
+          onToggle={toggleInd}
+          onReset={() => {
+            const clean = { vol: true };
+            setInd(clean);
+            try { localStorage.setItem('finora.chart.ind.v2', JSON.stringify(clean)); } catch (e) {}
+          }}
+        />
 
         <button className="btn sm" onClick={() => go('/stock/' + sym)}>Details</button>
       </div>

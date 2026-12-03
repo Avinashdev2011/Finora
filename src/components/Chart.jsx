@@ -15,7 +15,7 @@ import {
   FiTrendingUp, FiTrendingDown, FiZap, FiBell, FiCopy, FiTrash2, FiBarChart2
 } from 'react-icons/fi';
 import {
-  M, META, agg, TF, ema, sma, rsi, macd, boll, heikinAshi, vwap, supertrend,
+  M, META, agg, TF, ema, sma, rsi, macd, boll, heikinAshi, vwap, supertrend, atr, stoch,
   chg, chgp, focusSymbol, seriesState
 } from '../lib/market.js';
 import { subscribe, getS, inst, mutate, notify } from '../lib/engine.js';
@@ -27,6 +27,7 @@ import {
 } from '../lib/chartDraw.js';
 
 const DRAW = new Map();
+const REDO = new Map();
 const CHART_REG = new Map();
 const DRAW_LISTENERS = new Set();
 const drawPrefs = { magnet: false, stayInMode: false, locked: false, hidden: false };
@@ -55,13 +56,39 @@ export const zoomChart = (sym, factor = 0.72) => {
   const half = Math.max(8, ((range.to - range.from) / 2) * factor);
   ts.setVisibleLogicalRange({ from: mid - half, to: mid + half });
 };
+export const canUndo = (s) => (DRAW.get(s)?.length || 0) > 0;
+export const canRedo = (s) => (REDO.get(s)?.length || 0) > 0;
+export const commitDrawing = (s, item) => {
+  const arr = DRAW.get(s) || [];
+  arr.push(item);
+  DRAW.set(s, arr);
+  REDO.set(s, []);
+  notifyDraw();
+};
 export const clearDrawings = (s) => {
+  const prev = DRAW.get(s) || [];
+  if (prev.length) REDO.set(s, [...prev]);
   DRAW.set(s, []);
   notifyDraw();
 };
 export const undoDrawing = (s) => {
   const arr = DRAW.get(s);
-  if (arr && arr.length) arr.pop();
+  if (arr && arr.length) {
+    const popped = arr.pop();
+    const r = REDO.get(s) || [];
+    r.push(popped);
+    REDO.set(s, r);
+  }
+  notifyDraw();
+};
+export const redoDrawing = (s) => {
+  const r = REDO.get(s);
+  if (r && r.length) {
+    const item = r.pop();
+    const arr = DRAW.get(s) || [];
+    arr.push(item);
+    DRAW.set(s, arr);
+  }
   notifyDraw();
 };
 
@@ -402,14 +429,16 @@ export default function Chart({
     volSeriesRef.current = volSeries;
 
     // Overlay Indicator Series
-    const emaSeries = ind.ema ? chart.addSeries(LineSeries, { color: '#3B82F6', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
-    const smaSeries = ind.sma ? chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
+    const ema9Series = ind.ema9 ? chart.addSeries(LineSeries, { color: '#22C55E', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }) : null;
+    const emaSeries = ind.ema ? chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
+    const smaSeries = ind.sma ? chart.addSeries(LineSeries, { color: '#06B6D4', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
+    const sma200Series = ind.sma200 ? chart.addSeries(LineSeries, { color: '#EF4444', lineWidth: 1.7, priceLineVisible: false, lastValueVisible: false }) : null;
     const vwapSeries = ind.vwap ? chart.addSeries(LineSeries, { color: '#A855F7', lineWidth: 1.7, priceLineVisible: false, lastValueVisible: false }) : null;
     const bbUpSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#6366F1', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }) : null;
     const bbLoSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#6366F1', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }) : null;
     const stSeries = ind.st ? chart.addSeries(LineSeries, { lineWidth: 2, priceLineVisible: false, lastValueVisible: false }) : null;
 
-    // Sub-pane Indicator Series (RSI & MACD)
+    // Sub-pane Indicator Series (RSI, MACD, Stochastic, ATR)
     let nextPane = 1;
     const rsiSeries = ind.rsi ? chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.5, priceLineVisible: false }, nextPane++) : null;
     let macdHist = null, macdLine = null, macdSig = null;
@@ -419,6 +448,13 @@ export default function Chart({
       macdLine = chart.addSeries(LineSeries, { color: '#3B82F6', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
       macdSig = chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
     }
+    let stochK = null, stochD = null;
+    if (ind.stoch) {
+      const sPane = nextPane++;
+      stochK = chart.addSeries(LineSeries, { color: '#089981', lineWidth: 1.4, priceLineVisible: false }, sPane);
+      stochD = chart.addSeries(LineSeries, { color: '#F23645', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, sPane);
+    }
+    const atrSeries = ind.atr ? chart.addSeries(LineSeries, { color: '#A855F7', lineWidth: 1.5, priceLineVisible: false }, nextPane++) : null;
 
     const loadAllData = (fit = false) => {
       const raw = agg(sym, TF[tf] || 5);
@@ -466,8 +502,10 @@ export default function Chart({
         }
 
         const toLine = (arr) => bars.map((b, i) => (arr[i] != null ? { time: b.time, value: +arr[i] } : null)).filter(Boolean);
+        if (ema9Series) ema9Series.setData(toLine(ema(closes, 9)));
         if (emaSeries) emaSeries.setData(toLine(ema(closes, 20)));
         if (smaSeries) smaSeries.setData(toLine(sma(closes, 50)));
+        if (sma200Series) sma200Series.setData(toLine(sma(closes, 200)));
         if (vwapSeries) vwapSeries.setData(toLine(vwap(rawLike)));
         if (bbUpSeries && bbLoSeries) {
           const b = boll(closes);
@@ -493,6 +531,12 @@ export default function Chart({
           macdLine.setData(bars.map((b, i) => ({ time: b.time, value: +mc.m[i] })));
           macdSig.setData(bars.map((b, i) => ({ time: b.time, value: +mc.s[i] })));
         }
+        if (stochK && stochD) {
+          const sk = stoch(rawLike);
+          stochK.setData(toLine(sk.k));
+          stochD.setData(toLine(sk.d));
+        }
+        if (atrSeries) atrSeries.setData(toLine(atr(rawLike, 14)));
 
         if (fit) chart.timeScale().fitContent();
       } else {
@@ -590,7 +634,7 @@ export default function Chart({
       volSeriesRef.current = null;
       priceLinesRef.current = [];
     };
-  }, [sym, tf, type, compact, chartTheme, ind.ema, ind.sma, ind.vwap, ind.bb, ind.st, ind.vol, ind.rsi, ind.macd]);
+  }, [sym, tf, type, compact, chartTheme, ind.ema9, ind.ema, ind.sma, ind.sma200, ind.vwap, ind.bb, ind.st, ind.vol, ind.rsi, ind.macd, ind.stoch, ind.atr]);
 
   // Interactive Drawing Pointer Handlers
   const getRelPos = (e) => {
@@ -644,9 +688,9 @@ export default function Chart({
       if (tool === 'note' || tool === 'callout') {
         const txt = window.prompt('Chart annotation text:', tool === 'callout' ? 'Breakout' : 'Key Level');
         if (!txt) return;
-        list.push({ k: tool, a: pt, text: txt });
+        commitDrawing(sym, { k: tool, a: pt, text: txt });
       } else {
-        list.push({ k: tool, a: pt });
+        commitDrawing(sym, { k: tool, a: pt });
       }
       renderOverlay();
       finishToolIfSingle();
@@ -660,7 +704,7 @@ export default function Chart({
       } else {
         pendDrawRef.current.pts.push(pt);
         if (pendDrawRef.current.pts.length >= multiMax) {
-          list.push({ k: tool, pts: pendDrawRef.current.pts });
+          commitDrawing(sym, { k: tool, pts: pendDrawRef.current.pts });
           pendDrawRef.current = null;
           pointerPosRef.current = null;
           finishToolIfSingle();
@@ -677,7 +721,7 @@ export default function Chart({
       renderOverlay();
     } else {
       if (tool !== 'measure') {
-        list.push({ k: tool, a: pendDrawRef.current, b: pt });
+        commitDrawing(sym, { k: tool, a: pendDrawRef.current, b: pt });
       }
       pendDrawRef.current = null;
       pointerPosRef.current = null;
@@ -703,9 +747,7 @@ export default function Chart({
   const handleDrawUp = () => {
     if (!brushRef.current) return;
     if (brushRef.current.pts.length > 1) {
-      const list = DRAW.get(sym) || [];
-      list.push(brushRef.current);
-      DRAW.set(sym, list);
+      commitDrawing(sym, brushRef.current);
     }
     brushRef.current = null;
     renderOverlay();

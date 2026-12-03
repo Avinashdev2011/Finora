@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import {
   FiCrosshair, FiTrendingUp, FiGrid, FiEdit2, FiType, FiSmile,
   FiZoomIn, FiTrash2, FiLock, FiUnlock, FiEye, FiEyeOff,
-  FiCompass, FiChevronRight, FiSliders, FiCornerUpLeft
+  FiCompass, FiChevronRight, FiSliders, FiCornerUpLeft, FiCornerUpRight
 } from 'react-icons/fi';
 import {
-  clearDrawings, undoDrawing, zoomChart,
+  clearDrawings, undoDrawing, redoDrawing, canUndo, canRedo, zoomChart,
   getDrawPrefs, setDrawPrefs, subscribeDraw
 } from './Chart.jsx';
 
@@ -266,13 +266,17 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
   const [openGroup, setOpenGroup] = useState(null);
   const [groupChoice, setGroupChoice] = useState({});
   const [prefs, setPrefsState] = useState(() => getDrawPrefs());
+  const [, setDrawVer] = useState(0);
   const railRef = useRef(null);
 
   useEffect(() => {
-    return subscribeDraw(() => setPrefsState(getDrawPrefs()));
+    return subscribeDraw(() => {
+      setPrefsState(getDrawPrefs());
+      setDrawVer((v) => v + 1);
+    });
   }, []);
 
-  // Dismiss flyout on outside click or Escape; map TradingView Alt shortcuts
+  // Dismiss flyout on outside click or Escape; map TradingView Alt & Ctrl+Z/Y shortcuts
   useEffect(() => {
     const onDown = (e) => {
       if (railRef.current && !railRef.current.contains(e.target)) {
@@ -281,6 +285,18 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
     };
     const onKey = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (!getDrawPrefs().locked) {
+          e.shiftKey ? redoDrawing(sym) : undoDrawing(sym);
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        if (!getDrawPrefs().locked) redoDrawing(sym);
+        return;
+      }
       if (e.key === 'Escape') {
         setOpenGroup(null);
         setTool('cursor');
@@ -302,7 +318,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('keydown', onKey);
     };
-  }, [setTool]);
+  }, [setTool, sym]);
 
   const pickTool = (groupId, toolId) => {
     setGroupChoice((prev) => ({ ...prev, [groupId]: toolId }));
@@ -427,12 +443,13 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
 
       <div className="wd-draw-sep" />
 
-      {/* Undo & Clear */}
+      {/* Undo, Redo & Clear */}
       <button
         type="button"
         className="wd-draw-btn"
+        disabled={prefs.locked || !canUndo(sym)}
         onClick={() => { if (!prefs.locked) undoDrawing(sym); }}
-        title="Undo Last Drawing"
+        title="Undo Last Drawing (Ctrl + Z)"
         aria-label="Undo Last Drawing"
       >
         <FiCornerUpLeft size={14} />
@@ -440,6 +457,17 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
       <button
         type="button"
         className="wd-draw-btn"
+        disabled={prefs.locked || !canRedo(sym)}
+        onClick={() => { if (!prefs.locked) redoDrawing(sym); }}
+        title="Redo Drawing (Ctrl + Y)"
+        aria-label="Redo Drawing"
+      >
+        <FiCornerUpRight size={14} />
+      </button>
+      <button
+        type="button"
+        className="wd-draw-btn"
+        disabled={prefs.locked || !canUndo(sym)}
         onClick={() => { if (!prefs.locked) clearDrawings(sym); }}
         title="Remove All Drawings"
         aria-label="Remove All Drawings"

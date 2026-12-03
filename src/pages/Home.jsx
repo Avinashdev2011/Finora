@@ -4,7 +4,7 @@ import {
   FiActivity, FiBarChart2, FiLayers, FiZap, FiMaximize2, FiMinimize2,
   FiCrosshair, FiTrendingUp, FiMinus, FiSquare, FiTrash2, FiCornerUpLeft,
   FiGrid, FiCamera, FiSettings, FiList, FiBriefcase, FiMoreHorizontal,
-  FiBookmark, FiLock, FiUnlock, FiCompass, FiEdit2, FiAlertOctagon
+  FiBookmark, FiLock, FiUnlock, FiCompass, FiEdit2, FiAlertOctagon, FiCornerUpRight
 } from 'react-icons/fi';
 import {
   useLive, getS, equity, dayPnl, available, unreal, blocked,
@@ -15,8 +15,11 @@ import { M, META, UNIVERSE, TF, chg, chgp, agg } from '../lib/market.js';
 import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
 import { openTicket } from '../lib/ui.js';
 import { go } from '../lib/router.jsx';
-import Chart, { clearDrawings, undoDrawing, zoomChart } from '../components/Chart.jsx';
+import Chart, {
+  clearDrawings, undoDrawing, redoDrawing, canUndo, canRedo, subscribeDraw, zoomChart
+} from '../components/Chart.jsx';
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
+import IndicatorsModal, { INDICATOR_CATALOG } from '../components/IndicatorsModal.jsx';
 
 const WL_TABS = [
   { id: 'mywatchlist', label: 'My List' },
@@ -83,6 +86,9 @@ export default function Home() {
   const [rangeBtn, setRangeBtn] = useState('5D');
   const [clock, setClock] = useState('');
   const [hoverBar, setHoverBar] = useState(null);
+  const [, setDrawVer] = useState(0);
+
+  useEffect(() => subscribeDraw(() => setDrawVer((v) => v + 1)), []);
 
   // Overview / Option Chain states
   const [moverTab, setMoverTab] = useState('gainers');
@@ -509,30 +515,14 @@ export default function Home() {
 
               <span className="wd-tb-sep" />
 
-              {/* fx Indicators Dropdown */}
-              <div className="to-rel">
-                <button
-                  className={'wd-tb-btn ' + (indOpen ? 'active' : '')}
-                  onClick={() => setIndOpen(!indOpen)}
-                >
-                  <FiActivity size={13} /> <span>Indicators</span> <FiChevronDown size={12} />
-                </button>
-                {indOpen && (
-                  <div className="to-popover wd-ind-pop">
-                    <div className="to-pop-title">Technical Indicators</div>
-                    {INDICATORS.map(([k, lbl]) => (
-                      <label key={k} className="wd-ind-row">
-                        <input
-                          type="checkbox"
-                          checked={!!ind[k]}
-                          onChange={() => setInd((p) => ({ ...p, [k]: !p[k] }))}
-                        />
-                        <span>{lbl}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {/* fx Indicators Modal Trigger */}
+              <button
+                className={'wd-tb-btn ' + (indOpen ? 'active' : '')}
+                onClick={() => setIndOpen(true)}
+                title="Open Indicators, Metrics & Strategies"
+              >
+                <FiActivity size={13} /> <span>Indicators</span>
+              </button>
 
               <button
                 className="wd-tb-btn"
@@ -559,10 +549,31 @@ export default function Home() {
 
               <span className="wd-tb-sep" />
 
-              <button className="wd-tb-btn" onClick={() => undoDrawing(sym)} title="Undo Drawing">
+              <button
+                className="wd-tb-btn"
+                disabled={!canUndo(sym)}
+                onClick={() => undoDrawing(sym)}
+                title="Undo Drawing (Ctrl + Z)"
+                aria-label="Undo Drawing"
+              >
                 <FiCornerUpLeft size={13} />
               </button>
-              <button className="wd-tb-btn" onClick={() => clearDrawings(sym)} title="Clear All Drawings">
+              <button
+                className="wd-tb-btn"
+                disabled={!canRedo(sym)}
+                onClick={() => redoDrawing(sym)}
+                title="Redo Drawing (Ctrl + Y)"
+                aria-label="Redo Drawing"
+              >
+                <FiCornerUpRight size={13} />
+              </button>
+              <button
+                className="wd-tb-btn"
+                disabled={!canUndo(sym)}
+                onClick={() => clearDrawings(sym)}
+                title="Clear All Drawings"
+                aria-label="Clear All Drawings"
+              >
                 <FiTrash2 size={13} />
               </button>
 
@@ -611,7 +622,7 @@ export default function Home() {
                     </span>
                   </div>
 
-                  {/* Floating BUY / Qty / SELL Ticket Pill (Matches Reference Screenshot) */}
+                  {/* Floating BUY / Qty / SELL Ticket Pill */}
                   <div className="wd-quick-pill">
                     <button
                       className="wd-qp-buy"
@@ -640,7 +651,33 @@ export default function Home() {
                       <span className="wd-qp-px mono">@{fmt(sellPrice)}</span>
                     </button>
                   </div>
+
+                  {/* Clean TradingView-style Active Indicators Status Line */}
+                  {INDICATOR_CATALOG.some((it) => it.id !== 'vol' && ind[it.id]) && (
+                    <div className="tv-hud-ind-list">
+                      {INDICATOR_CATALOG.filter((it) => it.id !== 'vol' && ind[it.id]).map((it) => (
+                        <button
+                          key={it.id}
+                          type="button"
+                          className="tv-hud-ind-item"
+                          onClick={() => setInd((p) => ({ ...p, [it.id]: false }))}
+                          title={`Click to remove ${it.full}`}
+                        >
+                          <span>{it.name}</span>
+                          <FiX size={11} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
+
+                <IndicatorsModal
+                  open={indOpen}
+                  onClose={() => setIndOpen(false)}
+                  ind={ind}
+                  onToggle={(k) => setInd((p) => ({ ...p, [k]: !p[k] }))}
+                  onReset={() => setInd({ vol: true })}
+                />
 
                 {/* Live Chart Component */}
                 <div className="wd-canvas-mount">
