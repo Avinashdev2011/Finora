@@ -48,9 +48,9 @@ export default function Charts() {
   const [ind, setInd] = useState(() => {
     try {
       const s = localStorage.getItem('finora.chart.ind');
-      return s ? JSON.parse(s) : { ema: true, vol: true };
+      return s ? JSON.parse(s) : { vol: true };
     } catch (e) {
-      return { ema: true, vol: true };
+      return { vol: true };
     }
   });
 

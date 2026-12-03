@@ -327,13 +327,13 @@ export default function Shell({ children, fill }) {
             </Link>
             <Link
               to="/dashboard?view=overview"
-              className="to-nav-link"
+              className={'to-nav-link ' + ((typeof location !== 'undefined' && location.hash.includes('view=overview')) ? 'active' : '')}
             >
               Markets
             </Link>
             <Link
               to="/dashboard"
-              className={'to-nav-link ' + (isActive(path, '/dashboard') ? 'active' : '')}
+              className={'to-nav-link ' + (isActive(path, '/dashboard') && !(typeof location !== 'undefined' && (location.hash.includes('view=overview') || location.hash.includes('dock=positions'))) ? 'active' : '')}
             >
               TradeOne
             </Link>
@@ -351,7 +351,7 @@ export default function Shell({ children, fill }) {
             </Link>
             <Link
               to="/dashboard?dock=positions"
-              className="to-nav-link"
+              className={'to-nav-link ' + ((typeof location !== 'undefined' && location.hash.includes('dock=positions')) ? 'active' : '')}
             >
               Positions{posCount > 0 ? ` (${posCount})` : ''}
             </Link>

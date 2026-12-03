@@ -15,7 +15,7 @@ import { M, META, UNIVERSE, TF, chg, chgp, agg } from '../lib/market.js';
 import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
 import { openTicket } from '../lib/ui.js';
 import { go } from '../lib/router.jsx';
-import Chart, { clearDrawings, undoDrawing } from '../components/Chart.jsx';
+import Chart, { clearDrawings, undoDrawing, zoomChart } from '../components/Chart.jsx';
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
 
 const WL_TABS = [
@@ -75,7 +75,7 @@ export default function Home() {
   const [chartType, setChartType] = useState('candle'); // 'candle' | 'heikin' | 'line' | 'area'
   const [tool, setTool] = useState('cursor');
   const [indOpen, setIndOpen] = useState(false);
-  const [ind, setInd] = useState({ ema: true, vol: true });
+  const [ind, setInd] = useState({ vol: true });
   const [instantOrders, setInstantOrders] = useState(true);
   const [scalperMode, setScalperMode] = useState(false);
   const [quickQty, setQuickQty] = useState(1);
@@ -94,7 +94,13 @@ export default function Home() {
       try {
         const hash = window.location.hash || '';
         const qIdx = hash.indexOf('?');
-        if (qIdx === -1) return;
+        if (qIdx === -1) {
+          if (hash === '#/dashboard' || hash === '#dashboard') {
+            setCenterTab('chart');
+            setRightDock(null);
+          }
+          return;
+        }
         const sp = new URLSearchParams(hash.slice(qIdx));
         const qSym = sp.get('sym');
         if (qSym && M[qSym]) {
@@ -678,7 +684,14 @@ export default function Home() {
                     <span className="wd-strip-sep">|</span>
                     <span>%</span>
                     <span>log</span>
-                    <span className="wd-auto-tag">auto</span>
+                    <button
+                      type="button"
+                      className="wd-range-btn active"
+                      onClick={() => zoomChart(sym, 'fit')}
+                      title="Auto Fit Chart Scale"
+                    >
+                      auto
+                    </button>
                   </div>
                 </div>
               </div>

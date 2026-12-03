@@ -264,7 +264,7 @@ export default function Scalper() {
               </div>
             </div>
             <div style={{ flex: 1, position: 'relative' }}>
-              <Chart sym={sym} tf={tf} type="candle" ind={{ vol: true, ema: true }} tool="cursor" trade={false} />
+              <Chart sym={sym} tf={tf} type="candle" ind={{ vol: true }} tool="cursor" trade={false} />
             </div>
           </div>
 
