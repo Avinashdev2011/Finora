@@ -125,6 +125,106 @@ function buildAscBars(raw) {
   return out;
 }
 
+function getBarStep(bars, tfSec = 300) {
+  if (!bars || bars.length < 2) return tfSec;
+  const span = bars[bars.length - 1].time - bars[0].time;
+  const avg = span / (bars.length - 1);
+  return avg > 0 ? avg : tfSec;
+}
+
+function timeToContinuousX(ts, bars, t, tfSec = 300) {
+  if (!ts || t == null) return null;
+  const exact = ts.timeToCoordinate(t);
+  if (exact != null) return exact;
+  if (!bars || !bars.length) return null;
+  const step = getBarStep(bars, tfSec);
+  let logical;
+  const n = bars.length;
+  if (t <= bars[0].time) {
+    logical = (t - bars[0].time) / step;
+  } else if (t >= bars[n - 1].time) {
+    logical = (n - 1) + (t - bars[n - 1].time) / step;
+  } else {
+    let lo = 0, hi = n - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (bars[mid].time <= t) lo = mid;
+      else hi = mid;
+    }
+    const dt = bars[hi].time - bars[lo].time;
+    logical = dt > 0 ? lo + (t - bars[lo].time) / dt : lo;
+  }
+  const c = ts.logicalToCoordinate(logical);
+  if (c != null) return c;
+  if (n >= 2) {
+    const x0 = ts.timeToCoordinate(bars[0].time);
+    const x1 = ts.timeToCoordinate(bars[n - 1].time);
+    if (x0 != null && x1 != null && x1 !== x0) {
+      return x0 + ((t - bars[0].time) / (bars[n - 1].time - bars[0].time)) * (x1 - x0);
+    }
+  }
+  return null;
+}
+
+function xToContinuousT(ts, bars, x, tfSec = 300) {
+  if (!ts || x == null) return null;
+  if (bars && bars.length >= 2) {
+    const logical = ts.coordinateToLogical(x);
+    if (logical != null && Number.isFinite(logical)) {
+      const n = bars.length;
+      const step = getBarStep(bars, tfSec);
+      if (logical <= 0) return Math.round(bars[0].time + logical * step);
+      if (logical >= n - 1) return Math.round(bars[n - 1].time + (logical - (n - 1)) * step);
+      const i = Math.floor(logical);
+      const frac = logical - i;
+      return Math.round(bars[i].time + frac * (bars[i + 1].time - bars[i].time));
+    }
+  }
+  const exact = ts.coordinateToTime(x);
+  if (exact != null) return exact;
+  if (bars && bars.length >= 2) {
+    const x0 = ts.timeToCoordinate(bars[0].time);
+    const x1 = ts.timeToCoordinate(bars[bars.length - 1].time);
+    if (x0 != null && x1 != null && x1 !== x0) {
+      const frac = (x - x0) / (x1 - x0);
+      return Math.round(bars[0].time + frac * (bars[bars.length - 1].time - bars[0].time));
+    }
+  }
+  return null;
+}
+
+function syncChartPaneSizes(chart, host, activeIds, paneHeights) {
+  if (!chart || !host || !activeIds || !activeIds.length) return;
+  try {
+    const panes = chart.panes();
+    if (!panes || panes.length <= 1) return;
+    const totalH = Math.max(280, (host.clientHeight || 560) - 34);
+    const desiredSubs = activeIds.map((pid) => {
+      const v = paneHeights && paneHeights[pid];
+      return Number.isFinite(v) && v >= 55 ? v : 115;
+    });
+    const rawSum = desiredSubs.reduce((a, b) => a + b, 0);
+    const maxSubBudget = Math.max(120, Math.floor(totalH * 0.62));
+    const scale = rawSum > maxSubBudget ? maxSubBudget / rawSum : 1;
+    const finalSubs = desiredSubs.map((h) => Math.max(60, Math.round(h * scale)));
+    const mainH = Math.max(160, totalH - finalSubs.reduce((a, b) => a + b, 0));
+
+    if (typeof panes[0].setStretchFactor === 'function') {
+      panes[0].setStretchFactor(mainH);
+      finalSubs.forEach((h, idx) => {
+        const p = panes[idx + 1];
+        if (p && typeof p.setStretchFactor === 'function') p.setStretchFactor(h);
+      });
+    } else {
+      panes[0].setHeight(mainH);
+      finalSubs.forEach((h, idx) => {
+        const p = panes[idx + 1];
+        if (p) p.setHeight(h);
+      });
+    }
+  } catch (e) {}
+}
+
 export default function Chart({
   sym,
   tf = '5m',
@@ -135,7 +235,9 @@ export default function Chart({
   showLegend = true,
   onBarHover = null,
   onToolDone = null,
+  onIndValues = null,
   paneOrder = ['rsi', 'macd', 'stoch', 'atr'],
+  paneHeights = {},
 }) {
   const hostRef = useRef(null);
   const drawCvRef = useRef(null);
@@ -152,9 +254,10 @@ export default function Chart({
   const dragDrawRef = useRef(null);
   const lastSigRef = useRef('');
   const lastLegendRef = useRef('');
+  const lastIndStrRef = useRef('');
 
-  const propsRef = useRef({ sym, tf, type, ind, tool, compact, onBarHover, onToolDone });
-  propsRef.current = { sym, tf, type, ind, tool, compact, onBarHover, onToolDone };
+  const propsRef = useRef({ sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, paneOrder, paneHeights });
+  propsRef.current = { sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, paneOrder, paneHeights };
 
   const [lg, setLg] = useState(null);
   const [emptyState, setEmptyState] = useState('loading');
@@ -221,8 +324,9 @@ export default function Chart({
     const ts = chart.timeScale();
     const curSym = propsRef.current.sym;
     const bars = barsRef.current;
+    const tfSec = TF[propsRef.current.tf] || 5;
     const env = {
-      toX: (t) => ts.timeToCoordinate(t),
+      toX: (t) => timeToContinuousX(ts, bars, t, tfSec),
       toY: (p) => series.priceToCoordinate(p),
       W,
       H,
@@ -250,7 +354,7 @@ export default function Chart({
     const pend = pendDrawRef.current;
     const ptr = pointerPosRef.current;
     if (pend && ptr) {
-      const t2 = ts.coordinateToTime(ptr.x);
+      const t2 = xToContinuousT(ts, bars, ptr.x, tfSec);
       const p2 = series.coordinateToPrice(ptr.y);
       if (t2 != null && p2 != null) {
         if (Array.isArray(pend.pts)) {
@@ -323,8 +427,8 @@ export default function Chart({
         fontFamily: "'JetBrains Mono', Inter, system-ui, sans-serif",
         fontSize: 11,
         panes: {
-          separatorColor: borderCol,
-          separatorHoverColor: 'rgba(59, 130, 246, 0.4)',
+          separatorColor: isDark ? 'rgba(148, 163, 184, 0.26)' : 'rgba(15, 23, 42, 0.22)',
+          separatorHoverColor: '#3B82F6',
           enableResize: true,
         },
       },
@@ -437,35 +541,49 @@ export default function Chart({
     volSeriesRef.current = volSeries;
 
     // Overlay Indicator Series
-    const ema9Series = ind.ema9 ? chart.addSeries(LineSeries, { color: '#22C55E', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }) : null;
+    const ema9Series = ind.ema9 ? chart.addSeries(LineSeries, { color: '#22C55E', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
     const emaSeries = ind.ema ? chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
     const smaSeries = ind.sma ? chart.addSeries(LineSeries, { color: '#06B6D4', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
-    const sma200Series = ind.sma200 ? chart.addSeries(LineSeries, { color: '#EF4444', lineWidth: 1.7, priceLineVisible: false, lastValueVisible: false }) : null;
+    const sma200Series = ind.sma200 ? chart.addSeries(LineSeries, { color: '#EF4444', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false }) : null;
     const vwapSeries = ind.vwap ? chart.addSeries(LineSeries, { color: '#A855F7', lineWidth: 1.7, priceLineVisible: false, lastValueVisible: false }) : null;
-    const bbUpSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#6366F1', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }) : null;
-    const bbLoSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#6366F1', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }) : null;
+    const bbUpSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#2962FF', lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false }) : null;
+    const bbMidSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#FF6D00', lineWidth: 1.2, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false }) : null;
+    const bbLoSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#2962FF', lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false }) : null;
     const stSeries = ind.st ? chart.addSeries(LineSeries, { lineWidth: 2, priceLineVisible: false, lastValueVisible: false }) : null;
 
     // Sub-pane Indicator Series arranged cleanly according to user's paneOrder
     let nextPane = 1;
     let rsiSeries = null, macdHist = null, macdLine = null, macdSig = null, stochK = null, stochD = null, atrSeries = null;
-    const orderKey = (paneOrder || ['rsi', 'macd', 'stoch', 'atr']).join(',');
+    const activePaneIds = [];
     (paneOrder || ['rsi', 'macd', 'stoch', 'atr']).forEach((id) => {
       if (id === 'rsi' && ind.rsi) {
-        rsiSeries = chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.5, priceLineVisible: false }, nextPane++);
+        const rPane = nextPane++;
+        activePaneIds.push('rsi');
+        rsiSeries = chart.addSeries(LineSeries, { color: '#A855F7', lineWidth: 1.6, priceLineVisible: false }, rPane);
+        rsiSeries.createPriceLine({ price: 70, color: 'rgba(242, 54, 69, 0.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '70' });
+        rsiSeries.createPriceLine({ price: 50, color: 'rgba(148, 163, 184, 0.32)', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
+        rsiSeries.createPriceLine({ price: 30, color: 'rgba(8, 153, 129, 0.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '30' });
       } else if (id === 'macd' && ind.macd) {
         const mPane = nextPane++;
+        activePaneIds.push('macd');
         macdHist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, mPane);
-        macdLine = chart.addSeries(LineSeries, { color: '#3B82F6', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
-        macdSig = chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
+        macdLine = chart.addSeries(LineSeries, { color: '#2962FF', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }, mPane);
+        macdSig = chart.addSeries(LineSeries, { color: '#FF6D00', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
+        macdLine.createPriceLine({ price: 0, color: 'rgba(148, 163, 184, 0.45)', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
       } else if (id === 'stoch' && ind.stoch) {
         const sPane = nextPane++;
-        stochK = chart.addSeries(LineSeries, { color: '#089981', lineWidth: 1.4, priceLineVisible: false }, sPane);
-        stochD = chart.addSeries(LineSeries, { color: '#F23645', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, sPane);
+        activePaneIds.push('stoch');
+        stochK = chart.addSeries(LineSeries, { color: '#2962FF', lineWidth: 1.5, priceLineVisible: false }, sPane);
+        stochD = chart.addSeries(LineSeries, { color: '#FF6D00', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, sPane);
+        stochK.createPriceLine({ price: 80, color: 'rgba(242, 54, 69, 0.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '80' });
+        stochK.createPriceLine({ price: 20, color: 'rgba(8, 153, 129, 0.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '20' });
       } else if (id === 'atr' && ind.atr) {
-        atrSeries = chart.addSeries(LineSeries, { color: '#A855F7', lineWidth: 1.5, priceLineVisible: false }, nextPane++);
+        activePaneIds.push('atr');
+        atrSeries = chart.addSeries(LineSeries, { color: '#06B6D4', lineWidth: 1.6, priceLineVisible: false }, nextPane++);
       }
     });
+
+    const applyPaneHeights = () => syncChartPaneSizes(chart, host, activePaneIds, propsRef.current.paneHeights);
 
     const loadAllData = (fit = false) => {
       const raw = agg(sym, TF[tf] || 5);
@@ -492,6 +610,8 @@ export default function Chart({
       barsRef.current = bars;
       const closes = bars.map((b) => b.close);
       const rawLike = bars.map((b) => ({ t: b.time * 1000, o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume }));
+      const lastBar = bars[bars.length - 1];
+      const nIdx = bars.length - 1;
 
       const sig = `${sym}|${tf}|${type}|${bars.length}|${bars[0].time}`;
       const isNewDataset = sig !== lastSigRef.current;
@@ -503,7 +623,6 @@ export default function Chart({
         } else {
           mainSeries.setData(bars);
         }
-
         if (volSeries) {
           volSeries.setData(bars.map((b) => ({
             time: b.time,
@@ -511,29 +630,87 @@ export default function Chart({
             color: b.close >= b.open ? 'rgba(8, 153, 129, 0.38)' : 'rgba(242, 54, 69, 0.38)',
           })));
         }
-
-        const toLine = (arr) => bars.map((b, i) => (arr[i] != null ? { time: b.time, value: +arr[i] } : null)).filter(Boolean);
-        if (ema9Series) ema9Series.setData(toLine(ema(closes, 9)));
-        if (emaSeries) emaSeries.setData(toLine(ema(closes, 20)));
-        if (smaSeries) smaSeries.setData(toLine(sma(closes, 50)));
-        if (sma200Series) sma200Series.setData(toLine(sma(closes, 200)));
-        if (vwapSeries) vwapSeries.setData(toLine(vwap(rawLike)));
-        if (bbUpSeries && bbLoSeries) {
-          const b = boll(closes);
-          bbUpSeries.setData(toLine(b.up));
-          bbLoSeries.setData(toLine(b.lo));
+      } else {
+        if (type === 'line' || type === 'area') {
+          mainSeries.update({ time: lastBar.time, value: lastBar.close });
+        } else {
+          mainSeries.update(lastBar);
         }
-        if (stSeries) {
-          const stData = supertrend(rawLike);
+        if (volSeries) {
+          volSeries.update({
+            time: lastBar.time,
+            value: lastBar.volume,
+            color: lastBar.close >= lastBar.open ? 'rgba(8, 153, 129, 0.38)' : 'rgba(242, 54, 69, 0.38)',
+          });
+        }
+      }
+
+      // Compute & synchronize all active indicators smoothly on both initial load and live ticks
+      const toLine = (arr) => bars.map((b, i) => (arr[i] != null ? { time: b.time, value: +arr[i] } : null)).filter(Boolean);
+      const updLast = (s, arr) => {
+        if (!s || arr[nIdx] == null) return;
+        if (isNewDataset) s.setData(toLine(arr));
+        else s.update({ time: lastBar.time, value: +arr[nIdx] });
+      };
+      const indVals = {};
+
+      if (ema9Series) {
+        const arr = ema(closes, 9);
+        updLast(ema9Series, arr);
+        if (arr[nIdx] != null) indVals.ema9 = fmt(arr[nIdx], 2);
+      }
+      if (emaSeries) {
+        const arr = ema(closes, 20);
+        updLast(emaSeries, arr);
+        if (arr[nIdx] != null) indVals.ema = fmt(arr[nIdx], 2);
+      }
+      if (smaSeries) {
+        const arr = sma(closes, 50);
+        updLast(smaSeries, arr);
+        if (arr[nIdx] != null) indVals.sma = fmt(arr[nIdx], 2);
+      }
+      if (sma200Series) {
+        const arr = sma(closes, 200);
+        updLast(sma200Series, arr);
+        if (arr[nIdx] != null) indVals.sma200 = fmt(arr[nIdx], 2);
+      }
+      if (vwapSeries) {
+        const arr = vwap(rawLike);
+        updLast(vwapSeries, arr);
+        if (arr[nIdx] != null) indVals.vwap = fmt(arr[nIdx], 2);
+      }
+      if (bbUpSeries && bbMidSeries && bbLoSeries) {
+        const b = boll(closes);
+        updLast(bbUpSeries, b.up);
+        updLast(bbMidSeries, b.mid);
+        updLast(bbLoSeries, b.lo);
+        if (b.mid[nIdx] != null) indVals.bb = `${fmt(b.up[nIdx], 1)} / ${fmt(b.lo[nIdx], 1)}`;
+      }
+      if (stSeries) {
+        const stData = supertrend(rawLike);
+        if (isNewDataset) {
           stSeries.setData(bars.map((b, i) => (stData.line[i] != null ? {
             time: b.time,
             value: +stData.line[i],
             color: stData.dir[i] === 1 ? '#089981' : '#F23645',
           } : null)).filter(Boolean));
+        } else if (stData.line[nIdx] != null) {
+          stSeries.update({
+            time: lastBar.time,
+            value: +stData.line[nIdx],
+            color: stData.dir[nIdx] === 1 ? '#089981' : '#F23645',
+          });
         }
-        if (rsiSeries) rsiSeries.setData(toLine(rsi(closes, 14)));
-        if (macdHist && macdLine && macdSig) {
-          const mc = macd(closes);
+        if (stData.line[nIdx] != null) indVals.st = fmt(stData.line[nIdx], 2);
+      }
+      if (rsiSeries) {
+        const arr = rsi(closes, 14);
+        updLast(rsiSeries, arr);
+        if (arr[nIdx] != null) indVals.rsi = Number(arr[nIdx]).toFixed(1);
+      }
+      if (macdHist && macdLine && macdSig) {
+        const mc = macd(closes);
+        if (isNewDataset) {
           macdHist.setData(bars.map((b, i) => ({
             time: b.time,
             value: +mc.h[i],
@@ -541,30 +718,38 @@ export default function Chart({
           })));
           macdLine.setData(bars.map((b, i) => ({ time: b.time, value: +mc.m[i] })));
           macdSig.setData(bars.map((b, i) => ({ time: b.time, value: +mc.s[i] })));
-        }
-        if (stochK && stochD) {
-          const sk = stoch(rawLike);
-          stochK.setData(toLine(sk.k));
-          stochD.setData(toLine(sk.d));
-        }
-        if (atrSeries) atrSeries.setData(toLine(atr(rawLike, 14)));
-
-        if (fit) chart.timeScale().fitContent();
-      } else {
-        // Real-time update of only the active last candle
-        const last = bars[bars.length - 1];
-        if (type === 'line' || type === 'area') {
-          mainSeries.update({ time: last.time, value: last.close });
         } else {
-          mainSeries.update(last);
-        }
-        if (volSeries) {
-          volSeries.update({
-            time: last.time,
-            value: last.volume,
-            color: last.close >= last.open ? 'rgba(8, 153, 129, 0.38)' : 'rgba(242, 54, 69, 0.38)',
+          macdHist.update({
+            time: lastBar.time,
+            value: +mc.h[nIdx],
+            color: mc.h[nIdx] >= 0 ? 'rgba(8, 153, 129, 0.55)' : 'rgba(242, 54, 69, 0.55)',
           });
+          macdLine.update({ time: lastBar.time, value: +mc.m[nIdx] });
+          macdSig.update({ time: lastBar.time, value: +mc.s[nIdx] });
         }
+        if (mc.m[nIdx] != null) indVals.macd = `${Number(mc.m[nIdx]).toFixed(2)} / ${Number(mc.s[nIdx]).toFixed(2)}`;
+      }
+      if (stochK && stochD) {
+        const sk = stoch(rawLike);
+        updLast(stochK, sk.k);
+        updLast(stochD, sk.d);
+        if (sk.k[nIdx] != null) indVals.stoch = `${Number(sk.k[nIdx]).toFixed(1)} / ${Number(sk.d[nIdx] || 0).toFixed(1)}`;
+      }
+      if (atrSeries) {
+        const arr = atr(rawLike, 14);
+        updLast(atrSeries, arr);
+        if (arr[nIdx] != null) indVals.atr = fmt(arr[nIdx], 2);
+      }
+
+      const indStr = JSON.stringify(indVals);
+      if (indStr !== lastIndStrRef.current) {
+        lastIndStrRef.current = indStr;
+        if (propsRef.current.onIndValues) propsRef.current.onIndValues(indVals);
+      }
+
+      if (isNewDataset) {
+        applyPaneHeights();
+        if (fit) chart.timeScale().fitContent();
       }
 
       // Emit legend snapshot if idle
@@ -647,7 +832,13 @@ export default function Chart({
     };
   }, [sym, tf, type, compact, chartTheme, (paneOrder || []).join(','), ind.ema9, ind.ema, ind.sma, ind.sma200, ind.vwap, ind.bb, ind.st, ind.vol, ind.rsi, ind.macd, ind.stoch, ind.atr]);
 
-  // Select, move/drag drawings or delete selected drawing in Cursor/Pointer mode
+  // Apply custom indicator sub-pane heights live without recreating the chart
+  useEffect(() => {
+    const activeIds = (paneOrder || ['rsi', 'macd', 'stoch', 'atr']).filter((id) => ind[id]);
+    syncChartPaneSizes(chartRef.current, hostRef.current, activeIds, paneHeights);
+  }, [paneHeights, (paneOrder || []).join(','), ind.rsi, ind.macd, ind.stoch, ind.atr]);
+
+  // Select, move/drag drawings or resize 4 corners cleanly without panning chart
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -656,29 +847,53 @@ export default function Chart({
       const chart = chartRef.current, series = mainSeriesRef.current;
       if (!chart || !series) return null;
       const ts = chart.timeScale();
+      const tfSec = TF[propsRef.current.tf] || 5;
       return {
-        toX: (t) => ts.timeToCoordinate(t),
+        toX: (t) => timeToContinuousX(ts, barsRef.current, t, tfSec),
         toY: (p) => series.priceToCoordinate(p),
         W: host.clientWidth,
         H: host.clientHeight,
         ts,
         series,
+        tfSec,
       };
     };
 
     const coordToTP = (x, y, env) => {
-      let t = env.ts.coordinateToTime(x);
+      const t = xToContinuousT(env.ts, barsRef.current, x, env.tfSec);
       const p = env.series.coordinateToPrice(y);
-      if (t == null && barsRef.current.length >= 2) {
-        const b = barsRef.current;
-        const firstX = env.ts.timeToCoordinate(b[0].time);
-        const lastX = env.ts.timeToCoordinate(b[b.length - 1].time);
-        if (firstX != null && lastX != null && lastX !== firstX) {
-          const frac = (x - firstX) / (lastX - firstX);
-          t = Math.round(b[0].time + frac * (b[b.length - 1].time - b[0].time));
-        }
-      }
       return t != null && p != null ? { t, p } : null;
+    };
+
+    const setChartPanEnabled = (enabled) => {
+      const c = chartRef.current;
+      if (!c) return;
+      try {
+        c.applyOptions({
+          handleScroll: enabled ? { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true } : false,
+          handleScale: enabled ? { axisPressedMouseMove: true, mouseWheel: true, pinch: true } : false,
+        });
+      } catch (e) {}
+    };
+
+    const findHitAt = (mx, my, env) => {
+      const list = DRAW.get(propsRef.current.sym) || [];
+      for (let i = list.length - 1; i >= 0; i--) {
+        const hit = hitTestDrawing(list[i], mx, my, env);
+        if (hit) return { idx: i, ...hit, list };
+      }
+      return null;
+    };
+
+    const onMouseDown = (e) => {
+      if (e.button !== 0 || !POINTER_TOOLS.has(propsRef.current.tool) || drawPrefs.hidden) return;
+      const env = hitEnv();
+      if (!env) return;
+      const r = host.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      if (findHitAt(mx, my, env)) {
+        e.stopPropagation();
+      }
     };
 
     const onPointerDown = (e) => {
@@ -687,12 +902,7 @@ export default function Chart({
       if (!env) return;
       const r = host.getBoundingClientRect();
       const mx = e.clientX - r.left, my = e.clientY - r.top;
-      const list = DRAW.get(propsRef.current.sym) || [];
-      let found = null;
-      for (let i = list.length - 1; i >= 0; i--) {
-        const hit = hitTestDrawing(list[i], mx, my, env);
-        if (hit) { found = { idx: i, ...hit }; break; }
-      }
+      const found = findHitAt(mx, my, env);
       if (!found) {
         if (selectedIdxRef.current != null) {
           selectedIdxRef.current = null;
@@ -706,13 +916,22 @@ export default function Chart({
       if (drawPrefs.locked) return;
       const startTP = coordToTP(mx, my, env);
       if (!startTP) return;
+      setChartPanEnabled(false);
       dragDrawRef.current = {
         idx: found.idx,
         mode: found.mode,
         ptIdx: found.ptIdx,
         startTP,
-        orig: JSON.parse(JSON.stringify(list[found.idx])),
+        orig: JSON.parse(JSON.stringify(found.list[found.idx])),
       };
+    };
+
+    const cursorForHit = (hit) => {
+      if (!hit) return '';
+      if (hit.mode === 'a' || hit.mode === 'b') return 'nwse-resize';
+      if (hit.mode === 'tr' || hit.mode === 'bl') return 'nesw-resize';
+      if (hit.mode === 'pts') return 'grab';
+      return 'move';
     };
 
     const onPointerMove = (e) => {
@@ -731,10 +950,16 @@ export default function Chart({
         if (!curTP || !item) return;
         const dt = curTP.t - drag.startTP.t;
         const dp = curTP.p - drag.startTP.p;
-        if (drag.mode === 'a' && item.a) {
+        if (drag.mode === 'a' && drag.orig.a) {
           item.a = { t: drag.orig.a.t + dt, p: drag.orig.a.p + dp };
-        } else if (drag.mode === 'b' && item.b) {
+        } else if (drag.mode === 'b' && drag.orig.b) {
           item.b = { t: drag.orig.b.t + dt, p: drag.orig.b.p + dp };
+        } else if (drag.mode === 'tr' && drag.orig.a && drag.orig.b) {
+          item.b = { t: drag.orig.b.t + dt, p: drag.orig.b.p };
+          item.a = { t: drag.orig.a.t, p: drag.orig.a.p + dp };
+        } else if (drag.mode === 'bl' && drag.orig.a && drag.orig.b) {
+          item.a = { t: drag.orig.a.t + dt, p: drag.orig.a.p };
+          item.b = { t: drag.orig.b.t, p: drag.orig.b.p + dp };
         } else if (drag.mode === 'pts' && Array.isArray(item.pts)) {
           item.pts[drag.ptIdx] = { t: drag.orig.pts[drag.ptIdx].t + dt, p: drag.orig.pts[drag.ptIdx].p + dp };
         } else if (drag.mode === 'all') {
@@ -748,17 +973,14 @@ export default function Chart({
         return;
       }
 
-      const list = DRAW.get(propsRef.current.sym) || [];
-      let hovering = false;
-      for (let i = list.length - 1; i >= 0; i--) {
-        if (hitTestDrawing(list[i], mx, my, env)) { hovering = true; break; }
-      }
-      host.style.cursor = hovering ? 'move' : '';
+      const hit = findHitAt(mx, my, env);
+      host.style.cursor = cursorForHit(hit);
     };
 
     const onPointerUp = () => {
       if (dragDrawRef.current) {
         dragDrawRef.current = null;
+        setChartPanEnabled(true);
         notifyDraw();
       }
     };
@@ -779,15 +1001,20 @@ export default function Chart({
       }
     };
 
+    host.addEventListener('mousedown', onMouseDown, true);
     host.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('pointermove', onPointerMove, true);
     window.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('mouseup', onPointerUp, true);
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      host.removeEventListener('mousedown', onMouseDown, true);
       host.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('pointermove', onPointerMove, true);
       window.removeEventListener('pointerup', onPointerUp, true);
+      window.removeEventListener('mouseup', onPointerUp, true);
       window.removeEventListener('keydown', onKeyDown);
+      setChartPanEnabled(true);
       host.style.cursor = '';
     };
   }, [sym]);
@@ -799,7 +1026,9 @@ export default function Chart({
   const toChartPt = (e) => {
     if (!chartRef.current || !mainSeriesRef.current) return null;
     const pos = getRelPos(e);
-    const t = chartRef.current.timeScale().coordinateToTime(pos.x);
+    const ts = chartRef.current.timeScale();
+    const tfSec = TF[propsRef.current.tf] || 5;
+    const t = xToContinuousT(ts, barsRef.current, pos.x, tfSec);
     let p = mainSeriesRef.current.coordinateToPrice(pos.y);
     if (t == null || p == null) return null;
 

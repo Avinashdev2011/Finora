@@ -80,6 +80,8 @@ export default function Home() {
   const [indOpen, setIndOpen] = useState(false);
   const [ind, setInd] = useState({ vol: true });
   const [paneOrder, setPaneOrder] = useState(['rsi', 'macd', 'stoch', 'atr']);
+  const [paneHeights, setPaneHeights] = useState({ rsi: 115, macd: 120, stoch: 110, atr: 105 });
+  const [indValues, setIndValues] = useState({});
   const movePane = (id, dir) => {
     setPaneOrder((prev) => {
       const idx = prev.indexOf(id);
@@ -89,6 +91,12 @@ export default function Home() {
       [copy[idx], copy[tgt]] = [copy[tgt], copy[idx]];
       return copy;
     });
+  };
+  const resizePane = (id, delta) => {
+    setPaneHeights((prev) => ({
+      ...prev,
+      [id]: Math.max(65, Math.min(340, (prev[id] || 110) + delta)),
+    }));
   };
   const [instantOrders, setInstantOrders] = useState(true);
   const [scalperMode, setScalperMode] = useState(false);
@@ -663,16 +671,40 @@ export default function Home() {
                     </button>
                   </div>
 
-                  {/* Clean TradingView-style Active Indicators Status Line with Pane Move Controls */}
+                  {/* Clean TradingView-style Active Indicators Status Line with Pane Size & Move Controls */}
                   {INDICATOR_CATALOG.some((it) => it.id !== 'vol' && ind[it.id]) && (
                     <div className="tv-hud-ind-list">
                       {INDICATOR_CATALOG.filter((it) => it.id !== 'vol' && ind[it.id]).map((it) => {
                         const isPane = it.tag === 'Pane';
                         const activePanes = paneOrder.filter((pid) => ind[pid]);
                         const pIdx = activePanes.indexOf(it.id);
+                        const liveVal = indValues[it.id];
                         return (
                           <div key={it.id} className="tv-hud-ind-chip">
                             <span className="tv-hud-ind-lbl">{it.name}</span>
+                            {liveVal && <span className="tv-hud-ind-val mono">{liveVal}</span>}
+                            {isPane && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="tv-hud-ind-act"
+                                  onClick={() => resizePane(it.id, 30)}
+                                  title={`Increase ${it.name} pane height`}
+                                  aria-label={`Increase ${it.name} height`}
+                                >
+                                  +
+                                </button>
+                                <button
+                                  type="button"
+                                  className="tv-hud-ind-act"
+                                  onClick={() => resizePane(it.id, -30)}
+                                  title={`Decrease ${it.name} pane height`}
+                                  aria-label={`Decrease ${it.name} height`}
+                                >
+                                  &minus;
+                                </button>
+                              </>
+                            )}
                             {isPane && activePanes.length > 1 && (
                               <>
                                 <button
@@ -733,7 +765,9 @@ export default function Home() {
                     showLegend={false}
                     onBarHover={setHoverBar}
                     onToolDone={() => setTool('cursor')}
+                    onIndValues={setIndValues}
                     paneOrder={paneOrder}
+                    paneHeights={paneHeights}
                   />
                 </div>
 

@@ -449,8 +449,13 @@ function distToSeg(px, py, x1, y1, x2, y2) {
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
-export function hitTestDrawing(d, mx, my, { toX, toY, W, H }) {
-  const R = 9;
+const BOX_SHAPES = new Set([
+  'rc', 'rot_rc', 'gann_box', 'gann_sq', 'gann_sq_fixed',
+  'fib', 'fib_ext', 'long_pos', 'short_pos', 'price_range', 'date_range',
+]);
+
+export function hitTestDrawing(d, mx, my, { toX, toY }) {
+  const R = 11;
   if (Array.isArray(d.pts)) {
     for (let i = 0; i < d.pts.length; i++) {
       const px = toX(d.pts[i].t), py = toY(d.pts[i].p);
@@ -472,6 +477,10 @@ export function hitTestDrawing(d, mx, my, { toX, toY, W, H }) {
   const x2 = d.b ? toX(d.b.t) : null, y2 = d.b ? toY(d.b.p) : null;
   if (x1 != null && y1 != null && Math.hypot(mx - x1, my - y1) <= R) return { mode: 'a', ptIdx: 0 };
   if (x2 != null && y2 != null && Math.hypot(mx - x2, my - y2) <= R) return { mode: 'b', ptIdx: 1 };
+  if (BOX_SHAPES.has(d.k) && x1 != null && y1 != null && x2 != null && y2 != null) {
+    if (Math.hypot(mx - x2, my - y1) <= R) return { mode: 'tr', ptIdx: 2 };
+    if (Math.hypot(mx - x1, my - y2) <= R) return { mode: 'bl', ptIdx: 3 };
+  }
 
   if ((d.k === 'hl' || d.k === 'hray') && y1 != null && Math.abs(my - y1) <= R) {
     if (d.k === 'hl' || (x1 != null && mx >= x1 - R)) return { mode: 'all', ptIdx: -1 };
@@ -480,13 +489,13 @@ export function hitTestDrawing(d, mx, my, { toX, toY, W, H }) {
   if (d.k === 'cross_line' && ((x1 != null && Math.abs(mx - x1) <= R) || (y1 != null && Math.abs(my - y1) <= R))) {
     return { mode: 'all', ptIdx: -1 };
   }
-  if (!d.b && x1 != null && y1 != null && Math.hypot(mx - x1, my - y1) <= 18) {
+  if (!d.b && x1 != null && y1 != null && Math.hypot(mx - x1, my - y1) <= 20) {
     return { mode: 'all', ptIdx: -1 };
   }
   if (x1 != null && y1 != null && x2 != null && y2 != null) {
     const left = Math.min(x1, x2) - R, right = Math.max(x1, x2) + R;
     const top = Math.min(y1, y2) - R, bot = Math.max(y1, y2) + R;
-    if (['rc', 'rot_rc', 'gann_box', 'gann_sq', 'gann_sq_fixed', 'fib', 'fib_ext', 'long_pos', 'short_pos', 'price_range', 'date_range'].includes(d.k)) {
+    if (BOX_SHAPES.has(d.k)) {
       if (mx >= left && mx <= right && my >= top && my <= bot) return { mode: 'all', ptIdx: -1 };
     } else if (distToSeg(mx, my, x1, y1, x2, y2) <= R) {
       return { mode: 'all', ptIdx: -1 };
@@ -496,16 +505,28 @@ export function hitTestDrawing(d, mx, my, { toX, toY, W, H }) {
 }
 
 export function renderSelectionHandles(g, d, { toX, toY }) {
-  const pts = Array.isArray(d.pts) ? d.pts : [d.a, d.b].filter(Boolean);
+  const handles = [];
+  if (Array.isArray(d.pts)) {
+    for (const pt of d.pts) {
+      const px = toX(pt.t), py = toY(pt.p);
+      if (px != null && py != null) handles.push([px, py]);
+    }
+  } else {
+    const x1 = d.a ? toX(d.a.t) : null, y1 = d.a ? toY(d.a.p) : null;
+    const x2 = d.b ? toX(d.b.t) : null, y2 = d.b ? toY(d.b.p) : null;
+    if (x1 != null && y1 != null) handles.push([x1, y1]);
+    if (x2 != null && y2 != null) handles.push([x2, y2]);
+    if (BOX_SHAPES.has(d.k) && x1 != null && y1 != null && x2 != null && y2 != null) {
+      handles.push([x2, y1], [x1, y2]);
+    }
+  }
   g.save();
-  for (const pt of pts) {
-    const px = toX(pt.t), py = toY(pt.p);
-    if (px == null || py == null) continue;
+  for (const [px, py] of handles) {
     g.fillStyle = '#FFFFFF';
     g.strokeStyle = '#2962FF';
     g.lineWidth = 2;
     g.beginPath();
-    g.arc(px, py, 4.5, 0, Math.PI * 2);
+    g.arc(px, py, 5, 0, Math.PI * 2);
     g.fill();
     g.stroke();
   }
