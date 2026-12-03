@@ -84,7 +84,7 @@ export default function Home() {
   const [chartType, setChartType] = useState('candle'); // 'candle' | 'heikin' | 'line' | 'area'
   const [tool, setTool] = useState('cursor');
   const [indOpen, setIndOpen] = useState(false);
-  const [ind, setInd] = useState({ ema: true, vol: true, vwap: true });
+  const [ind, setInd] = useState({ ema: true, vol: true });
   const [instantOrders, setInstantOrders] = useState(true);
   const [scalperMode, setScalperMode] = useState(false);
   const [quickQty, setQuickQty] = useState(1);
