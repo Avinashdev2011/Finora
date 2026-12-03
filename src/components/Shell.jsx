@@ -1,39 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   FiHome, FiBarChart2, FiActivity, FiZap, FiList, FiBriefcase,
-  FiPieChart, FiDollarSign, FiSearch, FiMoon, FiSun, FiX, FiMenu,
-  FiLayers, FiTrendingUp, FiAlertOctagon, FiBell, FiGlobe
+  FiSearch, FiX, FiMenu, FiLayers, FiBell, FiChevronDown,
+  FiUser, FiSliders, FiAlertOctagon, FiGlobe
 } from 'react-icons/fi';
 import { useLive, getS, mutate, available, dayPnl, getToasts, notify, squareOff } from '../lib/engine.js';
-import { searchSyms, marketOpen, SESSIONS, M, chg, chgp, feed, angelFeed } from '../lib/market.js';
-import { inr, dt, fmt, sg, pc, cl, arrow } from '../lib/util.js';
+import { searchSyms, M, chg, chgp } from '../lib/market.js';
+import { inr, fmt, sg, pc, cl, arrow } from '../lib/util.js';
 import { useUI, setUI } from '../lib/ui.js';
 import { Link, go, useRoute } from '../lib/router.jsx';
-import { useAuth, logout } from '../lib/auth.js';
+import { useAuth } from '../lib/auth.js';
 import { Modal } from './ui.jsx';
 import Ticket from './Ticket.jsx';
 
-/* ------------------------------------------------------------------ NAV STRUCTURE */
-export const SB_NAV = [
-  {
-    g: 'Trading Desk',
-    items: [
-      ['/dashboard', 'Dashboard', FiHome, 'Home'],
-      ['/charts', 'Trading Terminal', FiActivity, 'Terminal'],
-      ['/scalper', 'Pro Scalper', FiZap, 'Scalper'],
-      ['/options', 'Option Chain', FiLayers, 'Options'],
-    ],
-  },
-  {
-    g: 'Portfolio & Book',
-    items: [
-      ['/orders', 'Order & Trade Book', FiList, 'Orders'],
-      ['/portfolio', 'Portfolio & Holdings', FiBriefcase, 'Portfolio'],
-    ],
-  },
+const ALL_NAV = [
+  ['/dashboard', 'TradeOne Workstation', FiActivity],
+  ['/charts', 'Multi-Chart Terminal', FiBarChart2],
+  ['/scalper', 'Pro Scalper', FiZap],
+  ['/options', 'Option Chain', FiLayers],
+  ['/portfolio', 'Portfolio & Holdings', FiBriefcase],
+  ['/orders', 'Order & Trade Book', FiList],
+  ['/account', 'Account & Profile', FiUser],
 ];
 
-const ALL_NAV = SB_NAV.flatMap((g) => g.items);
 const isActive = (path, k) => (path === k || path.startsWith(k + '/'));
 
 /* ------------------------------------------------------------------ SEARCH PALETTE */
@@ -46,9 +35,9 @@ function Palette() {
   const [recents, setRecents] = useState(() => {
     try {
       const s = localStorage.getItem('finora.recent_search');
-      return s ? JSON.parse(s) : ['NIFTY', 'BANKNIFTY', 'RELIANCE', 'TCS', 'HDFCBANK'];
+      return s ? JSON.parse(s) : ['NIFTY', 'BANKNIFTY', 'RELIANCE', 'GOLD', 'TATAMOTORS'];
     } catch (e) {
-      return ['NIFTY', 'BANKNIFTY', 'RELIANCE', 'TCS', 'HDFCBANK'];
+      return ['NIFTY', 'BANKNIFTY', 'RELIANCE', 'GOLD', 'TATAMOTORS'];
     }
   });
 
@@ -63,13 +52,13 @@ function Palette() {
   };
 
   const pages = (filter === 'ALL' || filter === 'PAGES')
-    ? ALL_NAV.filter(([, n]) => q && n.toLowerCase().includes(q.toLowerCase())).map(([k, n]) => ({ t: 'page', k, n, s: 'Navigation' }))
+    ? ALL_NAV.filter(([, n]) => q && n.toLowerCase().includes(q.toLowerCase())).map(([k, n]) => ({ t: 'page', k, n, s: 'Page' }))
     : [];
 
   const syms = (filter !== 'PAGES')
-    ? searchSyms(q, 10)
-        .filter((u) => filter === 'ALL' || (filter === 'EQ' && u.seg === 'EQ') || (filter === 'IDX' && u.seg === 'IDX'))
-        .map((u) => ({ t: 'sym', k: u.id, n: u.name, s: u.sec, seg: u.seg }))
+    ? searchSyms(q, 12)
+        .filter((u) => filter === 'ALL' || (filter === 'EQ' && u.seg === 'EQ') || (filter === 'IDX' && u.seg === 'IDX') || (filter === 'COM' && u.seg === 'COM'))
+        .map((u) => ({ t: 'sym', k: u.id, n: u.name, s: u.seg === 'COM' ? 'MCX' : 'NSE', seg: u.seg }))
     : [];
 
   const res = [...pages, ...syms];
@@ -80,18 +69,18 @@ function Palette() {
       go(r.k);
     } else {
       saveRecent(r.k);
-      go('/charts?sym=' + encodeURIComponent(r.k));
+      go('/dashboard?sym=' + encodeURIComponent(r.k));
     }
   };
 
   return (
-    <Modal title="Global Search & Quick Actions" onClose={() => setUI({ palette: false })}>
+    <Modal title="Search Instruments & Tools" onClose={() => setUI({ palette: false })}>
       <div className="picker big">
         <FiSearch className="pi" />
         <input
           ref={ref}
           value={q}
-          placeholder="Search stocks, indices, F&O derivatives (e.g. NIFTY, RELIANCE, Scalper)"
+          placeholder="Search stocks, indices, MCX, F&O (e.g. RELIANCE, GOLD, NIFTY)"
           aria-label="Search"
           onChange={(e) => { setQ(e.target.value); setHi(0); }}
           onKeyDown={(e) => {
@@ -103,7 +92,7 @@ function Palette() {
       </div>
 
       <div className="row wrap" style={{ gap: 6, margin: '10px 0 6px' }}>
-        {[['ALL', 'All'], ['EQ', 'Stocks'], ['IDX', 'Indices'], ['PAGES', 'Pages']].map(([k, label]) => (
+        {[['ALL', 'All'], ['EQ', 'NSE Stocks'], ['IDX', 'Indices'], ['COM', 'MCX Commodities'], ['PAGES', 'Pages']].map(([k, label]) => (
           <button
             key={k}
             className={'pill sm ' + (filter === k ? 'on' : '')}
@@ -124,7 +113,7 @@ function Palette() {
                 key={s}
                 className="btn sm"
                 style={{ padding: '4px 10px' }}
-                onClick={() => { setUI({ palette: false }); go('/charts?sym=' + encodeURIComponent(s)); }}
+                onClick={() => { setUI({ palette: false }); go('/dashboard?sym=' + encodeURIComponent(s)); }}
               >
                 <b>{s}</b>
               </button>
@@ -154,216 +143,369 @@ function Palette() {
   );
 }
 
-/* ------------------------------------------------------------------ SIDEBAR */
-function Sidebar({ open, path, onClose }) {
-  return (
-    <>
-      <div className="sb-backdrop" onClick={onClose} />
-      <nav className="sidebar" aria-label="Main navigation">
-        <div className="sb-brand">
-          <Link to="/dashboard" className="sb-brand-logo" aria-label="Fiona Home" onClick={onClose}>F</Link>
-          <span className="sb-brand-name" aria-hidden="true">FIONA TRADING</span>
-        </div>
-
-        <div className="sb-nav">
-          {SB_NAV.map(({ g, items }) => (
-            <div key={g} className="sb-group">
-              <div className="sb-group-label">{g}</div>
-              {items.map(([href, label, Icon, short]) => (
-                <Link
-                  key={href}
-                  to={href}
-                  className={'sb-item' + (isActive(path, href) ? ' on' : '')}
-                  onClick={onClose}
-                  aria-current={isActive(path, href) ? 'page' : undefined}
-                >
-                  <Icon aria-hidden="true" />
-                  <span className="sb-label">{label}</span>
-                  <span className="sb-mini">{short || label.split(' ')[0]}</span>
-                  <span className="sb-tip" aria-hidden="true">{label}</span>
-                </Link>
-              ))}
-            </div>
-          ))}
-        </div>
-      </nav>
-    </>
-  );
-}
-
 /* ------------------------------------------------------------------ SHELL */
-export default function Shell({ children, fill, title }) {
+export default function Shell({ children, fill }) {
   useLive();
-  const S = getS(), ui = useUI(), { path } = useRoute();
-  const [sbOpen, setSbOpen] = useState(() => {
-    try {
-      const saved = localStorage.getItem('finora.sb_open');
-      return saved !== null ? saved === '1' : (window.innerWidth > 1200);
-    } catch (e) {
-      return false;
-    }
-  });
-  const [acct, setAcct] = useState(false);
+  const S = getS();
+  const ui = useUI();
+  const user = useAuth() || {};
+  const { path } = useRoute();
+
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [benchOpen, setBenchOpen] = useState(false);
+  const [mobMenuOpen, setMobMenuOpen] = useState(false);
+
+  const toolsRef = useRef(null);
+  const notifRef = useRef(null);
+  const benchRef = useRef(null);
+
   const toasts = getToasts();
-  const dark = document.documentElement.getAttribute('data-theme') ? document.documentElement.getAttribute('data-theme') === 'dark' : true;
+  const posCount = Object.keys(S.positions || {}).length;
+  const recentNotifs = (S.notifs || []).slice(0, 6);
 
-  const toggleSidebar = () => {
-    setSbOpen((prev) => {
-      const next = !prev;
-      try { localStorage.setItem('finora.sb_open', next ? '1' : '0'); } catch (e) {}
-      return next;
-    });
-  };
+  const displayName = user.name || S.name || 'Trader';
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('') || 'TR';
 
+  // Ensure institutional dark workstation theme inside authenticated Shell
   useEffect(() => {
-    const k = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setUI({ palette: true }); }
-      else if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); setUI({ palette: true }); }
+    const theme = S.theme || 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    return () => {
+      document.documentElement.removeAttribute('data-theme');
     };
-    addEventListener('keydown', k); return () => removeEventListener('keydown', k);
+  }, [S.theme]);
+
+  // Global search shortcuts (Ctrl+K, Ctrl+S, '/')
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 's')) {
+        e.preventDefault();
+        setUI({ palette: true });
+      } else if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) {
+        e.preventDefault();
+        setUI({ palette: true });
+      } else if (e.key === 'Escape') {
+        setToolsOpen(false);
+        setNotifOpen(false);
+        setBenchOpen(false);
+        setMobMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Close popovers on outside click
   useEffect(() => {
-    const isMobile = window.matchMedia('(max-width: 1100px)').matches;
-    if (isMobile) setSbOpen(false);
-    document.getElementById('main') && (document.getElementById('main').scrollTop = 0);
+    const onClick = (e) => {
+      if (toolsRef.current && !toolsRef.current.contains(e.target)) setToolsOpen(false);
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
+      if (benchRef.current && !benchRef.current.contains(e.target)) setBenchOpen(false);
+    };
+    document.addEventListener('mousedown', onClick);
+    return () => document.removeEventListener('mousedown', onClick);
+  }, []);
+
+  // Scroll to top and close mobile menu on route change
+  useEffect(() => {
+    setMobMenuOpen(false);
+    const mainEl = document.getElementById('main');
+    if (mainEl) mainEl.scrollTop = 0;
   }, [path]);
 
-  const toggleTheme = () => mutate((s) => {
-    s.theme = dark ? 'light' : 'dark';
-    applyTheme(s.theme);
-  });
-
-  const open = marketOpen('EQ');
-  const posCount = Object.keys(S.positions || {}).length;
+  const pinnedBenchmarks = ['NIFTY', 'SENSEX', 'BANKNIFTY'];
+  const extraBenchmarks = ['GOLD', 'SILVER', 'CRUDEOIL', 'USDINR'];
 
   return (
-    <div className={'shell' + (sbOpen ? ' sb-open' : '')}>
-      <Sidebar open={sbOpen} path={path} onClose={() => { const isMobile = window.matchMedia('(max-width: 1100px)').matches; if (isMobile) setSbOpen(false); }} />
-
-      {/* Top Header */}
-      <header className="top">
-        <button className="sb-toggle" onClick={toggleSidebar} aria-label={sbOpen ? 'Collapse sidebar' : 'Expand sidebar'} aria-expanded={sbOpen}>
-          <FiMenu />
-        </button>
-
-        <Link to="/dashboard" className="header-brand" aria-label="Fiona Home">
-          <span className="sb-brand-logo">F</span>
-          <span style={{ fontWeight: 800, letterSpacing: '.05em', color: '#fff' }}>FIONA</span>
-        </Link>
-
-        {/* Real-time Benchmark Tickers */}
-        <div className="ticks" aria-label="Index prices">
-          {['NIFTY', 'BANKNIFTY', 'SENSEX', 'CRUDEOIL'].filter((k) => M[k] && M[k].ok).map((k) => (
-            <Link key={k} to={'/charts?sym=' + k} className="tickr" title={k + ' · Click to open chart'}>
-              <b>{k}</b>
-              <span className={'mono ' + cl(chgp(k))}>
-                ₹{fmt(M[k].ltp)} <span className="hide-s">{arrow(chgp(k))} {sg(chg(k))} ({pc(chgp(k))})</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-
-        {/* Global Search */}
-        <button className="searchbtn" onClick={() => setUI({ palette: true })} aria-label="Search">
-          <FiSearch aria-hidden="true" />
-          <span>Search stocks, F&O… <kbd style={{ opacity: .6, fontSize: 11, background: 'var(--s3)', padding: '2px 5px', borderRadius: 4 }}>Ctrl K</kbd></span>
-        </button>
-
-        <span className="grow" />
-
-        {/* Real-time market feed live badge */}
-        <span className="chip hide-s" title="Live streaming real-time exchange feed">
-          <i className="dot on" />
-          Live Market Feed
-        </span>
-
-        {/* 1-Click Flatten / Panic Exit All */}
-        {posCount > 0 && (
+    <div className="to-shell">
+      {/* ── Top Workstation Header Bar ──────────────────────────── */}
+      <header className="to-topbar">
+        {/* Left: Brand Emblem + Live Benchmark Indices */}
+        <div className="to-top-left">
           <button
-            className="btn sm sell panic-btn"
-            style={{ padding: '4px 10px', fontSize: 11, fontWeight: 700 }}
-            title="Square off all active open positions immediately"
-            onClick={() => {
-              if (window.confirm(`Emergency Panic: Square off ALL ${posCount} positions immediately?`)) {
-                const keys = Object.keys(S.positions);
-                keys.forEach((k) => squareOff(k));
-                notify(`Flattened ${keys.length} active positions at market!`, 'ok');
-              }
-            }}
+            className="to-mob-menu-btn"
+            onClick={() => setMobMenuOpen(!mobMenuOpen)}
+            aria-label="Toggle navigation menu"
           >
-            <FiAlertOctagon /> Exit All ({posCount})
+            {mobMenuOpen ? <FiX size={18} /> : <FiMenu size={18} />}
           </button>
-        )}
 
-        {/* Available margin & Day P&L */}
-        <div className="bal" title="Available virtual trading margin and day's P&L">
-          <small>Avail Margin · Day P&L</small>
-          <div className="row" style={{ gap: 6 }}>
-            <b className="mono">{inr(available())}</b>
-            <span className={'mono sm ' + cl(dayPnl())}>{sg(dayPnl())}</span>
+          <Link to="/dashboard" className="to-brand" title="Fiona TradeOne Workstation">
+            <span className="to-brand-mark">F</span>
+          </Link>
+
+          <div className="to-indices" ref={benchRef}>
+            {pinnedBenchmarks.map((k) => {
+              const d = M[k] || { ltp: 0, prev: 0 };
+              const delta = chg(k);
+              const pct = chgp(k);
+              const isUp = delta >= 0;
+              return (
+                <button
+                  key={k}
+                  className="to-idx-chip"
+                  onClick={() => go('/dashboard?sym=' + k)}
+                  title={`${k}: Click to load on chart`}
+                >
+                  <span className="to-idx-name">{k}</span>
+                  <span className="to-idx-vals">
+                    <span className={'mono ' + (isUp ? 'up' : 'dn')}>
+                      {d.ltp > 0 ? fmt(d.ltp) : '—'}
+                    </span>
+                    <span className={'to-idx-delta mono ' + (isUp ? 'up' : 'dn')}>
+                      {d.ltp > 0 ? `${sg(delta)} (${pc(pct)})` : ''}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+
+            <button
+              className="to-idx-more-btn"
+              onClick={() => setBenchOpen(!benchOpen)}
+              title="More Markets & Commodities"
+              aria-label="More Benchmarks"
+            >
+              <FiChevronDown size={14} />
+            </button>
+
+            {benchOpen && (
+              <div className="to-popover to-bench-pop">
+                <div className="to-pop-title">Commodities &amp; Forex</div>
+                {extraBenchmarks.map((k) => {
+                  const d = M[k] || { ltp: 0, prev: 0 };
+                  const delta = chg(k);
+                  const pct = chgp(k);
+                  return (
+                    <button
+                      key={k}
+                      className="to-pop-row"
+                      onClick={() => { setBenchOpen(false); go('/dashboard?sym=' + k); }}
+                    >
+                      <span className="bold">{k}</span>
+                      <span className={'mono ' + (delta >= 0 ? 'up' : 'dn')}>
+                        {d.ltp > 0 ? `${fmt(d.ltp)} (${pc(pct)})` : '—'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Theme toggle */}
-        <button className="iconbtn" onClick={toggleTheme} aria-label="Toggle theme">
-          {dark ? <FiSun /> : <FiMoon />}
-        </button>
-
-        {/* Account & Website Links */}
-        <div className="menuwrap" style={{ position: 'relative' }}>
+        {/* Center: Global Spotlight Search */}
+        <div className="to-top-center">
           <button
-            className="avatar"
-            style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--acc)', color: '#fff', fontWeight: 700, border: 'none', display: 'grid', placeItems: 'center' }}
-            onClick={() => setAcct(!acct)}
-            title="Account & Navigation Menu"
+            className="to-search-bar"
+            onClick={() => setUI({ palette: true })}
+            aria-label="Search for anything"
           >
-            T
+            <FiSearch size={14} className="mut" />
+            <span>Search for Anything</span>
+            <kbd>Ctrl + K</kbd>
           </button>
-          {acct && (
-            <div
-              className="menu"
-              style={{ position: 'absolute', right: 0, top: 40, background: 'var(--s2)', border: '1px solid var(--line)', borderRadius: 8, padding: 8, minWidth: 160, zIndex: 100, boxShadow: '0 8px 24px rgba(0,0,0,0.5)' }}
-              onMouseLeave={() => setAcct(false)}
+        </div>
+
+        {/* Right: Primary Workstation Nav + Alerts + User Account Page */}
+        <div className="to-top-right">
+          <nav className="to-nav-links" aria-label="Primary Workstation Navigation">
+            <Link
+              to="/dashboard"
+              className={'to-nav-icon ' + (isActive(path, '/dashboard') ? 'active' : '')}
+              title="Home Workstation"
             >
-              <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', color: 'var(--fg)', fontSize: 13 }} onClick={() => setAcct(false)}>
-                <FiGlobe size={13} /> Welcome Page
-              </Link>
-              <Link to="/dashboard" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', color: 'var(--fg)', fontSize: 13 }} onClick={() => setAcct(false)}>
-                <FiBarChart2 size={13} /> Trading Dashboard
-              </Link>
-              <div style={{ height: 1, background: 'var(--line)', margin: '4px 0' }} />
+              <FiHome size={15} />
+            </Link>
+            <Link
+              to="/dashboard?view=overview"
+              className="to-nav-link"
+            >
+              Markets
+            </Link>
+            <Link
+              to="/dashboard"
+              className={'to-nav-link ' + (isActive(path, '/dashboard') ? 'active' : '')}
+            >
+              TradeOne
+            </Link>
+            <Link
+              to="/portfolio"
+              className={'to-nav-link ' + (isActive(path, '/portfolio') ? 'active' : '')}
+            >
+              Portfolio
+            </Link>
+            <Link
+              to="/orders"
+              className={'to-nav-link ' + (isActive(path, '/orders') ? 'active' : '')}
+            >
+              Orders
+            </Link>
+            <Link
+              to="/dashboard?dock=positions"
+              className="to-nav-link"
+            >
+              Positions{posCount > 0 ? ` (${posCount})` : ''}
+            </Link>
+
+            {/* Tools Dropdown */}
+            <div className="to-rel" ref={toolsRef}>
               <button
-                className="lnkbtn sm dn"
-                style={{ width: '100%', textAlign: 'left', padding: '6px 10px' }}
-                onClick={() => {
-                  logout();
-                  setAcct(false);
-                  go('/welcome');
-                }}
+                className={'to-nav-link to-nav-dd ' + (isActive(path, '/scalper') || isActive(path, '/options') || isActive(path, '/charts') ? 'active' : '')}
+                onClick={() => setToolsOpen(!toolsOpen)}
               >
-                Log Out
+                <span>Tools</span>
+                <FiChevronDown size={13} />
               </button>
+              {toolsOpen && (
+                <div className="to-popover to-tools-pop">
+                  <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/scalper'); }}>
+                    <FiZap size={14} /> Pro Scalper Terminal
+                  </button>
+                  <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/options'); }}>
+                    <FiLayers size={14} /> Option Chain &amp; Payoff
+                  </button>
+                  <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/charts'); }}>
+                    <FiBarChart2 size={14} /> Multi-Chart Layout
+                  </button>
+                  <div className="to-pop-sep" />
+                  <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/account'); }}>
+                    <FiSliders size={14} /> Funds &amp; Preferences
+                  </button>
+                  <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/'); }}>
+                    <FiGlobe size={14} /> Public Website
+                  </button>
+                </div>
+              )}
             </div>
+          </nav>
+
+          {/* Compact Margin Pill on wide screens */}
+          <button
+            className="to-margin-pill"
+            onClick={() => go('/account')}
+            title="Available Virtual Margin · Click to manage funds"
+          >
+            <span className="mono">{inr(available())}</span>
+            <span className={'mono sm ' + cl(dayPnl())}>{sg(dayPnl())}</span>
+          </button>
+
+          {/* Panic Exit if active positions exist */}
+          {posCount > 0 && (
+            <button
+              className="to-exit-all-btn"
+              title="Flatten all active open positions at market"
+              onClick={() => {
+                if (window.confirm(`Square off ALL ${posCount} active positions immediately?`)) {
+                  Object.keys(S.positions).forEach((k) => squareOff(k));
+                  notify(`Flattened ${posCount} active positions.`, 'ok');
+                }
+              }}
+            >
+              <FiAlertOctagon size={13} /> Exit ({posCount})
+            </button>
           )}
+
+          {/* Notifications Bell */}
+          <div className="to-rel" ref={notifRef}>
+            <button
+              className="to-icon-btn"
+              onClick={() => setNotifOpen(!notifOpen)}
+              aria-label="Notifications"
+              title="Order & Alert Notifications"
+            >
+              <FiBell size={16} />
+              {recentNotifs.length > 0 && <span className="to-bell-dot" />}
+            </button>
+            {notifOpen && (
+              <div className="to-popover to-notif-pop">
+                <div className="to-pop-title">Activity &amp; Alerts</div>
+                {!recentNotifs.length ? (
+                  <div className="to-pop-empty">No recent alerts or fills yet.</div>
+                ) : (
+                  recentNotifs.map((n, i) => (
+                    <div key={i} className="to-notif-item">
+                      <span>{n.msg || String(n)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Right-Corner User Initials Avatar -> Opens Proper Full User Profile Page (/account) */}
+          <button
+            className={'to-user-avatar ' + (isActive(path, '/account') || isActive(path, '/profile') ? 'active' : '')}
+            onClick={() => go('/account')}
+            title={`${displayName} · Open Account, Funds & Settings`}
+            aria-label="Open User Account Page"
+          >
+            {initials}
+          </button>
         </div>
       </header>
 
-      {/* Main Workspace */}
-      <main id="main" className={'main' + (fill ? ' fill' : '')}>
-        <div className="route">
-          {children}
+      {/* Mobile Navigation Drawer */}
+      {mobMenuOpen && (
+        <div className="to-mob-drawer">
+          <div className="to-mob-drawer-grid">
+            <Link to="/dashboard" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiActivity size={15} /> TradeOne Workstation
+            </Link>
+            <Link to="/portfolio" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiBriefcase size={15} /> Portfolio &amp; Holdings
+            </Link>
+            <Link to="/orders" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiList size={15} /> Order &amp; Trade Book
+            </Link>
+            <Link to="/options" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiLayers size={15} /> Option Chain
+            </Link>
+            <Link to="/scalper" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiZap size={15} /> Pro Scalper
+            </Link>
+            <Link to="/charts" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiBarChart2 size={15} /> Multi-Chart Terminal
+            </Link>
+            <Link to="/account" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiUser size={15} /> Account &amp; Profile ({initials})
+            </Link>
+          </div>
         </div>
+      )}
+
+      {/* ── Main Content Surface ───────────────────────────────── */}
+      <main id="main" className={'to-main' + (fill ? ' fill' : '')}>
+        {children}
       </main>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="bnav" aria-label="Primary mobile">
-        <Link to="/dashboard" className={isActive(path, '/dashboard') ? 'on' : ''}><FiHome /><span>Dashboard</span></Link>
-        <Link to="/charts" className={isActive(path, '/charts') ? 'on' : ''}><FiActivity /><span>Terminal</span></Link>
-        <Link to="/scalper" className={isActive(path, '/scalper') ? 'on' : ''}><FiZap /><span>Scalper</span></Link>
-        <Link to="/options" className={isActive(path, '/options') ? 'on' : ''}><FiLayers /><span>Options</span></Link>
-        <Link to="/orders" className={isActive(path, '/orders') ? 'on' : ''}><FiList /><span>Orders</span></Link>
+      {/* Mobile Bottom Tab Bar */}
+      <nav className="to-bnav" aria-label="Mobile Navigation">
+        <Link to="/dashboard" className={isActive(path, '/dashboard') ? 'on' : ''}>
+          <FiActivity size={16} /><span>Workstation</span>
+        </Link>
+        <Link to="/options" className={isActive(path, '/options') ? 'on' : ''}>
+          <FiLayers size={16} /><span>Options</span>
+        </Link>
+        <Link to="/scalper" className={isActive(path, '/scalper') ? 'on' : ''}>
+          <FiZap size={16} /><span>Scalper</span>
+        </Link>
+        <Link to="/orders" className={isActive(path, '/orders') ? 'on' : ''}>
+          <FiList size={16} /><span>Orders</span>
+        </Link>
+        <Link to="/account" className={isActive(path, '/account') ? 'on' : ''}>
+          <FiUser size={16} /><span>Account</span>
+        </Link>
       </nav>
+
+      {/* Global Search Palette */}
+      {ui.palette && <Palette />}
 
       {/* Order Ticket Modal */}
       {ui.ticket && (

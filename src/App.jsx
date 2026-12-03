@@ -16,14 +16,17 @@ import Scalper from './pages/Scalper.jsx';
 import Options from './pages/Options.jsx';
 import Orders from './pages/Orders.jsx';
 import Portfolio from './pages/Portfolio.jsx';
+import Account from './pages/Account.jsx';
 
 const ROUTES = {
-  '/dashboard': ['Dashboard', Home],
+  '/dashboard': ['TradeOne Workstation', Home, true],
   '/charts': ['Trading Terminal', Charts, true],
   '/scalper': ['Pro Scalper', Scalper, true],
   '/options': ['Option Chain', Options],
   '/orders': ['Order & Trade Book', Orders],
   '/portfolio': ['Portfolio & Holdings', Portfolio],
+  '/account': ['Account & Profile', Account],
+  '/profile': ['Account & Profile', Account],
 };
 
 class Boundary extends Component {

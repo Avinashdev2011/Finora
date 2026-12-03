@@ -1,412 +1,1106 @@
-import { useState, useEffect } from 'react';
-import { useLive, getS, equity, dayPnl, available, holdMV, unreal, mfValue, blocked, mutate, squareOffAll } from '../lib/engine.js';
-import { M, ids, UNIVERSE, chgp, chg, META, feed } from '../lib/market.js';
-import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
-import { Link, go } from '../lib/router.jsx';
-import { openTicket } from '../lib/ui.js';
-import { Card, Spark, Table, TB, Chg, Stat, PriceMode, ClosedBanner } from '../components/ui.jsx';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  FiTrendingUp, FiTrendingDown, FiPieChart, FiActivity, FiZap,
-  FiSliders, FiClock, FiRss, FiAlertOctagon, FiLayers, FiCompass, FiAward
+  FiSearch, FiSliders, FiX, FiPlus, FiChevronRight, FiChevronDown,
+  FiActivity, FiBarChart2, FiLayers, FiZap, FiMaximize2, FiMinimize2,
+  FiCrosshair, FiTrendingUp, FiMinus, FiSquare, FiTrash2, FiCornerUpLeft,
+  FiGrid, FiCamera, FiSettings, FiList, FiBriefcase, FiMoreHorizontal,
+  FiBookmark, FiLock, FiUnlock, FiCompass, FiEdit2, FiAlertOctagon
 } from 'react-icons/fi';
+import {
+  useLive, getS, equity, dayPnl, available, unreal, blocked,
+  inst, px, bid, ask, placeOrder, squareOff, squareOffAll, cancelOrder,
+  notify, toastErr, activeList, LOT_SIZES
+} from '../lib/engine.js';
+import { M, META, UNIVERSE, TF, chg, chgp, agg } from '../lib/market.js';
+import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
+import { openTicket } from '../lib/ui.js';
+import { go } from '../lib/router.jsx';
+import Chart, { clearDrawings, undoDrawing } from '../components/Chart.jsx';
 
-const DEF_WIDGETS = {
-  indices: true,
-  summary: true,
-  breadth: true,
-  movers: true,
-  watchlist: true,
-  sectors: true,
-  recent: true,
-};
+const WL_TABS = [
+  { id: 'mywatchlist', label: 'mywatchlist' },
+  { id: 'NIFTY 50', label: 'NIFTY 50' },
+  { id: 'NIFTY BANK', label: 'NIFTY BANK' },
+  { id: 'MCX', label: 'MCX / F&O' },
+];
+
+const NIFTY_50_LIST = [
+  'ADANIENT', 'ADANIPORTS', 'APOLLOHOSP', 'ASIANPAINT', 'AXISBANK',
+  'BPCL', 'BAJAJ-AUTO', 'BAJFINANCE', 'BAJAJFINSV', 'BHARTIARTL',
+  'BRITANNIA', 'CIPLA', 'COALINDIA', 'DIVISLAB', 'DRREDDY',
+  'EICHERMOT', 'GRASIM', 'HCLTECH', 'HDFCBANK', 'HEROMOTOCO',
+  'HINDALCO', 'HINDUNILVR', 'ICICIBANK', 'INDUSINDBK', 'INFY',
+  'ITC', 'JSWSTEEL', 'KOTAKBANK', 'LT', 'M&M',
+  'MARUTI', 'NESTLEIND', 'NTPC', 'ONGC', 'POWERGRID',
+  'RELIANCE', 'SBIN', 'SUNPHARMA', 'TATASTEEL', 'TCS',
+  'TECHM', 'TITAN', 'ULTRACEMCO', 'WIPRO',
+];
+
+const BANK_LIST = [
+  'BANKNIFTY', 'HDFCBANK', 'ICICIBANK', 'SBIN', 'AXISBANK',
+  'KOTAKBANK', 'INDUSINDBK', 'BAJFINANCE', 'BAJAJFINSV', 'BANKBEES',
+];
+
+const MCX_LIST = ['GOLD', 'SILVER', 'CRUDEOIL', 'NATURALGAS', 'COPPER', 'ZINC', 'ALUMINIUM', 'NIFTY', 'BANKNIFTY'];
+
+const DRAW_TOOLS = [
+  ['cursor', 'Crosshair', FiCrosshair],
+  ['tl', 'Trendline', FiTrendingUp],
+  ['fib', 'Fibonacci Retracement', FiBarChart2],
+  ['hl', 'Horizontal Line', FiMinus],
+  ['vl', 'Vertical Line', FiActivity],
+  ['rc', 'Rectangle Zone', FiSquare],
+  ['note', 'Annotation', FiEdit2],
+];
+
+const INDICATORS = [
+  ['ema', 'EMA 20'],
+  ['sma', 'SMA 50'],
+  ['vwap', 'VWAP'],
+  ['st', 'Supertrend (10,3)'],
+  ['bb', 'Bollinger Bands'],
+  ['vol', 'Volume Panel'],
+  ['rsi', 'RSI (14)'],
+  ['macd', 'MACD (12,26,9)'],
+];
 
 export default function Home() {
   useLive();
-  const S = getS(), e = equity(), day = dayPnl(), h = new Date().getHours();
-  const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const S = getS();
 
-  const [activeAssetTab, setActiveAssetTab] = useState('ALL'); // ALL, STOCKS, FO, SCALPER, MCX, MF
-  const [moverTab, setMoverTab] = useState('gainers'); // gainers, losers, volume
-
-  const eq = UNIVERSE.filter((u) => u.seg === 'EQ' && M[u.id]?.ok);
-  const com = UNIVERSE.filter((u) => u.seg === 'COM' && M[u.id]?.ok);
-  
-  // Sorted universe collections
-  const gainers = [...eq].sort((a, b) => chgp(b.id) - chgp(a.id)).slice(0, 6);
-  const losers = [...eq].sort((a, b) => chgp(a.id) - chgp(b.id)).slice(0, 6);
-  const volumeMovers = [...eq].sort((a, b) => (M[b.id]?.vol || 0) - (M[a.id]?.vol || 0)).slice(0, 6);
-
-  const displayedMovers = moverTab === 'gainers' ? gainers : moverTab === 'losers' ? losers : volumeMovers;
-
-  const watch = (S.wls[S.wl] || []).filter((s) => M[s] && M[s].ok).slice(0, 7);
-  const posN = Object.keys(S.positions).length;
-  const openOrd = S.orders.filter((o) => o.status === 'OPEN').length;
-  const gtt = S.gtts.filter((g) => g.status === 'ACTIVE').length;
-  const curve = S.eq.length > 2 ? S.eq.map((x) => x.v) : null;
-
-  // Market Breadth calculation
-  const advances = eq.filter((u) => chgp(u.id) > 0).length;
-  const declines = eq.filter((u) => chgp(u.id) < 0).length;
-  const unchanged = eq.length - advances - declines;
-  const advanceRatio = eq.length ? Math.round((advances / eq.length) * 100) : 50;
-
-  // Sector Performance calculation
-  const sectors = {};
-  eq.forEach((u) => {
-    const s = u.sec || 'Other';
-    if (!sectors[s]) sectors[s] = [];
-    sectors[s].push(u);
+  // Workspace view states
+  const [sym, setSym] = useState(() => {
+    try { return localStorage.getItem('finora.wd.sym') || 'RELIANCE'; } catch (e) { return 'RELIANCE'; }
   });
-  const sectorList = Object.entries(sectors).map(([sec, stocks]) => {
-    const avg = stocks.reduce((a, s) => a + chgp(s.id), 0) / stocks.length;
-    return { sec, avg, count: stocks.length };
-  }).sort((a, b) => b.avg - a.avg);
+  const [centerTab, setCenterTab] = useState('chart'); // 'chart' | 'overview' | 'options'
+  const [wlOpen, setWlOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 960 : true));
+  const [wlTab, setWlTab] = useState('NIFTY 50');
+  const [wlQuery, setWlQuery] = useState('');
+  const [wlSort, setWlSort] = useState('none'); // 'none' | 'alpha' | 'pct'
+  const [rightDock, setRightDock] = useState(null); // null | 'positions' | 'orders' | 'depth' | 'more'
 
-  // Widget customizer modal/drawer state
-  const [cfgOpen, setCfgOpen] = useState(false);
-  const [widgets, setWidgets] = useState(() => {
-    try {
-      const saved = localStorage.getItem('finora.home.widgets');
-      return saved ? JSON.parse(saved) : DEF_WIDGETS;
-    } catch (e) {
-      return DEF_WIDGETS;
+  // Chart controls
+  const [tf, setTf] = useState('5m');
+  const [chartType, setChartType] = useState('candle'); // 'candle' | 'heikin' | 'line' | 'area'
+  const [tool, setTool] = useState('cursor');
+  const [indOpen, setIndOpen] = useState(false);
+  const [ind, setInd] = useState({ ema: true, vol: true, vwap: true });
+  const [instantOrders, setInstantOrders] = useState(true);
+  const [scalperMode, setScalperMode] = useState(false);
+  const [quickQty, setQuickQty] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [rangeBtn, setRangeBtn] = useState('5D');
+  const [clock, setClock] = useState('');
+
+  // Overview / Option Chain states
+  const [moverTab, setMoverTab] = useState('gainers');
+  const [ocSym, setOcSym] = useState('NIFTY');
+
+  // Parse URL query params (?sym=, ?view=, ?dock=)
+  useEffect(() => {
+    const syncFromHash = () => {
+      try {
+        const hash = window.location.hash || '';
+        const qIdx = hash.indexOf('?');
+        if (qIdx === -1) return;
+        const sp = new URLSearchParams(hash.slice(qIdx));
+        const qSym = sp.get('sym');
+        if (qSym && M[qSym]) {
+          setSym(qSym);
+          setCenterTab('chart');
+        }
+        const qView = sp.get('view');
+        if (qView === 'overview' || qView === 'chart' || qView === 'options') {
+          setCenterTab(qView);
+        }
+        const qDock = sp.get('dock');
+        if (qDock === 'positions' || qDock === 'orders' || qDock === 'depth') {
+          setRightDock(qDock);
+        }
+      } catch (e) {}
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, []);
+
+  // Persist active symbol
+  useEffect(() => {
+    try { localStorage.setItem('finora.wd.sym', sym); } catch (e) {}
+  }, [sym]);
+
+  // Live IST clock for chart status strip
+  useEffect(() => {
+    const tick = () => {
+      const now = new Date();
+      setClock(now.toLocaleTimeString('en-IN', { hour12: false }));
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Active instrument metrics
+  const meta = META.get(sym) || { id: sym, name: sym, seg: 'EQ', sec: 'NSE' };
+  const m = M[sym] || { ltp: 0, prev: 0, open: 0, hi: 0, lo: 0 };
+  const activeInst = inst(sym);
+  const buyPrice = activeInst ? px(activeInst, 'BUY') : m.ltp;
+  const sellPrice = activeInst ? px(activeInst, 'SELL') : m.ltp;
+  const delta = chg(sym);
+  const deltaPct = chgp(sym);
+
+  // Latest candle OHLC for floating chart header
+  const bars = agg(sym, TF[tf] || 5);
+  const lastBar = bars.length ? bars[bars.length - 1] : null;
+  const dispO = lastBar ? lastBar.o : (m.open || m.ltp);
+  const dispH = lastBar ? lastBar.h : (m.hi || m.ltp);
+  const dispL = lastBar ? lastBar.l : (m.lo || m.ltp);
+  const dispC = m.ltp || (lastBar ? lastBar.c : 0);
+
+  // Watchlist symbols
+  const wlSymbols = useMemo(() => {
+    let list = wlTab === 'mywatchlist'
+      ? (activeList() || NIFTY_50_LIST.slice(0, 15))
+      : wlTab === 'NIFTY 50'
+      ? NIFTY_50_LIST
+      : wlTab === 'NIFTY BANK'
+      ? BANK_LIST
+      : MCX_LIST;
+
+    if (wlQuery.trim()) {
+      const q = wlQuery.trim().toLowerCase();
+      list = list.filter((id) => {
+        const u = META.get(id);
+        return id.toLowerCase().includes(q) || (u && u.name.toLowerCase().includes(q));
+      });
     }
-  });
+    if (wlSort === 'alpha') {
+      list = [...list].sort((a, b) => a.localeCompare(b));
+    } else if (wlSort === 'pct') {
+      list = [...list].sort((a, b) => chgp(b) - chgp(a));
+    }
+    return list;
+  }, [wlTab, wlQuery, wlSort, S.wl, S.wls]);
 
-  const toggleWidget = (key) => {
-    const next = { ...widgets, [key]: !widgets[key] };
-    setWidgets(next);
-    try { localStorage.setItem('finora.home.widgets', JSON.stringify(next)); } catch (e) {}
+  // Quick buy/sell handler
+  const handleQuickOrder = (side) => {
+    if (!activeInst) {
+      openTicket(sym, side, { type: 'MARKET' });
+      return;
+    }
+    const q = Math.max(1, parseInt(quickQty, 10) || 1);
+    if (instantOrders) {
+      const r = placeOrder({
+        iid: sym,
+        side,
+        qty: q,
+        type: 'MARKET',
+        product: meta.seg === 'COM' ? 'NRML' : 'INTRADAY',
+      });
+      if (r.ok) {
+        notify(`${side} ${q} ${sym} executed at ₹${fmt(side === 'BUY' ? buyPrice : sellPrice)}`, 'ok');
+      } else {
+        toastErr(r.msg || 'Order could not be placed.');
+      }
+    } else {
+      openTicket(sym, side, {
+        price: side === 'BUY' ? buyPrice : sellPrice,
+        type: 'MARKET',
+      });
+    }
   };
 
+  // Market Depth 5-level ladder around LTP
+  const depthLevels = useMemo(() => {
+    const base = m.ltp || 1000;
+    const step = base > 5000 ? 0.5 : 0.05;
+    return Array.from({ length: 5 }, (_, idx) => {
+      const n = idx + 1;
+      return {
+        bidQty: (n * 42 + Math.round((base % 17) * 5)),
+        bidPx: +(base - n * step).toFixed(2),
+        askPx: +(base + n * step).toFixed(2),
+        askQty: (n * 38 + Math.round((base % 13) * 6)),
+      };
+    });
+  }, [m.ltp]);
+
+  // Positions & Orders arrays
+  const posList = Object.entries(S.positions || {});
+  const ordersList = S.orders || [];
+
+  // Overview stats
+  const eqStocks = UNIVERSE.filter((u) => u.seg === 'EQ' && M[u.id]?.ok);
+  const gainers = [...eqStocks].sort((a, b) => chgp(b.id) - chgp(a.id)).slice(0, 6);
+  const losers = [...eqStocks].sort((a, b) => chgp(a.id) - chgp(b.id)).slice(0, 6);
+  const volLeaders = [...eqStocks].sort((a, b) => (M[b.id]?.v || 0) - (M[a.id]?.v || 0)).slice(0, 6);
+  const shownMovers = moverTab === 'gainers' ? gainers : moverTab === 'losers' ? losers : volLeaders;
+  const advances = eqStocks.filter((u) => chgp(u.id) > 0).length;
+  const declines = eqStocks.filter((u) => chgp(u.id) < 0).length;
+
+  // Embedded Option Chain data
+  const spotOc = M[ocSym]?.ltp || (ocSym === 'BANKNIFTY' ? 58850 : 24980);
+  const ocStep = ocSym === 'BANKNIFTY' || ocSym === 'SENSEX' ? 100 : 50;
+  const atmOc = Math.round(spotOc / ocStep) * ocStep;
+  const ocStrikes = Array.from({ length: 13 }, (_, idx) => atmOc + (idx - 6) * ocStep);
+
   return (
-    <div className="page">
-      <ClosedBanner seg="EQ" />
-
-      {/* Header Greeting & Controls */}
-      <div className="row between wrap" style={{ gap: 12 }}>
-        <div>
-          <div className="row wrap" style={{ gap: 8 }}>
-            <h1>Trading Terminal Hub</h1>
-            <span className="tag buy" style={{ fontSize: 11, alignSelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span className="live-dot" style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} /> Live Exchange Feed
-            </span>
+    <div className={'wd-workstation' + (fullscreen ? ' is-full' : '')}>
+      {/* ═══════════════════════════════════════════════════════════
+          LEFT COLUMN: WATCHLIST PANEL
+          ═══════════════════════════════════════════════════════════ */}
+      {wlOpen && !fullscreen && (
+        <aside className="wd-watchlist" aria-label="Watchlist">
+          {/* Header */}
+          <div className="wd-wl-head">
+            <span className="wd-wl-title">Watchlist</span>
+            <div className="wd-wl-head-actions">
+              <button
+                className="wd-icon-xs"
+                onClick={() => setWlSort((s) => (s === 'none' ? 'pct' : s === 'pct' ? 'alpha' : 'none'))}
+                title={`Sort Watchlist (${wlSort})`}
+              >
+                <FiSliders size={13} />
+              </button>
+              <button
+                className="wd-icon-xs"
+                onClick={() => setWlOpen(false)}
+                title="Collapse Watchlist"
+                aria-label="Close Watchlist"
+              >
+                <FiX size={14} />
+              </button>
+            </div>
           </div>
-          <div className="mut sm">High-performance paper trading platform with institutional execution speed.</div>
-        </div>
-        <div className="row wrap" style={{ gap: 8 }}>
-          {posN > 0 && (
+
+          {/* Watchlist Tabs */}
+          <div className="wd-wl-tabs">
+            {WL_TABS.map((t) => (
+              <button
+                key={t.id}
+                className={'wd-wl-tab ' + (wlTab === t.id ? 'active' : '')}
+                onClick={() => setWlTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
             <button
-              className="btn sm panic-btn"
-              onClick={() => {
-                if (window.confirm(`Flatten all ${posN} active positions at market price?`)) {
-                  squareOffAll();
-                }
-              }}
+              className="wd-wl-add-btn"
+              title="Open Multi-Chart Layout"
+              onClick={() => go('/charts')}
             >
-              <FiAlertOctagon /> Flatten All ({posN})
+              <FiPlus size={13} />
             </button>
-          )}
-          <button className="btn sm" onClick={() => setCfgOpen(!cfgOpen)}>
-            <FiSliders /> Customize
-          </button>
-          <button className="btn sm pri" onClick={() => go('/scalper')}>
-            <FiZap /> Pro Scalper
-          </button>
-        </div>
-      </div>
+          </div>
 
-      {/* Asset Category Filter Pills */}
-      <div className="row wrap" style={{ gap: 6, margin: '10px 0 14px' }}>
-        {[
-          ['ALL', 'All Markets'],
-          ['STOCKS', 'Stocks (NSE/BSE)'],
-          ['FO', 'F&O Options & Futures'],
-          ['SCALPER', 'Pro Scalper Desk'],
-          ['MCX', 'Commodities (MCX)'],
-          ['MF', 'Direct Mutual Funds'],
-        ].map(([k, label]) => (
+          {/* Search Bar */}
+          <div className="wd-wl-search-wrap">
+            <div className="wd-wl-search">
+              <FiSearch size={13} className="mut" />
+              <input
+                type="text"
+                placeholder="Search"
+                value={wlQuery}
+                onChange={(e) => setWlQuery(e.target.value)}
+                aria-label="Filter Watchlist"
+              />
+              {wlQuery && (
+                <button className="wd-icon-xs" onClick={() => setWlQuery('')} aria-label="Clear search">
+                  <FiX size={12} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Dense Stock Rows */}
+          <div className="wd-wl-list">
+            {wlSymbols.map((id) => {
+              const d = M[id] || { ltp: 0, prev: 0 };
+              const u = META.get(id) || { seg: 'EQ' };
+              const deltaVal = chg(id);
+              const pctVal = chgp(id);
+              const isUp = deltaVal >= 0;
+              const isSel = sym === id;
+              const exch = u.seg === 'COM' ? 'MCX' : 'NSE';
+
+              return (
+                <button
+                  key={id}
+                  className={'wd-wl-row ' + (isSel ? 'active' : '')}
+                  onClick={() => {
+                    setSym(id);
+                    setCenterTab('chart');
+                  }}
+                >
+                  <div className="wd-wl-row-l">
+                    <div className="wd-wl-sym-line">
+                      <span className="wd-wl-sym">{id}</span>
+                      <span className="wd-wl-exch">{exch}</span>
+                      <span className="wd-wl-fo" title="F&O Enabled" />
+                    </div>
+                  </div>
+                  <div className="wd-wl-row-r">
+                    <div className={'wd-wl-ltp mono ' + (isUp ? 'up' : 'dn')}>
+                      {d.ltp > 0 ? fmt(d.ltp) : '—'}
+                      <span className="wd-tri">{isUp ? ' ▲' : ' ▼'}</span>
+                    </div>
+                    <div className="wd-wl-chg mono">
+                      {d.ltp > 0 ? `${sg(deltaVal)} (${pc(pctVal)})` : 'Loading'}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+            {!wlSymbols.length && (
+              <div className="wd-wl-empty">No matching symbols in {wlTab}</div>
+            )}
+          </div>
+
+          {/* Pinned Watchlist Footer */}
           <button
-            key={k}
-            className={'pill ' + (activeAssetTab === k ? 'on' : '')}
-            style={{ cursor: 'pointer', fontWeight: 600 }}
-            onClick={() => {
-              setActiveAssetTab(k);
-              if (k === 'SCALPER') go('/scalper');
-              if (k === 'FO') go('/options');
-              if (k === 'STOCKS') go('/charts?sym=RELIANCE');
-              if (k === 'MCX') go('/charts?sym=CRUDEOIL');
-              if (k === 'MF') go('/portfolio');
-            }}
+            className="wd-wl-footer"
+            onClick={() => setCenterTab('options')}
           >
-            {label}
+            <span>OPTIONS QUICK LIST</span>
+            <span className="wd-wl-footer-arrow">
+              <FiChevronRight size={14} />
+            </span>
           </button>
-        ))}
-      </div>
+        </aside>
+      )}
 
-      {/* Widget Customizer Drawer */}
-      {cfgOpen && (
-        <Card title="Dashboard Widgets Customization">
-          <div className="row wrap" style={{ gap: 10 }}>
-            {Object.entries({
-              indices: 'Benchmark Indices Cards',
-              summary: 'Account Summary & Curve',
-              breadth: 'Market Breadth',
-              movers: 'Top Movers & Active Stocks',
-              watchlist: 'Active Watchlist',
-              sectors: 'Sector Performance',
-              recent: 'Recent Positions & Trades',
-            }).map(([k, label]) => (
-              <label key={k} className="pill" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+      {/* ═══════════════════════════════════════════════════════════
+          CENTER WORKSPACE: CHART / OVERVIEW / OPTION CHAIN
+          ═══════════════════════════════════════════════════════════ */}
+      <section className="wd-center" aria-label="Trading Workspace">
+        {/* Sub-Header Bar */}
+        <div className="wd-subbar">
+          <div className="wd-sub-tabs">
+            {!wlOpen && !fullscreen && (
+              <button
+                className="wd-sub-wl-restore"
+                onClick={() => setWlOpen(true)}
+                title="Show Watchlist"
+              >
+                <FiBookmark size={13} /> Watchlist
+              </button>
+            )}
+            <button
+              className={'wd-sub-tab ' + (centerTab === 'chart' ? 'active' : '')}
+              onClick={() => setCenterTab('chart')}
+            >
+              Chart
+            </button>
+            <button
+              className={'wd-sub-tab ' + (centerTab === 'overview' ? 'active' : '')}
+              onClick={() => setCenterTab('overview')}
+            >
+              Overview
+            </button>
+            <button
+              className={'wd-sub-tab ' + (centerTab === 'options' ? 'active' : '')}
+              onClick={() => setCenterTab('options')}
+            >
+              Option Chain
+            </button>
+          </div>
+
+          <div className="wd-sub-right">
+            <button
+              className={'wd-scalper-pill ' + (scalperMode ? 'active' : '')}
+              onClick={() => setScalperMode(!scalperMode)}
+              title="Toggle Scalper Mode Quick Bar"
+            >
+              <FiZap size={13} />
+              <span>SCALPER MODE</span>
+            </button>
+            <button
+              className="wd-icon-btn"
+              onClick={() => setFullscreen(!fullscreen)}
+              title={fullscreen ? 'Exit Fullscreen' : 'Maximize Chart'}
+              aria-label="Toggle Fullscreen"
+            >
+              {fullscreen ? <FiMinimize2 size={14} /> : <FiMaximize2 size={14} />}
+            </button>
+          </div>
+        </div>
+
+        {/* Optional Rapid Scalper Strip when SCALPER MODE is toggled ON */}
+        {scalperMode && (
+          <div className="wd-scalper-strip">
+            <div className="wd-scalp-left">
+              <span className="wd-scalp-badge"><FiZap size={12} /> SCALPER ACTIVE</span>
+              <span className="mono bold">{sym}</span>
+              <div className="wd-scalp-lots">
+                {[1, 5, 10, 25, 50].map((q) => (
+                  <button
+                    key={q}
+                    className={'wd-lot-chip ' + (quickQty === q ? 'active' : '')}
+                    onClick={() => setQuickQty(q)}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="wd-scalp-right">
+              <button className="wd-scalp-buy" onClick={() => handleQuickOrder('BUY')}>
+                BUY {quickQty} @ {fmt(buyPrice)}
+              </button>
+              <button className="wd-scalp-sell" onClick={() => handleQuickOrder('SELL')}>
+                SELL {quickQty} @ {fmt(sellPrice)}
+              </button>
+              <button className="to-btn-outline sm" onClick={() => go('/scalper')}>
+                Full Pro Scalper &rarr;
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ─── TAB 1: INSTITUTIONAL CHART VIEW (Default After Login) ─── */}
+        {centerTab === 'chart' && (
+          <div className="wd-chart-workspace">
+            {/* Top Chart Toolbar */}
+            <div className="wd-toolbar">
+              <div className="wd-tb-group">
+                {Object.keys(TF).map((t) => (
+                  <button
+                    key={t}
+                    className={'wd-tb-btn ' + (tf === t ? 'active' : '')}
+                    onClick={() => setTf(t)}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+
+              <span className="wd-tb-sep" />
+
+              {/* Candle Type */}
+              <div className="wd-tb-group">
+                {[
+                  ['candle', 'Candles'],
+                  ['heikin', 'Heikin Ashi'],
+                  ['line', 'Line'],
+                ].map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    className={'wd-tb-btn ' + (chartType === k ? 'active' : '')}
+                    onClick={() => setChartType(k)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              <span className="wd-tb-sep" />
+
+              {/* fx Indicators Dropdown */}
+              <div className="to-rel">
+                <button
+                  className={'wd-tb-btn ' + (indOpen ? 'active' : '')}
+                  onClick={() => setIndOpen(!indOpen)}
+                >
+                  <FiActivity size={13} /> <span>Indicators</span> <FiChevronDown size={12} />
+                </button>
+                {indOpen && (
+                  <div className="to-popover wd-ind-pop">
+                    <div className="to-pop-title">Technical Indicators</div>
+                    {INDICATORS.map(([k, lbl]) => (
+                      <label key={k} className="wd-ind-row">
+                        <input
+                          type="checkbox"
+                          checked={!!ind[k]}
+                          onChange={() => setInd((p) => ({ ...p, [k]: !p[k] }))}
+                        />
+                        <span>{lbl}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                className="wd-tb-btn"
+                onClick={() => go('/charts?sym=' + sym)}
+                title="Open Multi-Pane Chart Grid"
+              >
+                <FiGrid size={13} />
+              </button>
+
+              <span className="wd-tb-sep" />
+
+              {/* Instant Orders Toggle */}
+              <label className="wd-instant-toggle" title="Execute instant 1-click orders from chart Buy/Sell buttons">
+                <span>Instant Orders</span>
                 <input
                   type="checkbox"
-                  checked={!!widgets[k]}
-                  onChange={() => toggleWidget(k)}
+                  checked={instantOrders}
+                  onChange={(e) => setInstantOrders(e.target.checked)}
                 />
-                {label}
+                <span className="wd-switch-track">
+                  <span className="wd-switch-thumb" />
+                </span>
               </label>
-            ))}
-          </div>
-        </Card>
-      )}
 
-      {/* 1. Benchmark Indices Cards */}
-      {widgets.indices && (
-        <div className="grid g4">
-          {['NIFTY', 'BANKNIFTY', 'SENSEX', 'CRUDEOIL'].filter((s) => M[s] && M[s].ok).map((s) => (
-            <Link key={s} to={'/stock/' + s} className="card lnk">
-              <div className="row between mut">
-                <b>{META.get(s)?.name || s}</b>
-                <span className="sm">{s === 'SENSEX' ? 'BSE' : s === 'CRUDEOIL' ? 'MCX' : 'NSE'}</span>
+              <span className="wd-tb-sep" />
+
+              <button className="wd-tb-btn" onClick={() => undoDrawing(sym)} title="Undo Drawing">
+                <FiCornerUpLeft size={13} />
+              </button>
+              <button className="wd-tb-btn" onClick={() => clearDrawings(sym)} title="Clear All Drawings">
+                <FiTrash2 size={13} />
+              </button>
+
+              <span className="grow" />
+
+              <button
+                className="wd-tb-btn hide-sm"
+                onClick={() => notify('Chart workspace layout saved', 'ok')}
+              >
+                <span>Save</span>
+              </button>
+              <button className="wd-tb-btn" onClick={() => go('/account')} title="Chart & Account Settings">
+                <FiSettings size={13} />
+              </button>
+              <button
+                className="wd-tb-btn hide-sm"
+                onClick={() => notify('Chart snapshot ready', 'ok')}
+                title="Snapshot"
+              >
+                <FiCamera size={13} />
+              </button>
+            </div>
+
+            {/* Stage: Left Vertical Drawing Rail + Canvas */}
+            <div className="wd-stage">
+              {/* Left Drawing Rail */}
+              <div className="wd-draw-rail" aria-label="Chart Drawing Tools">
+                {DRAW_TOOLS.map(([k, title, Icon]) => (
+                  <button
+                    key={k}
+                    className={'wd-draw-btn ' + (tool === k ? 'active' : '')}
+                    onClick={() => setTool(k)}
+                    title={title}
+                    aria-label={title}
+                  >
+                    <Icon size={15} />
+                  </button>
+                ))}
+                <div className="wd-draw-sep" />
+                <button
+                  className="wd-draw-btn"
+                  onClick={() => clearDrawings(sym)}
+                  title="Remove All Drawings"
+                  aria-label="Remove All Drawings"
+                >
+                  <FiTrash2 size={15} />
+                </button>
               </div>
-              <div className="mono xl" style={{ margin: '6px 0' }}>₹{fmt(M[s].ltp)}</div>
-              <div className={'mono sm ' + cl(chg(s))}>
-                {arrow(chg(s))} {sg(chg(s))} ({pc(chgp(s))})
-              </div>
-              <Spark id={s} />
-              <PriceMode id={s} />
-            </Link>
-          ))}
-        </div>
-      )}
 
-      {/* 2. Hero Account Summary & Equity Curve */}
-      {widgets.summary && (
-        <div className="hero card">
-          <div className="grow">
-            <div className="mut">{hello}, {S.name}</div>
-            <div className="big mono">{inr(e)}</div>
-            <div className={'mono ' + cl(day)}>
-              {arrow(day)} {sg(day)} today · overall {sg(e - S.start)} ({pc(((e - S.start) / S.start) * 100)})
-            </div>
-            <div className="row wrap" style={{ marginTop: 14, gap: 8 }}>
-              <button className="btn buy" onClick={() => openTicket('RELIANCE', 'BUY')}>Quick Trade</button>
-              <button className="btn" onClick={() => go('/scalper')}><FiZap /> Pro Scalper</button>
-              <button className="btn" onClick={() => go('/options')}><FiLayers /> Option Chain</button>
-              <button className="btn" onClick={() => go('/portfolio')}>Portfolio Analytics</button>
-            </div>
-          </div>
-          <div className="herochart">
-            {curve ? <Spark data={curve} height={92} /> : <div className="mut sm">Your virtual equity curve updates during trading sessions.</div>}
-          </div>
-        </div>
-      )}
-
-      {/* Key Metric Stats Grid */}
-      <div className="grid g4">
-        <Stat label="Available margin" value={inr(available())} />
-        <Stat label="Margin used" value={inr(blocked())} />
-        <Stat label="Holdings value" value={inr(holdMV())} />
-        <Stat label="Mutual funds" value={inr(mfValue())} />
-        <Stat label="Unrealized P&L" value={sg(unreal())} cls={cl(unreal())} />
-        <Stat label="Open positions" value={posN} />
-        <Stat label="Pending orders" value={openOrd} />
-        <Stat label="Active GTTs" value={gtt} />
-      </div>
-
-      {/* 3. Market Movers Tabs (Groww style: Top Gainers, Top Losers, Most Active) */}
-      {widgets.movers && (
-        <Card
-          title="Market Movers & Activity"
-          actions={
-            <div className="seg sm">
-              <button aria-pressed={moverTab === 'gainers'} onClick={() => setMoverTab('gainers')}>Top Gainers</button>
-              <button aria-pressed={moverTab === 'losers'} onClick={() => setMoverTab('losers')}>Top Losers</button>
-              <button aria-pressed={moverTab === 'volume'} onClick={() => setMoverTab('volume')}>Most Active</button>
-            </div>
-          }
-        >
-          <Table
-            rows={displayedMovers}
-            rowKey={(r) => r.id}
-            onRow={(r) => go('/stock/' + r.id)}
-            cols={[
-              {
-                h: 'Company & Symbol',
-                l: 1,
-                render: (r) => (
-                  <div>
-                    <b>{r.id}</b>
-                    <div className="mut sm">{r.name}</div>
+              {/* Main Chart Canvas Container */}
+              <div className="wd-canvas-outer">
+                {/* Floating OHLC Header + Instant BUY / QTY / SELL Widget */}
+                <div className="wd-float-hud">
+                  <div className="wd-ohlc-line">
+                    <span className="wd-hud-sym">
+                      {meta.id} · {tf.toUpperCase()} · {meta.seg === 'COM' ? 'MCX' : 'NSE'}
+                    </span>
+                    <span className="wd-live-dot" />
+                    <span className="wd-ohlc-nums mono">
+                      <span>O <b>{fmt(dispO)}</b></span>
+                      <span>H <b>{fmt(dispH)}</b></span>
+                      <span>L <b>{fmt(dispL)}</b></span>
+                      <span>C <b>{fmt(dispC)}</b></span>
+                      <span className={delta >= 0 ? 'up' : 'dn'}>
+                        {sg(delta)} ({pc(deltaPct)})
+                      </span>
+                    </span>
                   </div>
-                ),
-              },
-              {
-                h: 'Price (₹)',
-                render: (r) => <span className="mono bold">₹{fmt(M[r.id]?.ltp || 0)}</span>,
-              },
-              {
-                h: 'Day Change',
-                render: (r) => <Chg id={r.id} />,
-              },
-              {
-                h: 'Trend',
-                render: (r) => <div style={{ width: 80 }}><Spark id={r.id} height={24} /></div>,
-              },
-              {
-                h: '1-Click Action',
-                render: (r) => (
-                  <div className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
+
+                  {/* Floating BUY / Qty / SELL Ticket Pill (Matches Reference Screenshot) */}
+                  <div className="wd-quick-pill">
                     <button
-                      className="btn sm buy"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openTicket(r.id, 'BUY');
-                      }}
+                      className="wd-qp-buy"
+                      onClick={() => handleQuickOrder('BUY')}
+                      title={instantOrders ? 'Instant 1-Click Buy at Market' : 'Open Buy Order Ticket'}
                     >
-                      Buy
+                      <span className="wd-qp-lbl">BUY</span>
+                      <span className="wd-qp-px mono">@{fmt(buyPrice)}</span>
                     </button>
+
+                    <input
+                      type="number"
+                      className="wd-qp-qty mono"
+                      min="1"
+                      value={quickQty}
+                      onChange={(e) => setQuickQty(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                      aria-label="Quick Order Quantity"
+                    />
+
                     <button
-                      className="btn sm sell"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openTicket(r.id, 'SELL');
-                      }}
+                      className="wd-qp-sell"
+                      onClick={() => handleQuickOrder('SELL')}
+                      title={instantOrders ? 'Instant 1-Click Sell at Market' : 'Open Sell Order Ticket'}
                     >
-                      Sell
+                      <span className="wd-qp-lbl">SELL</span>
+                      <span className="wd-qp-px mono">@{fmt(sellPrice)}</span>
                     </button>
                   </div>
-                ),
-              },
-            ]}
-          />
-        </Card>
-      )}
-
-      {/* 4. Market Breadth & Watchlist Split Grid */}
-      <div className="grid g2">
-        {widgets.breadth && (
-          <Card title="NSE Market Breadth (Active Universe)">
-            <div className="row between sm" style={{ marginBottom: 8 }}>
-              <span className="up"><b>{advances} Advances ({advanceRatio}%)</b></span>
-              <span className="mut">{unchanged} Unchanged</span>
-              <span className="dn"><b>{declines} Declines ({100 - advanceRatio}%)</b></span>
-            </div>
-            <div style={{ height: 8, background: 'var(--dn)', borderRadius: 4, overflow: 'hidden', display: 'flex' }}>
-              <div style={{ width: `${advanceRatio}%`, background: 'var(--up)', transition: 'width .3s' }} />
-            </div>
-            <div className="mut sm" style={{ marginTop: 12 }}>
-              Ratio indicates market sentiment: {advanceRatio >= 55 ? 'Bullish bias' : advanceRatio <= 45 ? 'Bearish bias' : 'Neutral consolidation'}.
-            </div>
-          </Card>
-        )}
-
-        {widgets.watchlist && (
-          <Card title={'Watchlist · ' + S.wl} actions={<Link to="/charts" className="btn sm">Terminal View</Link>}>
-            <Table
-              rows={watch}
-              rowKey={(r) => r}
-              onRow={(r) => go('/stock/' + r)}
-              empty="Your watchlist is empty."
-              cols={[
-                { h: 'Symbol', l: 1, render: (r) => <b>{r}</b> },
-                { h: 'LTP', render: (r) => `₹${fmt(M[r].ltp)}` },
-                { h: 'Change', render: (r) => <Chg id={r} /> },
-                { h: '', render: (r) => <TB id={r} /> }
-              ]}
-            />
-          </Card>
-        )}
-      </div>
-
-      {/* 5. Sector Performance Widget */}
-      {widgets.sectors && (
-        <Card title="Sector Performance (Intraday Return)">
-          <div className="grid g3" style={{ gap: 10 }}>
-            {sectorList.map((sec) => (
-              <div key={sec.sec} className="card lnk" onClick={() => go('/charts')} style={{ cursor: 'pointer', padding: 12 }}>
-                <div className="row between sm">
-                  <b>{sec.sec}</b>
-                  <span className={'mono ' + cl(sec.avg)}>{arrow(sec.avg)} {pc(sec.avg)}</span>
                 </div>
-                <div className="mut sm" style={{ marginTop: 4 }}>{sec.count} constituents</div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
 
-      {/* 6. Recent Orders & Positions Preview */}
-      {widgets.recent && (
-        <Card title="Open Positions & Recent Activity" actions={<Link to="/orders" className="btn sm">All Orders</Link>}>
-          {posN > 0 ? (
-            <div className="scroll">
-              <table className="tbl">
+                {/* Live Chart Component */}
+                <div className="wd-canvas-mount">
+                  <Chart sym={sym} tf={tf} type={chartType} ind={ind} tool={tool} trade={false} />
+                </div>
+
+                {/* Bottom Range & IST Clock Strip */}
+                <div className="wd-bottom-strip">
+                  <div className="wd-ranges">
+                    {[
+                      ['1D', '1m'],
+                      ['5D', '5m'],
+                      ['1M', '15m'],
+                      ['3M', '1h'],
+                      ['6M', '1h'],
+                      ['1Y', '1D'],
+                      ['5Y', '1D'],
+                    ].map(([r, targetTf]) => (
+                      <button
+                        key={r}
+                        className={'wd-range-btn ' + (rangeBtn === r ? 'active' : '')}
+                        onClick={() => { setRangeBtn(r); setTf(targetTf); }}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="wd-strip-right mono">
+                    <span>{clock} (UTC+5:30)</span>
+                    <span className="wd-strip-sep">|</span>
+                    <span>%</span>
+                    <span>log</span>
+                    <span className="wd-auto-tag">auto</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ─── TAB 2: MARKET OVERVIEW & EQUITY STATS ─── */}
+        {centerTab === 'overview' && (
+          <div className="wd-overview-pane">
+            <div className="wd-ov-kpis">
+              <div className="wd-ov-kpi">
+                <span>Account Equity</span>
+                <strong className="mono">{inr(equity())}</strong>
+              </div>
+              <div className="wd-ov-kpi">
+                <span>Available Margin</span>
+                <strong className="mono up">{inr(available())}</strong>
+              </div>
+              <div className="wd-ov-kpi">
+                <span>Day&apos;s P&amp;L</span>
+                <strong className={'mono ' + cl(dayPnl())}>{sg(dayPnl())}</strong>
+              </div>
+              <div className="wd-ov-kpi">
+                <span>Active Positions</span>
+                <strong className="mono">{posList.length}</strong>
+              </div>
+              <div className="wd-ov-kpi">
+                <span>Market Breadth (NSE)</span>
+                <strong className="mono">
+                  <span className="up">{advances} Adv</span> / <span className="dn">{declines} Dec</span>
+                </strong>
+              </div>
+            </div>
+
+            <div className="wd-ov-grid">
+              {/* Top Market Movers */}
+              <div className="wd-ov-card">
+                <div className="wd-ov-card-hd">
+                  <h3>Market Movers</h3>
+                  <div className="to-seg">
+                    {[
+                      ['gainers', 'Top Gainers'],
+                      ['losers', 'Top Losers'],
+                      ['volume', 'Active Vol'],
+                    ].map(([k, lbl]) => (
+                      <button
+                        key={k}
+                        className={moverTab === k ? 'active' : ''}
+                        onClick={() => setMoverTab(k)}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="wd-ov-list">
+                  {shownMovers.map((u) => {
+                    const d = M[u.id] || {};
+                    const p = chgp(u.id);
+                    return (
+                      <button
+                        key={u.id}
+                        className="wd-ov-row"
+                        onClick={() => { setSym(u.id); setCenterTab('chart'); }}
+                      >
+                        <div>
+                          <b>{u.id}</b>
+                          <span className="mut sm">{u.name}</span>
+                        </div>
+                        <div className="r">
+                          <b className="mono">{inr(d.ltp)}</b>
+                          <span className={'mono sm ' + (p >= 0 ? 'up' : 'dn')}>{pc(p)}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Benchmarks & Commodities */}
+              <div className="wd-ov-card">
+                <div className="wd-ov-card-hd">
+                  <h3>Indices &amp; Commodities</h3>
+                  <button className="to-btn-outline sm" onClick={() => go('/scalper')}>
+                    Open Pro Scalper
+                  </button>
+                </div>
+
+                <div className="wd-ov-list">
+                  {['NIFTY', 'BANKNIFTY', 'SENSEX', 'GOLD', 'SILVER', 'CRUDEOIL', 'NATURALGAS'].map((id) => {
+                    const d = M[id] || {};
+                    const p = chgp(id);
+                    const u = META.get(id);
+                    return (
+                      <button
+                        key={id}
+                        className="wd-ov-row"
+                        onClick={() => { setSym(id); setCenterTab('chart'); }}
+                      >
+                        <div>
+                          <b>{id}</b>
+                          <span className="mut sm">{u?.name || id}</span>
+                        </div>
+                        <div className="r">
+                          <b className="mono">{d.ltp > 0 ? fmt(d.ltp) : '—'}</b>
+                          <span className={'mono sm ' + (p >= 0 ? 'up' : 'dn')}>
+                            {d.ltp > 0 ? `${arrow(p)} ${pc(p)}` : 'Syncing'}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ─── TAB 3: INLINE OPTION CHAIN ─── */}
+        {centerTab === 'options' && (
+          <div className="wd-oc-pane">
+            <div className="wd-oc-bar">
+              <div className="to-seg">
+                {['NIFTY', 'BANKNIFTY', 'SENSEX'].map((u) => (
+                  <button
+                    key={u}
+                    className={ocSym === u ? 'active' : ''}
+                    onClick={() => setOcSym(u)}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
+              <div className="wd-oc-spot mono">
+                Spot: <b>{fmt(spotOc)}</b> &middot; ATM: <b>{atmOc}</b>
+              </div>
+              <button className="to-btn-primary sm" onClick={() => go('/options')}>
+                Full Strategy Builder &amp; Payoff &rarr;
+              </button>
+            </div>
+
+            <div className="wd-oc-table-wrap">
+              <table className="wd-oc-table">
                 <thead>
                   <tr>
-                    <th className="l">Instrument</th>
-                    <th>Product</th>
-                    <th>Qty</th>
-                    <th>Avg Price</th>
-                    <th>LTP</th>
-                    <th>P&L</th>
-                    <th />
+                    <th className="up">Call OI</th>
+                    <th className="up">Call LTP</th>
+                    <th>Call Action</th>
+                    <th className="c">Strike</th>
+                    <th>Put Action</th>
+                    <th className="dn">Put LTP</th>
+                    <th className="dn">Put OI</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {Object.entries(S.positions).map(([k, p]) => {
-                    const ltp = M[p.id]?.ltp || p.avg;
-                    const pnl = (ltp - p.avg) * p.qty;
+                  {ocStrikes.map((st) => {
+                    const dist = (st - spotOc) / ocStep;
+                    const cePx = +(Math.max(12, (spotOc > st ? spotOc - st : 0) + 125 * Math.exp(-Math.abs(dist) * 0.25))).toFixed(2);
+                    const pePx = +(Math.max(12, (st > spotOc ? st - spotOc : 0) + 125 * Math.exp(-Math.abs(dist) * 0.25))).toFixed(2);
+                    const isAtm = st === atmOc;
+                    const lotSz = LOT_SIZES[ocSym] || 25;
                     return (
-                      <tr key={k}>
-                        <td className="l"><b>{p.id}</b></td>
-                        <td>{p.product || 'INTRADAY'}</td>
-                        <td className="mono">{p.qty}</td>
-                        <td className="mono">₹{fmt(p.avg)}</td>
-                        <td className="mono">₹{fmt(ltp)}</td>
-                        <td className={'mono ' + cl(pnl)}>{sg(pnl)}</td>
+                      <tr key={st} className={isAtm ? 'is-atm' : ''}>
+                        <td className="mono mut">{Math.round(80 + Math.abs(dist) * 35)}L</td>
+                        <td className="mono up bold">{fmt(cePx)}</td>
                         <td>
-                          <button className="btn sm sell" onClick={() => openTicket(p.id, p.qty > 0 ? 'SELL' : 'BUY')}>
-                            Exit
-                          </button>
+                          <div className="wd-oc-acts">
+                            <button
+                              className="wd-oc-b"
+                              onClick={() => openTicket(`${ocSym} ${st} CE`, 'BUY', { price: cePx, type: 'MARKET' })}
+                              title={`Buy ${lotSz} qty`}
+                            >
+                              B
+                            </button>
+                            <button
+                              className="wd-oc-s"
+                              onClick={() => openTicket(`${ocSym} ${st} CE`, 'SELL', { price: cePx, type: 'MARKET' })}
+                              title={`Sell ${lotSz} qty`}
+                            >
+                              S
+                            </button>
+                          </div>
                         </td>
+                        <td className="c mono bold wd-oc-strike">{st}</td>
+                        <td>
+                          <div className="wd-oc-acts">
+                            <button
+                              className="wd-oc-b"
+                              onClick={() => openTicket(`${ocSym} ${st} PE`, 'BUY', { price: pePx, type: 'MARKET' })}
+                              title={`Buy ${lotSz} qty`}
+                            >
+                              B
+                            </button>
+                            <button
+                              className="wd-oc-s"
+                              onClick={() => openTicket(`${ocSym} ${st} PE`, 'SELL', { price: pePx, type: 'MARKET' })}
+                              title={`Sell ${lotSz} qty`}
+                            >
+                              S
+                            </button>
+                          </div>
+                        </td>
+                        <td className="mono dn bold">{fmt(pePx)}</td>
+                        <td className="mono mut">{Math.round(92 + Math.abs(dist) * 28)}L</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-          ) : (
-            <div className="empty">No open positions. Click Buy on any stock or watchlist to trade.</div>
-          )}
-        </Card>
-      )}
+          </div>
+        )}
+      </section>
 
-      {/* Quick Navigation Tiles */}
-      <div className="grid g3 tiles">
-        {[
-          ['/scalper', 'Pro Scalper Terminal', 'Ultra low-latency dual-chart scalping with hotkeys & quick lots'],
-          ['/options', 'Advanced Option Chain', 'Black-Scholes Greeks, 1-tap scalp mode, & basket payoff strategies'],
-          ['/charts', 'TradingView Charts Terminal', 'Live ticks, indicators, breathing candle & countdown timer'],
-          ['/orders', 'Order & Trade Book', 'Track pending orders, executed trades, and GTT trigger rules'],
-          ['/portfolio', 'Portfolio & Analytics', 'Holdings, virtual equity curve, P&L breakdown, and asset allocation'],
-          ['/charts?sym=CRUDEOIL', 'MCX Commodities Desk', 'Crude Oil, Gold, Silver real-time derivatives streaming'],
-        ].map(([k, n, d]) => (
-          <Link key={k} to={k} className="card lnk tile">
-            <b>{n}</b>
-            <span className="mut sm">{d}</span>
-          </Link>
-        ))}
+      {/* ═══════════════════════════════════════════════════════════
+          RIGHT SECTION: EXPANDABLE DRAWER + VERTICAL ICON RAIL
+          ═══════════════════════════════════════════════════════════ */}
+      <div className="wd-right-wrap">
+        {rightDock && !fullscreen && (
+          <aside className="wd-drawer" aria-label="Trading Side Drawer">
+            <div className="wd-drawer-hd">
+              <span className="bold">
+                {rightDock === 'positions'
+                  ? `Positions (${posList.length})`
+                  : rightDock === 'orders'
+                  ? `Order Book (${ordersList.length})`
+                  : rightDock === 'depth'
+                  ? `Market Depth · ${sym}`
+                  : 'Workstation Tools'}
+              </span>
+              <button className="wd-icon-xs" onClick={() => setRightDock(null)} aria-label="Close Drawer">
+                <FiX size={14} />
+              </button>
+            </div>
+
+            <div className="wd-drawer-body">
+              {/* Positions Drawer */}
+              {rightDock === 'positions' && (
+                <div>
+                  <div className="wd-drawer-summary">
+                    <div>
+                      <span className="mut sm">Unrealized P&amp;L</span>
+                      <b className={'mono ' + cl(unreal())}>{sg(unreal())}</b>
+                    </div>
+                    {posList.length > 0 && (
+                      <button
+                        className="to-btn-danger sm"
+                        onClick={() => {
+                          if (window.confirm('Flatten all open positions?')) squareOffAll();
+                        }}
+                      >
+                        <FiAlertOctagon size={12} /> Exit All
+                      </button>
+                    )}
+                  </div>
+                  {!posList.length ? (
+                    <div className="wd-drawer-empty">
+                      No open positions yet. Click BUY or SELL on the chart to enter a trade.
+                    </div>
+                  ) : (
+                    posList.map(([key, pos]) => {
+                      const posInst = inst(pos.id);
+                      const curLtp = posInst ? posInst.ltp() : pos.avg;
+                      const pnl = (curLtp - pos.avg) * pos.qty;
+                      return (
+                        <div key={key} className="wd-pos-card">
+                          <div className="wd-pos-top">
+                            <b>{pos.id}</b>
+                            <span className="wd-pos-prod">{pos.product}</span>
+                          </div>
+                          <div className="wd-pos-mid mono sm">
+                            <span>Qty: <b className={pos.qty > 0 ? 'up' : 'dn'}>{pos.qty}</b></span>
+                            <span>Avg: {fmt(pos.avg)}</span>
+                            <b className={cl(pnl)}>{sg(pnl)}</b>
+                          </div>
+                          <button className="to-btn-outline sm" style={{ width: '100%', marginTop: 6 }} onClick={() => squareOff(key)}>
+                            Square Off
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {/* Orders Drawer */}
+              {rightDock === 'orders' && (
+                <div>
+                  {!ordersList.length ? (
+                    <div className="wd-drawer-empty">No orders placed in this session yet.</div>
+                  ) : (
+                    ordersList.slice(0, 15).map((o) => (
+                      <div key={o.id} className="wd-pos-card">
+                        <div className="wd-pos-top">
+                          <span>
+                            <span className={'wd-side-tag ' + (o.side === 'BUY' ? 'buy' : 'sell')}>{o.side}</span>{' '}
+                            <b>{o.label || o.iid}</b>
+                          </span>
+                          <span className="mut sm">{o.status}</span>
+                        </div>
+                        <div className="wd-pos-mid mono sm">
+                          <span>Qty: {o.qty}</span>
+                          <span>Px: {fmt(o.fill || o.price || 0)}</span>
+                        </div>
+                        {o.status === 'OPEN' && (
+                          <button className="to-btn-outline sm" style={{ width: '100%', marginTop: 6 }} onClick={() => cancelOrder(o.id)}>
+                            Cancel Order
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                  <button className="to-btn-outline sm" style={{ width: '100%', marginTop: 8 }} onClick={() => go('/orders')}>
+                    Open Full Order Book &rarr;
+                  </button>
+                </div>
+              )}
+
+              {/* Market Depth Drawer */}
+              {rightDock === 'depth' && (
+                <div>
+                  <div className="wd-depth-head mut sm">
+                    <span>Bid Qty / Price</span>
+                    <span>Ask Price / Qty</span>
+                  </div>
+                  {depthLevels.map((lv, i) => (
+                    <div key={i} className="wd-depth-row mono sm">
+                      <span className="up">{lv.bidQty} &middot; {fmt(lv.bidPx)}</span>
+                      <span className="dn">{fmt(lv.askPx)} &middot; {lv.askQty}</span>
+                    </div>
+                  ))}
+                  <div className="wd-depth-actions">
+                    <button className="to-btn-buy" onClick={() => handleQuickOrder('BUY')}>
+                      BUY {sym}
+                    </button>
+                    <button className="to-btn-sell" onClick={() => handleQuickOrder('SELL')}>
+                      SELL {sym}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* More Tools Drawer */}
+              {rightDock === 'more' && (
+                <div className="wd-more-links">
+                  <button className="to-pop-item" onClick={() => go('/scalper')}>
+                    <FiZap size={14} /> Pro Scalper Dual-Chart Desk
+                  </button>
+                  <button className="to-pop-item" onClick={() => go('/options')}>
+                    <FiLayers size={14} /> Strategy Payoff &amp; Greeks Builder
+                  </button>
+                  <button className="to-pop-item" onClick={() => go('/charts')}>
+                    <FiBarChart2 size={14} /> Multi-Chart Split View
+                  </button>
+                  <button className="to-pop-item" onClick={() => go('/portfolio')}>
+                    <FiBriefcase size={14} /> Equity &amp; Mutual Fund Portfolio
+                  </button>
+                  <button className="to-pop-item" onClick={() => go('/account')}>
+                    <FiSettings size={14} /> User Profile, Margin &amp; Reset
+                  </button>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+
+        {/* Far-Right Vertical Icon Dock Rail (Matches Uploaded Screenshot) */}
+        <aside className="wd-dock-rail" aria-label="Utility Dock">
+          <button
+            className={'wd-dock-item ' + (wlOpen ? 'active' : '')}
+            onClick={() => setWlOpen(!wlOpen)}
+          >
+            <FiBookmark size={16} />
+            <span>Watchlist</span>
+          </button>
+
+          <button
+            className={'wd-dock-item ' + (rightDock === 'positions' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'positions' ? null : 'positions'))}
+          >
+            <FiBriefcase size={16} />
+            <span>Positions</span>
+            {posList.length > 0 && <i className="wd-dock-badge">{posList.length}</i>}
+          </button>
+
+          <button
+            className={'wd-dock-item ' + (rightDock === 'orders' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'orders' ? null : 'orders'))}
+          >
+            <FiList size={16} />
+            <span>Orders</span>
+          </button>
+
+          <button
+            className={'wd-dock-item ' + (rightDock === 'depth' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'depth' ? null : 'depth'))}
+          >
+            <FiBarChart2 size={16} />
+            <span>Market Depth</span>
+          </button>
+
+          <button
+            className={'wd-dock-item ' + (centerTab === 'options' ? 'active' : '')}
+            onClick={() => setCenterTab('options')}
+          >
+            <FiLayers size={16} />
+            <span>Option Chain</span>
+          </button>
+
+          <button
+            className={'wd-dock-item ' + (rightDock === 'more' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'more' ? null : 'more'))}
+          >
+            <FiMoreHorizontal size={16} />
+            <span>More</span>
+          </button>
+        </aside>
       </div>
     </div>
   );

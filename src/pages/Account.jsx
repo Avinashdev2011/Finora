@@ -1,0 +1,397 @@
+import { useState } from 'react';
+import {
+  FiUser, FiShield, FiCheckCircle, FiMail, FiPhone, FiDollarSign,
+  FiSliders, FiActivity, FiRefreshCw, FiLogOut, FiArrowLeft,
+  FiDownload, FiGlobe, FiPlus, FiMinus, FiLayers, FiServer
+} from 'react-icons/fi';
+import {
+  useLive, getS, equity, available, blocked, dayPnl, unreal, holdMV, mfValue,
+  addFunds, withdrawFunds, resetAccount, mutate, notify, exportData, START
+} from '../lib/engine.js';
+import { feed, angelFeed } from '../lib/market.js';
+import { useAuth, logout } from '../lib/auth.js';
+import { go } from '../lib/router.jsx';
+import { inr, sg, cl, dt } from '../lib/util.js';
+
+export default function Account() {
+  useLive();
+  const S = getS();
+  const user = useAuth() || {};
+  const [fundAmt, setFundAmt] = useState('100000');
+
+  const name = user.name || S.name || 'Trader';
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('') || 'TR';
+
+  const eq = equity();
+  const avail = available();
+  const blk = blocked();
+  const day = dayPnl();
+  const unr = unreal();
+  const holdingsVal = holdMV();
+  const mfVal = mfValue();
+  const prefs = S.tradingPrefs || {};
+
+  const updatePref = (key, val) => {
+    mutate((st) => {
+      st.tradingPrefs = { ...(st.tradingPrefs || {}), [key]: val };
+    });
+    notify('Trading preference saved', 'ok');
+  };
+
+  const handleDeposit = (amt) => {
+    const r = addFunds(Number(amt));
+    if (!r.ok) notify(r.msg, 'bad');
+  };
+
+  const handleWithdraw = (amt) => {
+    const r = withdrawFunds(Number(amt));
+    if (!r.ok) notify(r.msg, 'bad');
+  };
+
+  const handleReset = () => {
+    if (window.confirm('Reset your virtual trading capital back to ₹10,00,000 and clear open paper positions?')) {
+      resetAccount(START);
+      notify('Virtual account reset to ₹10,00,000', 'ok');
+    }
+  };
+
+  const handleExport = () => {
+    try {
+      const blob = new Blob([exportData()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fiona-portfolio-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify('Portfolio data exported', 'ok');
+    } catch (e) {
+      notify('Could not export portfolio', 'bad');
+    }
+  };
+
+  return (
+    <div className="acct-page">
+      {/* Top Action Header */}
+      <div className="acct-top-bar">
+        <div className="acct-top-left">
+          <button className="to-btn-outline" onClick={() => go('/dashboard')}>
+            <FiArrowLeft size={14} />
+            <span>Back to Workstation</span>
+          </button>
+          <div>
+            <h1 className="acct-title">Account &amp; Profile</h1>
+            <p className="acct-sub">Verified identity, virtual funds, trading preferences &amp; platform diagnostics</p>
+          </div>
+        </div>
+        <div className="acct-top-actions">
+          <button className="to-btn-outline" onClick={() => go('/')}>
+            <FiGlobe size={14} />
+            <span>Public Site</span>
+          </button>
+          <button className="to-btn-outline" onClick={handleExport}>
+            <FiDownload size={14} />
+            <span>Export JSON</span>
+          </button>
+          <button
+            className="to-btn-danger"
+            onClick={() => {
+              logout();
+              go('/welcome');
+            }}
+          >
+            <FiLogOut size={14} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Responsive Grid */}
+      <div className="acct-grid">
+        {/* 1. Identity & Security Card */}
+        <section className="acct-card acct-profile-card">
+          <div className="acct-profile-hero">
+            <div className="acct-avatar-lg">{initials}</div>
+            <div className="acct-profile-meta">
+              <div className="acct-name-row">
+                <h2>{name}</h2>
+                <span className="acct-badge-verified">
+                  <FiShield size={12} /> Verified Account
+                </span>
+              </div>
+              <div className="acct-uid mono">UID: {user.uid || 'fiona-session'}</div>
+              <div className="acct-provider-tag">
+                Auth Provider: <b>{user.provider || 'Email + Mobile OTP'}</b>
+              </div>
+            </div>
+          </div>
+
+          <div className="acct-verify-list">
+            <div className="acct-verify-row">
+              <div className="acct-verify-lbl">
+                <FiMail size={14} />
+                <div>
+                  <span className="acct-lbl-sm">Primary Email Address</span>
+                  <strong className="acct-val-sm">{user.email || 'Not linked'}</strong>
+                </div>
+              </div>
+              <span className={'acct-pill ' + (user.emailVerified ? 'ok' : 'warn')}>
+                <FiCheckCircle size={12} /> {user.emailVerified ? 'Verified' : 'Pending'}
+              </span>
+            </div>
+
+            <div className="acct-verify-row">
+              <div className="acct-verify-lbl">
+                <FiPhone size={14} />
+                <div>
+                  <span className="acct-lbl-sm">Verified Mobile Number</span>
+                  <strong className="acct-val-sm mono">{user.phone || 'Not linked'}</strong>
+                </div>
+              </div>
+              <span className={'acct-pill ' + (user.phoneVerified ? 'ok' : 'warn')}>
+                <FiCheckCircle size={12} /> {user.phoneVerified ? 'Verified' : 'Pending'}
+              </span>
+            </div>
+          </div>
+
+          {/* Market Connectivity & API Status */}
+          <div className="acct-status-strip">
+            <div className="acct-status-item">
+              <FiActivity size={13} />
+              <span>Exchange Feed:</span>
+              <b className={feed.status === 'ok' ? 'up' : 'mut'}>
+                {feed.status === 'ok' ? 'LIVE STREAM' : feed.status.toUpperCase()}
+              </b>
+            </div>
+            <div className="acct-status-item">
+              <FiServer size={13} />
+              <span>Broker Gateway:</span>
+              <b className={angelFeed.status === 'active' ? 'up' : 'mut'}>
+                {angelFeed.status === 'active' ? 'Angel SmartAPI Connected' : 'Simulator Feed'}
+              </b>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Virtual Capital & Margin Card */}
+        <section className="acct-card acct-funds-card">
+          <div className="acct-card-hd">
+            <div className="acct-card-title">
+              <FiDollarSign size={15} />
+              <span>Virtual Funds &amp; Margin Summary</span>
+            </div>
+            <button className="to-btn-outline sm" onClick={handleReset}>
+              <FiRefreshCw size={12} /> Reset ₹10L
+            </button>
+          </div>
+
+          <div className="acct-kpi-grid">
+            <div className="acct-kpi">
+              <span>Net Account Equity</span>
+              <strong className="mono">{inr(eq)}</strong>
+            </div>
+            <div className="acct-kpi">
+              <span>Available Margin</span>
+              <strong className="mono up">{inr(avail)}</strong>
+            </div>
+            <div className="acct-kpi">
+              <span>Blocked Margin</span>
+              <strong className="mono">{inr(blk)}</strong>
+            </div>
+            <div className="acct-kpi">
+              <span>Day&apos;s P&amp;L</span>
+              <strong className={'mono ' + cl(day)}>{sg(day)}</strong>
+            </div>
+            <div className="acct-kpi">
+              <span>Unrealized P&amp;L</span>
+              <strong className={'mono ' + cl(unr)}>{sg(unr)}</strong>
+            </div>
+            <div className="acct-kpi">
+              <span>Realized P&amp;L</span>
+              <strong className={'mono ' + cl(S.realized)}>{sg(S.realized || 0)}</strong>
+            </div>
+            <div className="acct-kpi">
+              <span>Equity Holdings</span>
+              <strong className="mono">{inr(holdingsVal)}</strong>
+            </div>
+            <div className="acct-kpi">
+              <span>Mutual Funds</span>
+              <strong className="mono">{inr(mfVal)}</strong>
+            </div>
+          </div>
+
+          {/* Fund Management Controls */}
+          <div className="acct-fund-controls">
+            <div className="acct-fund-input-group">
+              <label htmlFor="acct-fund-amt">Virtual Capital Adjustment (₹)</label>
+              <div className="acct-fund-row">
+                <input
+                  id="acct-fund-amt"
+                  type="number"
+                  className="mono"
+                  min="1"
+                  max="100000000"
+                  value={fundAmt}
+                  onChange={(e) => setFundAmt(e.target.value)}
+                />
+                <button className="to-btn-buy sm" onClick={() => handleDeposit(fundAmt)}>
+                  <FiPlus size={13} /> Add Funds
+                </button>
+                <button className="to-btn-sell sm" onClick={() => handleWithdraw(fundAmt)}>
+                  <FiMinus size={13} /> Withdraw
+                </button>
+              </div>
+            </div>
+            <div className="acct-quick-pills">
+              {[50000, 100000, 500000, 1000000].map((v) => (
+                <button key={v} className="to-pill-btn" onClick={() => handleDeposit(v)}>
+                  +{inr(v)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Trading Preferences Card */}
+        <section className="acct-card">
+          <div className="acct-card-hd">
+            <div className="acct-card-title">
+              <FiSliders size={15} />
+              <span>Workstation &amp; Order Preferences</span>
+            </div>
+          </div>
+
+          <div className="acct-prefs-grid">
+            <div className="acct-pref-item">
+              <label>Default Product Type</label>
+              <div className="to-seg">
+                {['INTRADAY', 'DELIVERY'].map((p) => (
+                  <button
+                    key={p}
+                    className={prefs.defaultProduct === p ? 'active' : ''}
+                    onClick={() => updatePref('defaultProduct', p)}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="acct-pref-item">
+              <label>Default Order Type</label>
+              <div className="to-seg">
+                {['MARKET', 'LIMIT'].map((o) => (
+                  <button
+                    key={o}
+                    className={prefs.defaultOrderType === o ? 'active' : ''}
+                    onClick={() => updatePref('defaultOrderType', o)}
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="acct-pref-item">
+              <label htmlFor="acct-def-qty">Default Order Quantity</label>
+              <input
+                id="acct-def-qty"
+                type="number"
+                className="mono"
+                min="1"
+                value={prefs.defaultQty || 1}
+                onChange={(e) => updatePref('defaultQty', Math.max(1, parseInt(e.target.value, 10) || 1))}
+              />
+            </div>
+
+            <div className="acct-pref-item">
+              <label>Chart Timeframe Default</label>
+              <div className="to-seg">
+                {['1m', '5m', '15m', '1h', '1D'].map((tf) => (
+                  <button
+                    key={tf}
+                    className={prefs.chartDefaultPeriod === tf ? 'active' : ''}
+                    onClick={() => updatePref('chartDefaultPeriod', tf)}
+                  >
+                    {tf}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="acct-toggles">
+            <label className="acct-toggle-row">
+              <span>
+                <strong>Instant 1-Click Orders</strong>
+                <small>Execute market orders directly from chart Buy/Sell pill without confirmation dialog</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={!prefs.confirmOrders}
+                onChange={(e) => updatePref('confirmOrders', !e.target.checked)}
+              />
+            </label>
+
+            <label className="acct-toggle-row">
+              <span>
+                <strong>Keyboard Hotkeys (Shift+B / Shift+S / Ctrl+K)</strong>
+                <small>Enable rapid execution and global search hotkeys across terminals</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={prefs.enableHotkeys !== false}
+                onChange={(e) => updatePref('enableHotkeys', e.target.checked)}
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* 4. Ledger & Quick Navigation Card */}
+        <section className="acct-card">
+          <div className="acct-card-hd">
+            <div className="acct-card-title">
+              <FiLayers size={15} />
+              <span>Recent Virtual Funds Ledger</span>
+            </div>
+            <button className="to-btn-outline sm" onClick={() => go('/portfolio')}>
+              View Full Portfolio
+            </button>
+          </div>
+
+          <div className="acct-ledger-wrap">
+            <table className="acct-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Type</th>
+                  <th>Note</th>
+                  <th className="r">Amount</th>
+                  <th className="r">Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(S.ledger || []).slice(0, 7).map((row, idx) => (
+                  <tr key={idx}>
+                    <td className="mut mono">{dt(row.ts)}</td>
+                    <td>
+                      <span className="acct-ledger-tag">{row.type}</span>
+                    </td>
+                    <td>{row.note}</td>
+                    <td className={'r mono ' + (row.amt >= 0 ? 'up' : 'dn')}>{sg(row.amt)}</td>
+                    <td className="r mono">{inr(row.bal)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
