@@ -161,6 +161,11 @@ export default function Charts() {
           onClose={() => setMenu(false)}
           ind={ind}
           onToggle={toggleInd}
+          onBatchSet={(patch) => {
+            const next = { ...ind, ...patch };
+            setInd(next);
+            try { localStorage.setItem('finora.chart.ind.v2', JSON.stringify(next)); } catch (e) {}
+          }}
           onReset={() => {
             const clean = { vol: true };
             setInd(clean);
@@ -185,20 +190,20 @@ export default function Charts() {
       <div className={'cwrap' + (mt !== 'chart' ? ' hidem' : '')}>
         {layout === '1' && (
           <div className="chart-grid-1">
-            <Chart sym={sym} tf={tf} type={type} ind={ind} tool={tool} trade={false} onToolDone={() => setTool('cursor')} />
+            <Chart sym={sym} tf={tf} type={type} ind={ind} tool={tool} trade={false} onRemoveInd={toggleInd} onToolDone={() => setTool('cursor')} />
           </div>
         )}
 
         {layout === '2h' && (
           <div className="chart-grid-2h">
             <div className="chart-cell">
-              <Chart sym={panes[0] || sym} tf={tf} type={type} ind={ind} tool={tool} trade={false} />
+              <Chart sym={panes[0] || sym} tf={tf} type={type} ind={ind} tool={tool} trade={false} onRemoveInd={toggleInd} />
             </div>
             <div className="chart-cell">
               <div className="cell-header">
                 <SymbolPicker placeholder={panes[1] || 'NIFTY'} onPick={(s) => setPanes([panes[0], s, panes[2], panes[3]])} />
               </div>
-              <Chart sym={panes[1] || 'NIFTY'} tf={tf} type={type} ind={ind} tool="cursor" trade={false} />
+              <Chart sym={panes[1] || 'NIFTY'} tf={tf} type={type} ind={ind} tool="cursor" trade={false} onRemoveInd={toggleInd} />
             </div>
           </div>
         )}

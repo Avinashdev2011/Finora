@@ -6,7 +6,7 @@ import {
 } from 'react-icons/fi';
 import {
   clearDrawings, undoDrawing, redoDrawing, canUndo, canRedo, zoomChart,
-  getDrawPrefs, setDrawPrefs, subscribeDraw
+  getDrawPrefs, setDrawPrefs, subscribeDraw, deleteSelectedDrawings, getSelectedCount, hasDrawings
 } from './Chart.jsx';
 
 // Crisp monochrome TradingView-matched 20x20 vector drafting icons (zero emojis)
@@ -41,6 +41,13 @@ export function ToolGlyph({ id }) {
       return <svg {...s}><circle cx="11" cy="11" r="2.6" fill="currentColor" stroke="none" /></svg>;
     case 'arrow':
       return <svg {...s}><path d="M5 4l11.5 6.8-4.8 1.5-1.8 4.9z" /></svg>;
+    case 'multi_select':
+      return (
+        <svg {...s}>
+          <rect x="4" y="4" width="10" height="10" strokeDasharray="2.5 2" />
+          <path d="M12.5 11.5L18.5 15l-2.6.9-.9 2.6z" />
+        </svg>
+      );
     case 'tl':
       return (
         <svg {...s}>
@@ -331,6 +338,7 @@ export const SIDEBAR_GROUPS = [
         title: 'CURSORS',
         items: [
           { id: 'cursor', label: 'Crosshair', kbd: 'Esc' },
+          { id: 'multi_select', label: 'Multi-Select Box (Shift+Drag)' },
           { id: 'dot', label: 'Dot' },
           { id: 'arrow', label: 'Arrow' },
         ],
@@ -560,6 +568,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
   };
 
   const currentFlyout = SIDEBAR_GROUPS.find((g) => g.id === openGroup);
+  const selCount = getSelectedCount(sym);
 
   return (
     <div
@@ -573,13 +582,30 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         const isActive = activeGroupFor(g);
         const isOpen = openGroup === g.id;
         return (
-          <div key={g.id} className="wd-draw-group-wrap">
+          <div
+            key={g.id}
+            className="wd-draw-group-wrap"
+            onMouseEnter={() => { if (openGroup && openGroup !== g.id) setOpenGroup(g.id); }}
+          >
             <button
               type="button"
               className={'wd-draw-btn ' + (isActive ? 'active' : '')}
-              onClick={() => setTool(chosenId)}
-              title={g.label}
+              onClick={() => {
+                if (isActive) {
+                  setOpenGroup(isOpen ? null : g.id);
+                } else {
+                  setTool(chosenId);
+                  if (g.id !== 'cursors') setOpenGroup(g.id);
+                  else setOpenGroup(null);
+                }
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setOpenGroup(isOpen ? null : g.id);
+              }}
+              title={`${g.label} (Click again or right-click for all tools)`}
               aria-label={g.label}
+              aria-expanded={isOpen}
             >
               <ToolGlyph id={chosenId} />
             </button>
@@ -593,7 +619,7 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
               title={`Open ${g.label}`}
               aria-label={`Open ${g.label}`}
             >
-              <svg width="5" height="5" viewBox="0 0 6 6" fill="currentColor">
+              <svg width="6" height="6" viewBox="0 0 6 6" fill="currentColor">
                 <path d="M6 1v5H1z" />
               </svg>
             </button>
@@ -696,11 +722,15 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
       </button>
       <button
         type="button"
-        className="wd-draw-btn"
-        disabled={prefs.locked || !canUndo(sym)}
-        onClick={() => { if (!prefs.locked) clearDrawings(sym); }}
-        title="Remove All Drawings"
-        aria-label="Remove All Drawings"
+        className={'wd-draw-btn ' + (selCount > 0 ? 'danger-ready' : '')}
+        disabled={prefs.locked || !hasDrawings(sym)}
+        onClick={() => {
+          if (prefs.locked) return;
+          if (selCount > 0) deleteSelectedDrawings(sym);
+          else clearDrawings(sym);
+        }}
+        title={selCount > 0 ? `Delete ${selCount} Selected Drawing(s)` : 'Remove All Drawings'}
+        aria-label={selCount > 0 ? 'Delete Selected Drawings' : 'Remove All Drawings'}
       >
         <ToolGlyph id="trash" />
       </button>

@@ -19,7 +19,7 @@ import Chart, {
   clearDrawings, undoDrawing, redoDrawing, canUndo, canRedo, subscribeDraw, zoomChart
 } from '../components/Chart.jsx';
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
-import IndicatorsModal, { INDICATOR_CATALOG } from '../components/IndicatorsModal.jsx';
+import IndicatorsModal, { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from '../components/IndicatorsModal.jsx';
 
 const WL_TABS = [
   { id: 'mywatchlist', label: 'My List' },
@@ -79,8 +79,8 @@ export default function Home() {
   const [tool, setTool] = useState('cursor');
   const [indOpen, setIndOpen] = useState(false);
   const [ind, setInd] = useState({ vol: true });
-  const [paneOrder, setPaneOrder] = useState(['rsi', 'macd', 'stoch', 'atr']);
-  const [paneHeights, setPaneHeights] = useState({ rsi: 115, macd: 120, stoch: 110, atr: 105 });
+  const [paneOrder, setPaneOrder] = useState(PANE_INDICATOR_IDS);
+  const [paneHeights, setPaneHeights] = useState(() => Object.fromEntries(PANE_INDICATOR_IDS.map((id) => [id, 115])));
   const [indValues, setIndValues] = useState({});
   const movePane = (id, dir) => {
     setPaneOrder((prev) => {
@@ -671,10 +671,10 @@ export default function Home() {
                     </button>
                   </div>
 
-                  {/* Clean TradingView-style Active Indicators Status Line with Pane Size & Move Controls */}
-                  {INDICATOR_CATALOG.some((it) => it.id !== 'vol' && ind[it.id]) && (
+                  {/* Clean TradingView-style Active Indicators Status Line with Pane Size, Move & Delete Controls */}
+                  {INDICATOR_CATALOG.some((it) => ind[it.id]) && (
                     <div className="tv-hud-ind-list">
-                      {INDICATOR_CATALOG.filter((it) => it.id !== 'vol' && ind[it.id]).map((it) => {
+                      {INDICATOR_CATALOG.filter((it) => ind[it.id]).map((it) => {
                         const isPane = it.tag === 'Pane';
                         const activePanes = paneOrder.filter((pid) => ind[pid]);
                         const pIdx = activePanes.indexOf(it.id);
@@ -731,9 +731,9 @@ export default function Home() {
                             )}
                             <button
                               type="button"
-                              className="tv-hud-ind-act"
+                              className="tv-hud-ind-act del"
                               onClick={() => setInd((p) => ({ ...p, [it.id]: false }))}
-                              title={`Remove ${it.full}`}
+                              title={`Delete ${it.full}`}
                               aria-label={`Remove ${it.name}`}
                             >
                               <FiX size={11} />
@@ -741,6 +741,15 @@ export default function Home() {
                           </div>
                         );
                       })}
+                      <button
+                        type="button"
+                        className="tv-hud-ind-clear"
+                        onClick={() => setInd({})}
+                        title="Delete all active indicators"
+                        aria-label="Delete All Indicators"
+                      >
+                        Clear All
+                      </button>
                     </div>
                   )}
                 </div>
@@ -750,6 +759,7 @@ export default function Home() {
                   onClose={() => setIndOpen(false)}
                   ind={ind}
                   onToggle={(k) => setInd((p) => ({ ...p, [k]: !p[k] }))}
+                  onBatchSet={(patch) => setInd((p) => ({ ...p, ...patch }))}
                   onReset={() => setInd({ vol: true })}
                 />
 

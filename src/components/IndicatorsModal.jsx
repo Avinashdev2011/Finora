@@ -1,32 +1,61 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiSearch, FiX, FiCheck, FiActivity, FiRotateCcw } from 'react-icons/fi';
+import { FiSearch, FiX, FiCheck, FiActivity, FiRotateCcw, FiTrash2, FiPlus, FiCheckSquare, FiSquare } from 'react-icons/fi';
 
 export const INDICATOR_CATALOG = [
+  // Moving Averages (Overlays)
   { id: 'ema9', name: 'EMA 9', full: 'Exponential Moving Average (9)', cat: 'Moving Averages', tag: 'Overlay' },
   { id: 'ema', name: 'EMA 20', full: 'Exponential Moving Average (20)', cat: 'Moving Averages', tag: 'Overlay' },
+  { id: 'ema50', name: 'EMA 50', full: 'Exponential Moving Average (50)', cat: 'Moving Averages', tag: 'Overlay' },
+  { id: 'ema200', name: 'EMA 200', full: 'Exponential Moving Average (200)', cat: 'Moving Averages', tag: 'Overlay' },
   { id: 'sma', name: 'SMA 50', full: 'Simple Moving Average (50)', cat: 'Moving Averages', tag: 'Overlay' },
   { id: 'sma200', name: 'SMA 200', full: 'Simple Moving Average (200)', cat: 'Moving Averages', tag: 'Overlay' },
+  { id: 'wma20', name: 'WMA 20', full: 'Weighted Moving Average (20)', cat: 'Moving Averages', tag: 'Overlay' },
+  { id: 'hma', name: 'HMA 21', full: 'Hull Moving Average (21)', cat: 'Moving Averages', tag: 'Overlay' },
   { id: 'vwap', name: 'VWAP', full: 'Volume Weighted Average Price', cat: 'Moving Averages', tag: 'Overlay' },
+
+  // Trend & Volatility (Overlays & Panes)
   { id: 'st', name: 'Supertrend', full: 'Supertrend (10, 3)', cat: 'Trend & Volatility', tag: 'Overlay' },
   { id: 'bb', name: 'BB (20,2)', full: 'Bollinger Bands (20, 2)', cat: 'Trend & Volatility', tag: 'Overlay' },
+  { id: 'kc', name: 'KC (20,2)', full: 'Keltner Channels (20, 2)', cat: 'Trend & Volatility', tag: 'Overlay' },
+  { id: 'dc', name: 'DC (20)', full: 'Donchian Channels (20)', cat: 'Trend & Volatility', tag: 'Overlay' },
+  { id: 'psar', name: 'PSAR', full: 'Parabolic SAR (0.02, 0.2)', cat: 'Trend & Volatility', tag: 'Overlay' },
+  { id: 'ichimoku', name: 'Ichimoku', full: 'Ichimoku Cloud (9, 26, 52)', cat: 'Trend & Volatility', tag: 'Overlay' },
+  { id: 'pivots', name: 'Pivots', full: 'Pivot Points Standard (PP / R1 / S1)', cat: 'Trend & Volatility', tag: 'Overlay' },
   { id: 'atr', name: 'ATR (14)', full: 'Average True Range (14)', cat: 'Trend & Volatility', tag: 'Pane' },
+  { id: 'adx', name: 'ADX (14)', full: 'Average Directional Index / DMI (14)', cat: 'Trend & Volatility', tag: 'Pane' },
+
+  // Oscillators & Momentum (Panes)
   { id: 'rsi', name: 'RSI (14)', full: 'Relative Strength Index (14)', cat: 'Oscillators', tag: 'Pane' },
   { id: 'macd', name: 'MACD (12,26,9)', full: 'Moving Average Convergence Divergence', cat: 'Oscillators', tag: 'Pane' },
   { id: 'stoch', name: 'Stoch (14,3)', full: 'Stochastic Oscillator (%K, %D)', cat: 'Oscillators', tag: 'Pane' },
+  { id: 'cci', name: 'CCI (20)', full: 'Commodity Channel Index (20)', cat: 'Oscillators', tag: 'Pane' },
+  { id: 'willr', name: 'Will %R (14)', full: 'Williams %R (14)', cat: 'Oscillators', tag: 'Pane' },
+  { id: 'mfi', name: 'MFI (14)', full: 'Money Flow Index (14)', cat: 'Oscillators', tag: 'Pane' },
+  { id: 'roc', name: 'ROC (12)', full: 'Rate of Change (12)', cat: 'Oscillators', tag: 'Pane' },
+  { id: 'mom', name: 'MOM (10)', full: 'Momentum Indicator (10)', cat: 'Oscillators', tag: 'Pane' },
+
+  // Volume
   { id: 'vol', name: 'Volume', full: 'Volume Histogram Overlay', cat: 'Volume', tag: 'Histogram' },
+  { id: 'obv', name: 'OBV', full: 'On-Balance Volume (OBV)', cat: 'Volume', tag: 'Pane' },
 ];
 
-const CATEGORIES = ['All', 'Moving Averages', 'Oscillators', 'Trend & Volatility', 'Volume'];
+export const PANE_INDICATOR_IDS = INDICATOR_CATALOG
+  .filter((it) => it.tag === 'Pane')
+  .map((it) => it.id);
 
-export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset }) {
+const CATEGORIES = ['All', 'Active Only', 'Moving Averages', 'Oscillators', 'Trend & Volatility', 'Volume'];
+
+export default function IndicatorsModal({ open, onClose, ind, onToggle, onBatchSet = null, onReset }) {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('All');
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [dragPos, setDragPos] = useState({ x: 0, y: 0 });
   const inputRef = useRef(null);
 
   useEffect(() => {
     if (!open) {
       setDragPos({ x: 0, y: 0 });
+      setSelectedIds(new Set());
       return;
     }
     const t = setTimeout(() => inputRef.current?.focus(), 40);
@@ -63,17 +92,66 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return INDICATOR_CATALOG.filter((item) => {
-      if (cat !== 'All' && item.cat !== cat) return false;
+      if (cat === 'Active Only' && !ind[item.id]) return false;
+      if (cat !== 'All' && cat !== 'Active Only' && item.cat !== cat) return false;
       if (!q) return true;
       return item.name.toLowerCase().includes(q)
         || item.full.toLowerCase().includes(q)
         || item.cat.toLowerCase().includes(q);
     });
-  }, [query, cat]);
+  }, [query, cat, ind]);
 
   if (!open) return null;
 
   const activeCount = INDICATOR_CATALOG.filter((it) => ind[it.id]).length;
+  const selCount = selectedIds.size;
+
+  const toggleCheck = (id, e) => {
+    e.stopPropagation();
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const applyBatch = (enable) => {
+    if (!selCount) return;
+    if (onBatchSet) {
+      const patch = {};
+      selectedIds.forEach((id) => { patch[id] = enable; });
+      onBatchSet(patch);
+    } else {
+      selectedIds.forEach((id) => {
+        if (Boolean(ind[id]) !== enable) onToggle(id);
+      });
+    }
+    setSelectedIds(new Set());
+  };
+
+  const clearAllIndicators = () => {
+    if (onBatchSet) {
+      const empty = {};
+      INDICATOR_CATALOG.forEach((it) => { empty[it.id] = false; });
+      onBatchSet(empty);
+    } else {
+      INDICATOR_CATALOG.forEach((it) => {
+        if (ind[it.id]) onToggle(it.id);
+      });
+    }
+    setSelectedIds(new Set());
+  };
+
+  const toggleSelectVisible = () => {
+    const allVisSelected = filtered.length > 0 && filtered.every((it) => selectedIds.has(it.id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisSelected) filtered.forEach((it) => next.delete(it.id));
+      else filtered.forEach((it) => next.add(it.id));
+      return next;
+    });
+  };
 
   return (
     <div className="tv-ind-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Indicators, Metrics & Strategies">
@@ -87,20 +165,20 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset 
           <div className="tv-ind-title">
             <FiActivity size={16} />
             <span>Indicators, Metrics &amp; Strategies</span>
-            <span className="tv-ind-badge">{activeCount} Active</span>
+            <span className="tv-ind-badge">{activeCount} / {INDICATOR_CATALOG.length} Active</span>
           </div>
           <button type="button" className="tv-ind-close" onClick={onClose} aria-label="Close Indicators">
             <FiX size={16} />
           </button>
         </div>
 
-        {/* Search Input */}
+        {/* Search Input + Multi-Select Bulk Bar */}
         <div className="tv-ind-search-wrap">
           <FiSearch size={14} className="mut" />
           <input
             ref={inputRef}
             type="text"
-            placeholder="Search indicators (e.g. RSI, MACD, Bollinger, ATR, Stochastic)..."
+            placeholder="Search 28 indicators (RSI, MACD, Ichimoku, Keltner, ADX, MFI, OBV...)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search Indicators"
@@ -108,6 +186,29 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset 
           {query && (
             <button type="button" className="wd-icon-xs" onClick={() => setQuery('')} aria-label="Clear filter">
               <FiX size={13} />
+            </button>
+          )}
+        </div>
+
+        <div className="tv-ind-bulkbar">
+          <button type="button" className="tv-ind-bulk-btn" onClick={toggleSelectVisible}>
+            <FiCheckSquare size={12} />
+            <span>{filtered.length && filtered.every((it) => selectedIds.has(it.id)) ? 'Unselect All' : 'Select All'}</span>
+          </button>
+          {selCount > 0 && (
+            <>
+              <button type="button" className="tv-ind-bulk-btn add" onClick={() => applyBatch(true)}>
+                <FiPlus size={12} /> Add Selected ({selCount})
+              </button>
+              <button type="button" className="tv-ind-bulk-btn del" onClick={() => applyBatch(false)}>
+                <FiTrash2 size={12} /> Delete Selected ({selCount})
+              </button>
+            </>
+          )}
+          <span className="grow" />
+          {activeCount > 0 && (
+            <button type="button" className="tv-ind-bulk-btn del" onClick={clearAllIndicators}>
+              <FiTrash2 size={12} /> Delete All ({activeCount})
             </button>
           )}
         </div>
@@ -122,7 +223,8 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset 
                 className={'tv-ind-cat ' + (cat === c ? 'active' : '')}
                 onClick={() => setCat(c)}
               >
-                {c}
+                <span>{c}</span>
+                {c === 'Active Only' && <b className="tv-ind-cat-cnt">{activeCount}</b>}
               </button>
             ))}
           </nav>
@@ -130,21 +232,46 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset 
           <div className="tv-ind-list">
             {filtered.map((item) => {
               const active = !!ind[item.id];
+              const checked = selectedIds.has(item.id);
               return (
-                <button
+                <div
                   key={item.id}
-                  type="button"
-                  className={'tv-ind-row ' + (active ? 'active' : '')}
+                  className={'tv-ind-row ' + (active ? 'active ' : '') + (checked ? 'checked' : '')}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => onToggle(item.id)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(item.id); } }}
                 >
+                  <button
+                    type="button"
+                    className={'tv-ind-chk ' + (checked ? 'on' : '')}
+                    onClick={(e) => toggleCheck(item.id, e)}
+                    aria-label={`Select ${item.full}`}
+                    title="Select for batch Add/Delete"
+                  >
+                    {checked ? <FiCheckSquare size={14} /> : <FiSquare size={14} />}
+                  </button>
                   <div className="tv-ind-row-main">
                     <span className="tv-ind-row-name">{item.full}</span>
-                    <span className="tv-ind-row-meta">{item.cat} &middot; {item.tag}</span>
+                    <span className="tv-ind-row-meta">{item.name} &middot; {item.cat} &middot; {item.tag}</span>
                   </div>
-                  <span className={'tv-ind-status ' + (active ? 'on' : '')}>
-                    {active ? <><FiCheck size={12} /> Active</> : '+ Add'}
-                  </span>
-                </button>
+                  <div className="tv-ind-row-acts">
+                    <span className={'tv-ind-status ' + (active ? 'on' : '')}>
+                      {active ? <><FiCheck size={12} /> Active</> : '+ Add'}
+                    </span>
+                    {active && (
+                      <button
+                        type="button"
+                        className="tv-ind-row-del"
+                        onClick={(e) => { e.stopPropagation(); onToggle(item.id); }}
+                        aria-label={`Delete ${item.name}`}
+                        title={`Delete ${item.full}`}
+                      >
+                        <FiTrash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
               );
             })}
             {!filtered.length && (
@@ -156,7 +283,7 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onReset 
         {/* Footer */}
         <div className="tv-ind-ft">
           <button type="button" className="to-btn-outline sm" onClick={onReset}>
-            <FiRotateCcw size={12} /> Clean Chart (Volume Only)
+            <FiRotateCcw size={12} /> Volume Only
           </button>
           <button type="button" className="to-btn-primary sm" onClick={onClose}>
             Done

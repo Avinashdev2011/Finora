@@ -1,6 +1,6 @@
 // Modular Canvas Geometry Renderer for TradingView-style Chart Drawing Tools
 
-export const POINTER_TOOLS = new Set(['cursor', 'dot', 'arrow']);
+export const POINTER_TOOLS = new Set(['cursor', 'dot', 'arrow', 'multi_select']);
 export const ONE_CLICK_TOOLS = new Set([
   'hl', 'hray', 'vl', 'cross_line',
   'note', 'callout', 'price_note', 'flag',
@@ -504,7 +504,27 @@ export function hitTestDrawing(d, mx, my, { toX, toY }) {
   return null;
 }
 
-export function renderSelectionHandles(g, d, { toX, toY }) {
+export function drawingIntersectsRect(d, rect, { toX, toY }) {
+  const rx1 = Math.min(rect.x1, rect.x2), rx2 = Math.max(rect.x1, rect.x2);
+  const ry1 = Math.min(rect.y1, rect.y2), ry2 = Math.max(rect.y1, rect.y2);
+  if (Array.isArray(d.pts)) {
+    return d.pts.some((pt) => {
+      const px = toX(pt.t), py = toY(pt.p);
+      return px != null && py != null && px >= rx1 && px <= rx2 && py >= ry1 && py <= ry2;
+    });
+  }
+  const x1 = d.a ? toX(d.a.t) : null, y1 = d.a ? toY(d.a.p) : null;
+  const x2 = d.b ? toX(d.b.t) : null, y2 = d.b ? toY(d.b.p) : null;
+  if (d.k === 'hl' && y1 != null) return y1 >= ry1 && y1 <= ry2;
+  if (d.k === 'vl' && x1 != null) return x1 >= rx1 && x1 <= rx2;
+  if (x1 == null || y1 == null) return false;
+  if (x2 == null || y2 == null) return x1 >= rx1 && x1 <= rx2 && y1 >= ry1 && y1 <= ry2;
+  const dx1 = Math.min(x1, x2), dx2 = Math.max(x1, x2);
+  const dy1 = Math.min(y1, y2), dy2 = Math.max(y1, y2);
+  return !(dx2 < rx1 || dx1 > rx2 || dy2 < ry1 || dy1 > ry2);
+}
+
+export function renderSelectionHandles(g, d, { toX, toY }, isMulti = false) {
   const handles = [];
   if (Array.isArray(d.pts)) {
     for (const pt of d.pts) {
@@ -522,8 +542,8 @@ export function renderSelectionHandles(g, d, { toX, toY }) {
   }
   g.save();
   for (const [px, py] of handles) {
-    g.fillStyle = '#FFFFFF';
-    g.strokeStyle = '#2962FF';
+    g.fillStyle = isMulti ? '#DBEAFE' : '#FFFFFF';
+    g.strokeStyle = isMulti ? '#1D4ED8' : '#2962FF';
     g.lineWidth = 2;
     g.beginPath();
     g.arc(px, py, 5, 0, Math.PI * 2);

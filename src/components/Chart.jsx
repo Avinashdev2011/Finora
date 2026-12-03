@@ -16,22 +16,50 @@ import {
 } from 'react-icons/fi';
 import {
   M, META, agg, TF, ema, sma, rsi, macd, boll, heikinAshi, vwap, supertrend, atr, stoch,
+  wma, hma, keltner, donchian, psar, ichimoku, pivots, adx, cci, willr, mfi, roc, mom, obv,
   chg, chgp, focusSymbol, seriesState
 } from '../lib/market.js';
 import { subscribe, getS, inst, mutate, notify } from '../lib/engine.js';
 import { fmt, pc, sg } from '../lib/util.js';
 import { openTicket, openGTT } from '../lib/ui.js';
+import { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from './IndicatorsModal.jsx';
 import {
   POINTER_TOOLS, ONE_CLICK_TOOLS, FREEHAND_TOOLS, MULTI_POINT_COUNTS,
-  renderDrawingItem, hitTestDrawing, renderSelectionHandles
+  renderDrawingItem, hitTestDrawing, renderSelectionHandles, drawingIntersectsRect
 } from '../lib/chartDraw.js';
 
 const DRAW = new Map();
+const HIST = new Map();
 const REDO = new Map();
+const SEL = new Map();
 const CHART_REG = new Map();
 const DRAW_LISTENERS = new Set();
 const drawPrefs = { magnet: false, stayInMode: false, locked: false, hidden: false };
 const notifyDraw = () => DRAW_LISTENERS.forEach((fn) => fn());
+const ALL_IND_KEYS = INDICATOR_CATALOG.map((it) => it.id);
+
+const getSelSet = (s) => {
+  let set = SEL.get(s);
+  if (!set) { set = new Set(); SEL.set(s, set); }
+  return set;
+};
+
+const pushHistSnapshot = (s) => {
+  const h = HIST.get(s) || [];
+  h.push(JSON.stringify(DRAW.get(s) || []));
+  if (h.length > 80) h.shift();
+  HIST.set(s, h);
+  REDO.set(s, []);
+};
+
+export const getSelectedCount = (s) => getSelSet(s).size;
+export const hasDrawings = (s) => (DRAW.get(s)?.length || 0) > 0;
+export const clearSelectedDrawings = (s) => {
+  const set = getSelSet(s);
+  if (!set.size) return;
+  set.clear();
+  notifyDraw();
+};
 
 export const getDrawPrefs = () => ({ ...drawPrefs });
 export const setDrawPrefs = (patch) => {
@@ -56,39 +84,54 @@ export const zoomChart = (sym, factor = 0.72) => {
   const half = Math.max(8, ((range.to - range.from) / 2) * factor);
   ts.setVisibleLogicalRange({ from: mid - half, to: mid + half });
 };
-export const canUndo = (s) => (DRAW.get(s)?.length || 0) > 0;
+export const canUndo = (s) => (HIST.get(s)?.length || 0) > 0;
 export const canRedo = (s) => (REDO.get(s)?.length || 0) > 0;
 export const commitDrawing = (s, item) => {
+  pushHistSnapshot(s);
   const arr = DRAW.get(s) || [];
   arr.push(item);
   DRAW.set(s, arr);
-  REDO.set(s, []);
+  getSelSet(s).clear();
   notifyDraw();
+};
+export const deleteSelectedDrawings = (s) => {
+  const arr = DRAW.get(s) || [];
+  const sel = getSelSet(s);
+  if (!sel.size) return 0;
+  const idxs = [...sel].filter((i) => i >= 0 && i < arr.length).sort((a, b) => b - a);
+  if (!idxs.length) { sel.clear(); notifyDraw(); return 0; }
+  pushHistSnapshot(s);
+  idxs.forEach((idx) => arr.splice(idx, 1));
+  sel.clear();
+  notifyDraw();
+  return idxs.length;
 };
 export const clearDrawings = (s) => {
   const prev = DRAW.get(s) || [];
-  if (prev.length) REDO.set(s, [...prev]);
+  if (!prev.length) return;
+  pushHistSnapshot(s);
   DRAW.set(s, []);
+  getSelSet(s).clear();
   notifyDraw();
 };
 export const undoDrawing = (s) => {
-  const arr = DRAW.get(s);
-  if (arr && arr.length) {
-    const popped = arr.pop();
-    const r = REDO.get(s) || [];
-    r.push(popped);
-    REDO.set(s, r);
-  }
+  const h = HIST.get(s);
+  if (!h || !h.length) return;
+  const r = REDO.get(s) || [];
+  r.push(JSON.stringify(DRAW.get(s) || []));
+  REDO.set(s, r);
+  DRAW.set(s, JSON.parse(h.pop()));
+  getSelSet(s).clear();
   notifyDraw();
 };
 export const redoDrawing = (s) => {
   const r = REDO.get(s);
-  if (r && r.length) {
-    const item = r.pop();
-    const arr = DRAW.get(s) || [];
-    arr.push(item);
-    DRAW.set(s, arr);
-  }
+  if (!r || !r.length) return;
+  const h = HIST.get(s) || [];
+  h.push(JSON.stringify(DRAW.get(s) || []));
+  HIST.set(s, h);
+  DRAW.set(s, JSON.parse(r.pop()));
+  getSelSet(s).clear();
   notifyDraw();
 };
 
@@ -236,7 +279,8 @@ export default function Chart({
   onBarHover = null,
   onToolDone = null,
   onIndValues = null,
-  paneOrder = ['rsi', 'macd', 'stoch', 'atr'],
+  onRemoveInd = null,
+  paneOrder = PANE_INDICATOR_IDS,
   paneHeights = {},
 }) {
   const hostRef = useRef(null);
@@ -250,21 +294,29 @@ export default function Chart({
   const pendDrawRef = useRef(null);
   const pointerPosRef = useRef(null);
   const brushRef = useRef(null);
-  const selectedIdxRef = useRef(null);
+  const marqueeRef = useRef(null);
   const dragDrawRef = useRef(null);
   const lastSigRef = useRef('');
   const lastLegendRef = useRef('');
   const lastIndStrRef = useRef('');
 
-  const propsRef = useRef({ sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, paneOrder, paneHeights });
-  propsRef.current = { sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, paneOrder, paneHeights };
+  const propsRef = useRef({ sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, onRemoveInd, paneOrder, paneHeights });
+  propsRef.current = { sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, onRemoveInd, paneOrder, paneHeights };
 
   const [lg, setLg] = useState(null);
   const [emptyState, setEmptyState] = useState('loading');
   const [ctxMenu, setCtxMenu] = useState(null);
+  const [selCount, setSelCount] = useState(() => getSelectedCount(sym));
+  const [indList, setIndList] = useState({});
   const [chartTheme, setChartTheme] = useState(() => (
     typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
   ));
+
+  useEffect(() => {
+    const syncSel = () => setSelCount(getSelectedCount(propsRef.current.sym));
+    syncSel();
+    return subscribeDraw(syncSel);
+  }, [sym]);
 
   useEffect(() => {
     if (typeof MutationObserver === 'undefined') return;
@@ -337,12 +389,29 @@ export default function Chart({
 
     if (!drawPrefs.hidden) {
       const items = DRAW.get(curSym) || [];
+      const selSet = getSelSet(curSym);
+      const isMulti = selSet.size > 1;
       items.forEach((d, idx) => {
         renderDrawingItem(g, d, env, false);
-        if (selectedIdxRef.current === idx) {
-          renderSelectionHandles(g, d, env);
+        if (selSet.has(idx)) {
+          renderSelectionHandles(g, d, env, isMulti);
         }
       });
+    }
+
+    // Active marquee multi-select box preview
+    if (marqueeRef.current) {
+      const mq = marqueeRef.current;
+      const rx = Math.min(mq.x1, mq.x2), ry = Math.min(mq.y1, mq.y2);
+      const rw = Math.abs(mq.x2 - mq.x1), rh = Math.abs(mq.y2 - mq.y1);
+      g.save();
+      g.fillStyle = 'rgba(41, 98, 255, 0.12)';
+      g.strokeStyle = '#3B82F6';
+      g.lineWidth = 1.25;
+      g.setLineDash([4, 3]);
+      g.fillRect(rx, ry, rw, rh);
+      g.strokeRect(rx, ry, rw, rh);
+      g.restore();
     }
 
     // Active brush stroke preview
@@ -540,46 +609,104 @@ export default function Chart({
     }
     volSeriesRef.current = volSeries;
 
+    const mkLine = (opts, paneIdx) => chart.addSeries(
+      LineSeries,
+      { lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false, ...opts },
+      paneIdx,
+    );
+    const addLevels = (s, lvls) => lvls.forEach(([price, color, title, style = LineStyle.Dashed]) => {
+      s.createPriceLine({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: !!title, title: title || '' });
+    });
+
     // Overlay Indicator Series
-    const ema9Series = ind.ema9 ? chart.addSeries(LineSeries, { color: '#22C55E', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
-    const emaSeries = ind.ema ? chart.addSeries(LineSeries, { color: '#F59E0B', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
-    const smaSeries = ind.sma ? chart.addSeries(LineSeries, { color: '#06B6D4', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }) : null;
-    const sma200Series = ind.sma200 ? chart.addSeries(LineSeries, { color: '#EF4444', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false }) : null;
-    const vwapSeries = ind.vwap ? chart.addSeries(LineSeries, { color: '#A855F7', lineWidth: 1.7, priceLineVisible: false, lastValueVisible: false }) : null;
-    const bbUpSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#2962FF', lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false }) : null;
-    const bbMidSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#FF6D00', lineWidth: 1.2, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false }) : null;
-    const bbLoSeries = ind.bb ? chart.addSeries(LineSeries, { color: '#2962FF', lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false }) : null;
-    const stSeries = ind.st ? chart.addSeries(LineSeries, { lineWidth: 2, priceLineVisible: false, lastValueVisible: false }) : null;
+    const ov = {
+      ema9: ind.ema9 ? mkLine({ color: '#22C55E', lineWidth: 1.5 }) : null,
+      ema: ind.ema ? mkLine({ color: '#F59E0B', lineWidth: 1.5 }) : null,
+      ema50: ind.ema50 ? mkLine({ color: '#EC4899', lineWidth: 1.5 }) : null,
+      ema200: ind.ema200 ? mkLine({ color: '#A855F7', lineWidth: 1.7 }) : null,
+      sma: ind.sma ? mkLine({ color: '#06B6D4', lineWidth: 1.5 }) : null,
+      sma200: ind.sma200 ? mkLine({ color: '#EF4444', lineWidth: 1.8 }) : null,
+      wma20: ind.wma20 ? mkLine({ color: '#14B8A6', lineWidth: 1.5 }) : null,
+      hma: ind.hma ? mkLine({ color: '#84CC16', lineWidth: 1.6 }) : null,
+      vwap: ind.vwap ? mkLine({ color: '#8B5CF6', lineWidth: 1.7 }) : null,
+      bb: ind.bb ? {
+        up: mkLine({ color: '#2962FF', lineWidth: 1.2 }),
+        mid: mkLine({ color: '#FF6D00', lineWidth: 1.2, lineStyle: LineStyle.Dashed }),
+        lo: mkLine({ color: '#2962FF', lineWidth: 1.2 }),
+      } : null,
+      kc: ind.kc ? {
+        up: mkLine({ color: '#0EA5E9', lineWidth: 1.2 }),
+        mid: mkLine({ color: '#0284C7', lineWidth: 1.1, lineStyle: LineStyle.Dashed }),
+        lo: mkLine({ color: '#0EA5E9', lineWidth: 1.2 }),
+      } : null,
+      dc: ind.dc ? {
+        up: mkLine({ color: '#F97316', lineWidth: 1.2 }),
+        mid: mkLine({ color: '#FB923C', lineWidth: 1.1, lineStyle: LineStyle.Dotted }),
+        lo: mkLine({ color: '#F97316', lineWidth: 1.2 }),
+      } : null,
+      psar: ind.psar ? mkLine({ color: '#EAB308', lineWidth: 1.2, lineStyle: LineStyle.Dotted }) : null,
+      ichimoku: ind.ichimoku ? {
+        tenkan: mkLine({ color: '#2962FF', lineWidth: 1.3 }),
+        kijun: mkLine({ color: '#F23645', lineWidth: 1.3 }),
+        spanA: mkLine({ color: 'rgba(8, 153, 129, 0.72)', lineWidth: 1.1 }),
+        spanB: mkLine({ color: 'rgba(242, 54, 69, 0.72)', lineWidth: 1.1 }),
+      } : null,
+      pivots: ind.pivots ? {
+        pp: mkLine({ color: '#94A3B8', lineWidth: 1.2, lineStyle: LineStyle.Dashed }),
+        r1: mkLine({ color: '#F23645', lineWidth: 1.1, lineStyle: LineStyle.Dotted }),
+        s1: mkLine({ color: '#089981', lineWidth: 1.1, lineStyle: LineStyle.Dotted }),
+      } : null,
+      st: ind.st ? mkLine({ lineWidth: 2 }) : null,
+    };
 
     // Sub-pane Indicator Series arranged cleanly according to user's paneOrder
     let nextPane = 1;
-    let rsiSeries = null, macdHist = null, macdLine = null, macdSig = null, stochK = null, stochD = null, atrSeries = null;
+    const sp = {};
     const activePaneIds = [];
-    (paneOrder || ['rsi', 'macd', 'stoch', 'atr']).forEach((id) => {
-      if (id === 'rsi' && ind.rsi) {
-        const rPane = nextPane++;
-        activePaneIds.push('rsi');
-        rsiSeries = chart.addSeries(LineSeries, { color: '#A855F7', lineWidth: 1.6, priceLineVisible: false }, rPane);
-        rsiSeries.createPriceLine({ price: 70, color: 'rgba(242, 54, 69, 0.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '70' });
-        rsiSeries.createPriceLine({ price: 50, color: 'rgba(148, 163, 184, 0.32)', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
-        rsiSeries.createPriceLine({ price: 30, color: 'rgba(8, 153, 129, 0.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '30' });
-      } else if (id === 'macd' && ind.macd) {
-        const mPane = nextPane++;
-        activePaneIds.push('macd');
-        macdHist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, mPane);
-        macdLine = chart.addSeries(LineSeries, { color: '#2962FF', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false }, mPane);
-        macdSig = chart.addSeries(LineSeries, { color: '#FF6D00', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, mPane);
-        macdLine.createPriceLine({ price: 0, color: 'rgba(148, 163, 184, 0.45)', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
-      } else if (id === 'stoch' && ind.stoch) {
-        const sPane = nextPane++;
-        activePaneIds.push('stoch');
-        stochK = chart.addSeries(LineSeries, { color: '#2962FF', lineWidth: 1.5, priceLineVisible: false }, sPane);
-        stochD = chart.addSeries(LineSeries, { color: '#FF6D00', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false }, sPane);
-        stochK.createPriceLine({ price: 80, color: 'rgba(242, 54, 69, 0.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '80' });
-        stochK.createPriceLine({ price: 20, color: 'rgba(8, 153, 129, 0.72)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '20' });
-      } else if (id === 'atr' && ind.atr) {
-        activePaneIds.push('atr');
-        atrSeries = chart.addSeries(LineSeries, { color: '#06B6D4', lineWidth: 1.6, priceLineVisible: false }, nextPane++);
+    const orderList = (paneOrder && paneOrder.length) ? paneOrder : PANE_INDICATOR_IDS;
+    orderList.forEach((id) => {
+      if (!ind[id]) return;
+      const pIdx = nextPane++;
+      activePaneIds.push(id);
+      if (id === 'rsi') {
+        sp.rsi = mkLine({ color: '#A855F7', lineWidth: 1.6, lastValueVisible: true }, pIdx);
+        addLevels(sp.rsi, [[70, 'rgba(242, 54, 69, 0.72)', '70'], [50, 'rgba(148, 163, 184, 0.32)', '', LineStyle.Dotted], [30, 'rgba(8, 153, 129, 0.72)', '30']]);
+      } else if (id === 'macd') {
+        const hist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pIdx);
+        const line = mkLine({ color: '#2962FF', lineWidth: 1.5 }, pIdx);
+        const sigS = mkLine({ color: '#FF6D00', lineWidth: 1.4 }, pIdx);
+        addLevels(line, [[0, 'rgba(148, 163, 184, 0.45)', '', LineStyle.Dotted]]);
+        sp.macd = { hist, line, sig: sigS };
+      } else if (id === 'stoch') {
+        const kS = mkLine({ color: '#2962FF', lineWidth: 1.5, lastValueVisible: true }, pIdx);
+        const dS = mkLine({ color: '#FF6D00', lineWidth: 1.4 }, pIdx);
+        addLevels(kS, [[80, 'rgba(242, 54, 69, 0.72)', '80'], [20, 'rgba(8, 153, 129, 0.72)', '20']]);
+        sp.stoch = { k: kS, d: dS };
+      } else if (id === 'atr') {
+        sp.atr = mkLine({ color: '#06B6D4', lineWidth: 1.6, lastValueVisible: true }, pIdx);
+      } else if (id === 'adx') {
+        const adxS = mkLine({ color: '#F59E0B', lineWidth: 1.7, lastValueVisible: true }, pIdx);
+        const pdiS = mkLine({ color: '#089981', lineWidth: 1.3 }, pIdx);
+        const mdiS = mkLine({ color: '#F23645', lineWidth: 1.3 }, pIdx);
+        addLevels(adxS, [[25, 'rgba(148, 163, 184, 0.45)', '25']]);
+        sp.adx = { adx: adxS, pdi: pdiS, mdi: mdiS };
+      } else if (id === 'cci') {
+        sp.cci = mkLine({ color: '#3B82F6', lineWidth: 1.5, lastValueVisible: true }, pIdx);
+        addLevels(sp.cci, [[100, 'rgba(242, 54, 69, 0.65)', '+100'], [0, 'rgba(148, 163, 184, 0.35)', '', LineStyle.Dotted], [-100, 'rgba(8, 153, 129, 0.65)', '-100']]);
+      } else if (id === 'willr') {
+        sp.willr = mkLine({ color: '#EC4899', lineWidth: 1.5, lastValueVisible: true }, pIdx);
+        addLevels(sp.willr, [[-20, 'rgba(242, 54, 69, 0.65)', '-20'], [-80, 'rgba(8, 153, 129, 0.65)', '-80']]);
+      } else if (id === 'mfi') {
+        sp.mfi = mkLine({ color: '#14B8A6', lineWidth: 1.5, lastValueVisible: true }, pIdx);
+        addLevels(sp.mfi, [[80, 'rgba(242, 54, 69, 0.65)', '80'], [20, 'rgba(8, 153, 129, 0.65)', '20']]);
+      } else if (id === 'roc') {
+        sp.roc = mkLine({ color: '#8B5CF6', lineWidth: 1.5, lastValueVisible: true }, pIdx);
+        addLevels(sp.roc, [[0, 'rgba(148, 163, 184, 0.45)', '0', LineStyle.Dotted]]);
+      } else if (id === 'mom') {
+        sp.mom = mkLine({ color: '#84CC16', lineWidth: 1.5, lastValueVisible: true }, pIdx);
+        addLevels(sp.mom, [[0, 'rgba(148, 163, 184, 0.45)', '0', LineStyle.Dotted]]);
+      } else if (id === 'obv') {
+        sp.obv = mkLine({ color: '#38BDF8', lineWidth: 1.6, lastValueVisible: true, priceFormat: { type: 'volume' } }, pIdx);
       }
     });
 
@@ -645,105 +772,125 @@ export default function Chart({
         }
       }
 
-      // Compute & synchronize all active indicators smoothly on both initial load and live ticks
-      const toLine = (arr) => bars.map((b, i) => (arr[i] != null ? { time: b.time, value: +arr[i] } : null)).filter(Boolean);
+      // Unified live computation & update helper across all 28 indicators
+      const toLine = (arr) => bars.map((b, i) => (arr[i] != null && Number.isFinite(+arr[i]) ? { time: b.time, value: +arr[i] } : null)).filter(Boolean);
       const updLast = (s, arr) => {
-        if (!s || arr[nIdx] == null) return;
+        if (!s) return;
         if (isNewDataset) s.setData(toLine(arr));
-        else s.update({ time: lastBar.time, value: +arr[nIdx] });
+        else if (arr[nIdx] != null && Number.isFinite(+arr[nIdx])) s.update({ time: lastBar.time, value: +arr[nIdx] });
       };
       const indVals = {};
+      if (volSeries) indVals.vol = fmt(lastBar.volume, 0);
 
-      if (ema9Series) {
-        const arr = ema(closes, 9);
-        updLast(ema9Series, arr);
-        if (arr[nIdx] != null) indVals.ema9 = fmt(arr[nIdx], 2);
-      }
-      if (emaSeries) {
-        const arr = ema(closes, 20);
-        updLast(emaSeries, arr);
-        if (arr[nIdx] != null) indVals.ema = fmt(arr[nIdx], 2);
-      }
-      if (smaSeries) {
-        const arr = sma(closes, 50);
-        updLast(smaSeries, arr);
-        if (arr[nIdx] != null) indVals.sma = fmt(arr[nIdx], 2);
-      }
-      if (sma200Series) {
-        const arr = sma(closes, 200);
-        updLast(sma200Series, arr);
-        if (arr[nIdx] != null) indVals.sma200 = fmt(arr[nIdx], 2);
-      }
-      if (vwapSeries) {
-        const arr = vwap(rawLike);
-        updLast(vwapSeries, arr);
-        if (arr[nIdx] != null) indVals.vwap = fmt(arr[nIdx], 2);
-      }
-      if (bbUpSeries && bbMidSeries && bbLoSeries) {
+      // Single-line Overlays
+      const simpleOverlays = [
+        ['ema9', ov.ema9, () => ema(closes, 9), 2],
+        ['ema', ov.ema, () => ema(closes, 20), 2],
+        ['ema50', ov.ema50, () => ema(closes, 50), 2],
+        ['ema200', ov.ema200, () => ema(closes, 200), 2],
+        ['sma', ov.sma, () => sma(closes, 50), 2],
+        ['sma200', ov.sma200, () => sma(closes, 200), 2],
+        ['wma20', ov.wma20, () => wma(closes, 20), 2],
+        ['hma', ov.hma, () => hma(closes, 21), 2],
+        ['vwap', ov.vwap, () => vwap(rawLike), 2],
+        ['psar', ov.psar, () => psar(rawLike), 2],
+      ];
+      simpleOverlays.forEach(([key, seriesObj, calcFn, dec]) => {
+        if (!seriesObj) return;
+        const arr = calcFn();
+        updLast(seriesObj, arr);
+        if (arr[nIdx] != null) indVals[key] = fmt(arr[nIdx], dec);
+      });
+
+      // Multi-line Channels & Clouds
+      if (ov.bb) {
         const b = boll(closes);
-        updLast(bbUpSeries, b.up);
-        updLast(bbMidSeries, b.mid);
-        updLast(bbLoSeries, b.lo);
+        updLast(ov.bb.up, b.up); updLast(ov.bb.mid, b.mid); updLast(ov.bb.lo, b.lo);
         if (b.mid[nIdx] != null) indVals.bb = `${fmt(b.up[nIdx], 1)} / ${fmt(b.lo[nIdx], 1)}`;
       }
-      if (stSeries) {
+      if (ov.kc) {
+        const k = keltner(rawLike);
+        updLast(ov.kc.up, k.up); updLast(ov.kc.mid, k.mid); updLast(ov.kc.lo, k.lo);
+        if (k.mid[nIdx] != null) indVals.kc = `${fmt(k.up[nIdx], 1)} / ${fmt(k.lo[nIdx], 1)}`;
+      }
+      if (ov.dc) {
+        const d = donchian(rawLike);
+        updLast(ov.dc.up, d.up); updLast(ov.dc.mid, d.mid); updLast(ov.dc.lo, d.lo);
+        if (d.mid[nIdx] != null) indVals.dc = `${fmt(d.up[nIdx], 1)} / ${fmt(d.lo[nIdx], 1)}`;
+      }
+      if (ov.ichimoku) {
+        const ic = ichimoku(rawLike);
+        updLast(ov.ichimoku.tenkan, ic.tenkan); updLast(ov.ichimoku.kijun, ic.kijun);
+        updLast(ov.ichimoku.spanA, ic.spanA); updLast(ov.ichimoku.spanB, ic.spanB);
+        if (ic.tenkan[nIdx] != null) indVals.ichimoku = `${fmt(ic.tenkan[nIdx], 1)} / ${fmt(ic.kijun[nIdx] || 0, 1)}`;
+      }
+      if (ov.pivots) {
+        const pv = pivots(rawLike);
+        updLast(ov.pivots.pp, pv.pp); updLast(ov.pivots.r1, pv.r1); updLast(ov.pivots.s1, pv.s1);
+        if (pv.pp[nIdx] != null) indVals.pivots = `PP ${fmt(pv.pp[nIdx], 1)}`;
+      }
+      if (ov.st) {
         const stData = supertrend(rawLike);
         if (isNewDataset) {
-          stSeries.setData(bars.map((b, i) => (stData.line[i] != null ? {
-            time: b.time,
-            value: +stData.line[i],
-            color: stData.dir[i] === 1 ? '#089981' : '#F23645',
+          ov.st.setData(bars.map((b, i) => (stData.line[i] != null ? {
+            time: b.time, value: +stData.line[i], color: stData.dir[i] === 1 ? '#089981' : '#F23645',
           } : null)).filter(Boolean));
         } else if (stData.line[nIdx] != null) {
-          stSeries.update({
-            time: lastBar.time,
-            value: +stData.line[nIdx],
-            color: stData.dir[nIdx] === 1 ? '#089981' : '#F23645',
-          });
+          ov.st.update({ time: lastBar.time, value: +stData.line[nIdx], color: stData.dir[nIdx] === 1 ? '#089981' : '#F23645' });
         }
         if (stData.line[nIdx] != null) indVals.st = fmt(stData.line[nIdx], 2);
       }
-      if (rsiSeries) {
-        const arr = rsi(closes, 14);
-        updLast(rsiSeries, arr);
-        if (arr[nIdx] != null) indVals.rsi = Number(arr[nIdx]).toFixed(1);
-      }
-      if (macdHist && macdLine && macdSig) {
+
+      // Sub-pane Oscillators & Momentum
+      const simplePanes = [
+        ['rsi', sp.rsi, () => rsi(closes, 14), 1],
+        ['atr', sp.atr, () => atr(rawLike, 14), 2],
+        ['cci', sp.cci, () => cci(rawLike, 20), 1],
+        ['willr', sp.willr, () => willr(rawLike, 14), 1],
+        ['mfi', sp.mfi, () => mfi(rawLike, 14), 1],
+        ['roc', sp.roc, () => roc(closes, 12), 2],
+        ['mom', sp.mom, () => mom(closes, 10), 2],
+        ['obv', sp.obv, () => obv(rawLike), 0],
+      ];
+      simplePanes.forEach(([key, seriesObj, calcFn, dec]) => {
+        if (!seriesObj) return;
+        const arr = calcFn();
+        updLast(seriesObj, arr);
+        if (arr[nIdx] != null) indVals[key] = dec === 0 ? fmt(arr[nIdx], 0) : Number(arr[nIdx]).toFixed(dec);
+      });
+
+      if (sp.macd) {
         const mc = macd(closes);
         if (isNewDataset) {
-          macdHist.setData(bars.map((b, i) => ({
-            time: b.time,
-            value: +mc.h[i],
-            color: mc.h[i] >= 0 ? 'rgba(8, 153, 129, 0.55)' : 'rgba(242, 54, 69, 0.55)',
+          sp.macd.hist.setData(bars.map((b, i) => ({
+            time: b.time, value: +mc.h[i], color: mc.h[i] >= 0 ? 'rgba(8, 153, 129, 0.55)' : 'rgba(242, 54, 69, 0.55)',
           })));
-          macdLine.setData(bars.map((b, i) => ({ time: b.time, value: +mc.m[i] })));
-          macdSig.setData(bars.map((b, i) => ({ time: b.time, value: +mc.s[i] })));
+          sp.macd.line.setData(bars.map((b, i) => ({ time: b.time, value: +mc.m[i] })));
+          sp.macd.sig.setData(bars.map((b, i) => ({ time: b.time, value: +mc.s[i] })));
         } else {
-          macdHist.update({
-            time: lastBar.time,
-            value: +mc.h[nIdx],
-            color: mc.h[nIdx] >= 0 ? 'rgba(8, 153, 129, 0.55)' : 'rgba(242, 54, 69, 0.55)',
+          sp.macd.hist.update({
+            time: lastBar.time, value: +mc.h[nIdx], color: mc.h[nIdx] >= 0 ? 'rgba(8, 153, 129, 0.55)' : 'rgba(242, 54, 69, 0.55)',
           });
-          macdLine.update({ time: lastBar.time, value: +mc.m[nIdx] });
-          macdSig.update({ time: lastBar.time, value: +mc.s[nIdx] });
+          sp.macd.line.update({ time: lastBar.time, value: +mc.m[nIdx] });
+          sp.macd.sig.update({ time: lastBar.time, value: +mc.s[nIdx] });
         }
         if (mc.m[nIdx] != null) indVals.macd = `${Number(mc.m[nIdx]).toFixed(2)} / ${Number(mc.s[nIdx]).toFixed(2)}`;
       }
-      if (stochK && stochD) {
+      if (sp.stoch) {
         const sk = stoch(rawLike);
-        updLast(stochK, sk.k);
-        updLast(stochD, sk.d);
+        updLast(sp.stoch.k, sk.k); updLast(sp.stoch.d, sk.d);
         if (sk.k[nIdx] != null) indVals.stoch = `${Number(sk.k[nIdx]).toFixed(1)} / ${Number(sk.d[nIdx] || 0).toFixed(1)}`;
       }
-      if (atrSeries) {
-        const arr = atr(rawLike, 14);
-        updLast(atrSeries, arr);
-        if (arr[nIdx] != null) indVals.atr = fmt(arr[nIdx], 2);
+      if (sp.adx) {
+        const ax = adx(rawLike, 14);
+        updLast(sp.adx.adx, ax.adx); updLast(sp.adx.pdi, ax.pdi); updLast(sp.adx.mdi, ax.mdi);
+        if (ax.adx[nIdx] != null) indVals.adx = `${Number(ax.adx[nIdx]).toFixed(1)}`;
       }
 
       const indStr = JSON.stringify(indVals);
       if (indStr !== lastIndStrRef.current) {
         lastIndStrRef.current = indStr;
+        setIndList(indVals);
         if (propsRef.current.onIndValues) propsRef.current.onIndValues(indVals);
       }
 
@@ -830,15 +977,16 @@ export default function Chart({
       volSeriesRef.current = null;
       priceLinesRef.current = [];
     };
-  }, [sym, tf, type, compact, chartTheme, (paneOrder || []).join(','), ind.ema9, ind.ema, ind.sma, ind.sma200, ind.vwap, ind.bb, ind.st, ind.vol, ind.rsi, ind.macd, ind.stoch, ind.atr]);
+  }, [sym, tf, type, compact, chartTheme, (paneOrder || []).join(','), ALL_IND_KEYS.map((k) => (ind[k] ? '1' : '0')).join('')]);
 
   // Apply custom indicator sub-pane heights live without recreating the chart
   useEffect(() => {
-    const activeIds = (paneOrder || ['rsi', 'macd', 'stoch', 'atr']).filter((id) => ind[id]);
+    const order = (paneOrder && paneOrder.length) ? paneOrder : PANE_INDICATOR_IDS;
+    const activeIds = order.filter((id) => ind[id]);
     syncChartPaneSizes(chartRef.current, hostRef.current, activeIds, paneHeights);
-  }, [paneHeights, (paneOrder || []).join(','), ind.rsi, ind.macd, ind.stoch, ind.atr]);
+  }, [paneHeights, (paneOrder || []).join(','), PANE_INDICATOR_IDS.map((k) => (ind[k] ? '1' : '0')).join('')]);
 
-  // Select, move/drag drawings or resize 4 corners cleanly without panning chart
+  // Select, multi-select (Shift+Click or marquee box), move together, or corner-resize without panning chart
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -891,7 +1039,7 @@ export default function Chart({
       if (!env) return;
       const r = host.getBoundingClientRect();
       const mx = e.clientX - r.left, my = e.clientY - r.top;
-      if (findHitAt(mx, my, env)) {
+      if (findHitAt(mx, my, env) || propsRef.current.tool === 'multi_select' || e.shiftKey) {
         e.stopPropagation();
       }
     };
@@ -900,34 +1048,59 @@ export default function Chart({
       if (e.button !== 0 || !POINTER_TOOLS.has(propsRef.current.tool) || drawPrefs.hidden) return;
       const env = hitEnv();
       if (!env) return;
+      const curSym = propsRef.current.sym;
+      const selSet = getSelSet(curSym);
       const r = host.getBoundingClientRect();
       const mx = e.clientX - r.left, my = e.clientY - r.top;
       const found = findHitAt(mx, my, env);
+
       if (!found) {
-        if (selectedIdxRef.current != null) {
-          selectedIdxRef.current = null;
+        if (propsRef.current.tool === 'multi_select' || e.shiftKey) {
+          e.stopPropagation();
+          setChartPanEnabled(false);
+          marqueeRef.current = { x1: mx, y1: my, x2: mx, y2: my, additive: e.shiftKey || e.ctrlKey };
           renderOverlay();
+        } else if (selSet.size) {
+          selSet.clear();
+          notifyDraw();
         }
         return;
       }
+
       e.stopPropagation();
-      selectedIdxRef.current = found.idx;
-      renderOverlay();
+      const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+      if (additive) {
+        if (selSet.has(found.idx)) selSet.delete(found.idx);
+        else selSet.add(found.idx);
+        notifyDraw();
+        if (!selSet.has(found.idx)) return;
+      } else if (!selSet.has(found.idx)) {
+        selSet.clear();
+        selSet.add(found.idx);
+        notifyDraw();
+      }
+
       if (drawPrefs.locked) return;
       const startTP = coordToTP(mx, my, env);
       if (!startTP) return;
       setChartPanEnabled(false);
+
+      const moveTargets = found.mode === 'all' && selSet.size > 1
+        ? [...selSet].filter((i) => found.list[i])
+        : [found.idx];
+
       dragDrawRef.current = {
         idx: found.idx,
         mode: found.mode,
         ptIdx: found.ptIdx,
         startTP,
-        orig: JSON.parse(JSON.stringify(found.list[found.idx])),
+        pushedHist: false,
+        origMap: moveTargets.map((idx) => ({ idx, orig: JSON.parse(JSON.stringify(found.list[idx])) })),
       };
     };
 
     const cursorForHit = (hit) => {
-      if (!hit) return '';
+      if (!hit) return propsRef.current.tool === 'multi_select' ? 'crosshair' : '';
       if (hit.mode === 'a' || hit.mode === 'b') return 'nwse-resize';
       if (hit.mode === 'tr' || hit.mode === 'bl') return 'nesw-resize';
       if (hit.mode === 'pts') return 'grab';
@@ -941,34 +1114,50 @@ export default function Chart({
       const r = host.getBoundingClientRect();
       const mx = e.clientX - r.left, my = e.clientY - r.top;
 
+      if (marqueeRef.current) {
+        e.stopPropagation();
+        marqueeRef.current.x2 = mx;
+        marqueeRef.current.y2 = my;
+        renderOverlay();
+        return;
+      }
+
       const drag = dragDrawRef.current;
       if (drag) {
         e.stopPropagation();
         const curTP = coordToTP(mx, my, env);
-        const list = DRAW.get(propsRef.current.sym);
-        const item = list && list[drag.idx];
-        if (!curTP || !item) return;
+        const curSym = propsRef.current.sym;
+        const list = DRAW.get(curSym);
+        if (!curTP || !list) return;
         const dt = curTP.t - drag.startTP.t;
         const dp = curTP.p - drag.startTP.p;
-        if (drag.mode === 'a' && drag.orig.a) {
-          item.a = { t: drag.orig.a.t + dt, p: drag.orig.a.p + dp };
-        } else if (drag.mode === 'b' && drag.orig.b) {
-          item.b = { t: drag.orig.b.t + dt, p: drag.orig.b.p + dp };
-        } else if (drag.mode === 'tr' && drag.orig.a && drag.orig.b) {
-          item.b = { t: drag.orig.b.t + dt, p: drag.orig.b.p };
-          item.a = { t: drag.orig.a.t, p: drag.orig.a.p + dp };
-        } else if (drag.mode === 'bl' && drag.orig.a && drag.orig.b) {
-          item.a = { t: drag.orig.a.t + dt, p: drag.orig.a.p };
-          item.b = { t: drag.orig.b.t, p: drag.orig.b.p + dp };
-        } else if (drag.mode === 'pts' && Array.isArray(item.pts)) {
-          item.pts[drag.ptIdx] = { t: drag.orig.pts[drag.ptIdx].t + dt, p: drag.orig.pts[drag.ptIdx].p + dp };
-        } else if (drag.mode === 'all') {
-          if (drag.orig.a) item.a = { t: drag.orig.a.t + dt, p: drag.orig.a.p + dp };
-          if (drag.orig.b) item.b = { t: drag.orig.b.t + dt, p: drag.orig.b.p + dp };
-          if (Array.isArray(drag.orig.pts)) {
-            item.pts = drag.orig.pts.map((pt) => ({ t: pt.t + dt, p: pt.p + dp }));
-          }
+        if (!drag.pushedHist && (dt !== 0 || dp !== 0)) {
+          pushHistSnapshot(curSym);
+          drag.pushedHist = true;
         }
+        drag.origMap.forEach(({ idx, orig }) => {
+          const item = list[idx];
+          if (!item) return;
+          if (drag.mode === 'a' && orig.a) {
+            item.a = { t: orig.a.t + dt, p: orig.a.p + dp };
+          } else if (drag.mode === 'b' && orig.b) {
+            item.b = { t: orig.b.t + dt, p: orig.b.p + dp };
+          } else if (drag.mode === 'tr' && orig.a && orig.b) {
+            item.b = { t: orig.b.t + dt, p: orig.b.p };
+            item.a = { t: orig.a.t, p: orig.a.p + dp };
+          } else if (drag.mode === 'bl' && orig.a && orig.b) {
+            item.a = { t: orig.a.t + dt, p: orig.a.p };
+            item.b = { t: orig.b.t, p: orig.b.p + dp };
+          } else if (drag.mode === 'pts' && Array.isArray(item.pts)) {
+            item.pts[drag.ptIdx] = { t: orig.pts[drag.ptIdx].t + dt, p: orig.pts[drag.ptIdx].p + dp };
+          } else if (drag.mode === 'all') {
+            if (orig.a) item.a = { t: orig.a.t + dt, p: orig.a.p + dp };
+            if (orig.b) item.b = { t: orig.b.t + dt, p: orig.b.p + dp };
+            if (Array.isArray(orig.pts)) {
+              item.pts = orig.pts.map((pt) => ({ t: pt.t + dt, p: pt.p + dp }));
+            }
+          }
+        });
         renderOverlay();
         return;
       }
@@ -978,6 +1167,23 @@ export default function Chart({
     };
 
     const onPointerUp = () => {
+      if (marqueeRef.current) {
+        const mq = marqueeRef.current;
+        marqueeRef.current = null;
+        setChartPanEnabled(true);
+        const env = hitEnv();
+        const curSym = propsRef.current.sym;
+        const selSet = getSelSet(curSym);
+        if (!mq.additive) selSet.clear();
+        if (env && (Math.abs(mq.x2 - mq.x1) > 4 || Math.abs(mq.y2 - mq.y1) > 4)) {
+          const list = DRAW.get(curSym) || [];
+          list.forEach((d, idx) => {
+            if (drawingIntersectsRect(d, mq, env)) selSet.add(idx);
+          });
+        }
+        notifyDraw();
+        return;
+      }
       if (dragDrawRef.current) {
         dragDrawRef.current = null;
         setChartPanEnabled(true);
@@ -987,17 +1193,8 @@ export default function Chart({
 
     const onKeyDown = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIdxRef.current != null && !drawPrefs.locked) {
-        const list = DRAW.get(propsRef.current.sym) || [];
-        const idx = selectedIdxRef.current;
-        if (idx >= 0 && idx < list.length) {
-          const removed = list.splice(idx, 1)[0];
-          const redo = REDO.get(propsRef.current.sym) || [];
-          redo.push(removed);
-          REDO.set(propsRef.current.sym, redo);
-          selectedIdxRef.current = null;
-          notifyDraw();
-        }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !drawPrefs.locked) {
+        deleteSelectedDrawings(propsRef.current.sym);
       }
     };
 
@@ -1201,6 +1398,33 @@ export default function Chart({
         </div>
       )}
 
+      {/* Floating Multi-Select Move / Delete Action Pill */}
+      {selCount > 0 && !drawPrefs.locked && (
+        <div className="tv-draw-sel-bar" onClick={(e) => e.stopPropagation()}>
+          <span className="tv-draw-sel-cnt">
+            {selCount} selected &middot; Drag to move
+          </span>
+          <button
+            type="button"
+            className="tv-draw-sel-btn del"
+            onClick={() => deleteSelectedDrawings(sym)}
+            title="Delete selected drawings (Del)"
+            aria-label="Delete Selected"
+          >
+            <FiTrash2 size={12} /> Delete ({selCount})
+          </button>
+          <button
+            type="button"
+            className="tv-draw-sel-btn"
+            onClick={() => clearSelectedDrawings(sym)}
+            title="Clear selection"
+            aria-label="Clear Selection"
+          >
+            &times;
+          </button>
+        </div>
+      )}
+
       {/* Optional Legend (used in Multi-Chart Terminal & Pro Scalper) */}
       {showLegend && lg && (
         <div className="legend">
@@ -1218,6 +1442,25 @@ export default function Chart({
             <i className={lg.cup ? 'up' : 'dn'}>{lg.chg}</i>
             {ind.vol && !compact && <span className="mut"> · Vol {lg.v}</span>}
           </div>
+          {onRemoveInd && INDICATOR_CATALOG.some((it) => ind[it.id]) && (
+            <div className="tv-hud-ind-list" style={{ marginTop: 4 }}>
+              {INDICATOR_CATALOG.filter((it) => ind[it.id]).map((it) => (
+                <span key={it.id} className="tv-hud-ind-chip">
+                  <span>{it.name}</span>
+                  {indList[it.id] && <span className="tv-hud-ind-val mono">{indList[it.id]}</span>}
+                  <button
+                    type="button"
+                    className="tv-hud-ind-act"
+                    onClick={() => onRemoveInd(it.id)}
+                    title={`Delete ${it.full}`}
+                    aria-label={`Remove ${it.name}`}
+                  >
+                    &times;
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

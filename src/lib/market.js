@@ -706,6 +706,255 @@ export function supertrend(candles, period = 10, multiplier = 3) {
   return { line, dir };
 }
 
+/* Weighted Moving Average (WMA) */
+export function wma(a, n = 20) {
+  const o = Array(a.length).fill(null);
+  const denom = (n * (n + 1)) / 2;
+  for (let i = n - 1; i < a.length; i++) {
+    let sum = 0;
+    for (let j = 0; j < n; j++) sum += a[i - j] * (n - j);
+    o[i] = sum / denom;
+  }
+  return o;
+}
+
+/* Hull Moving Average (HMA) */
+export function hma(a, n = 21) {
+  const half = Math.max(1, Math.floor(n / 2));
+  const sq = Math.max(1, Math.round(Math.sqrt(n)));
+  const w1 = wma(a, half);
+  const w2 = wma(a, n);
+  const diff = a.map((_, i) => (w1[i] != null && w2[i] != null ? 2 * w1[i] - w2[i] : null));
+  const firstValid = diff.findIndex((v) => v != null);
+  if (firstValid === -1) return diff;
+  const sub = wma(diff.slice(firstValid), sq);
+  const out = Array(firstValid).fill(null).concat(sub);
+  return out;
+}
+
+/* Keltner Channels (EMA 20 ± 2 * ATR 20) */
+export function keltner(candles, n = 20, k = 2) {
+  const closes = candles.map((c) => c.c);
+  const mid = ema(closes, n);
+  const a = atr(candles, n);
+  const up = mid.map((m, i) => (m != null && a[i] != null ? m + k * a[i] : null));
+  const lo = mid.map((m, i) => (m != null && a[i] != null ? m - k * a[i] : null));
+  return { mid, up, lo };
+}
+
+/* Donchian Channels (20-bar High / Mid / Low) */
+export function donchian(candles, n = 20) {
+  const up = Array(candles.length).fill(null);
+  const lo = Array(candles.length).fill(null);
+  const mid = Array(candles.length).fill(null);
+  for (let i = n - 1; i < candles.length; i++) {
+    let hi = -Infinity, lw = Infinity;
+    for (let j = i - n + 1; j <= i; j++) {
+      if (candles[j].h > hi) hi = candles[j].h;
+      if (candles[j].l < lw) lw = candles[j].l;
+    }
+    up[i] = hi;
+    lo[i] = lw;
+    mid[i] = (hi + lw) / 2;
+  }
+  return { up, mid, lo };
+}
+
+/* Parabolic SAR (step 0.02, max 0.2) */
+export function psar(candles, step = 0.02, maxAf = 0.2) {
+  const n = candles.length;
+  if (n < 2) return Array(n).fill(null);
+  const out = [null];
+  let bull = candles[1].c >= candles[0].c;
+  let af = step;
+  let ep = bull ? candles[0].h : candles[0].l;
+  let sar = bull ? candles[0].l : candles[0].h;
+  for (let i = 1; i < n; i++) {
+    const c = candles[i];
+    sar = sar + af * (ep - sar);
+    if (bull) {
+      if (c.l < sar) {
+        bull = false;
+        sar = ep;
+        ep = c.l;
+        af = step;
+      } else {
+        if (c.h > ep) { ep = c.h; af = Math.min(maxAf, af + step); }
+        sar = Math.min(sar, candles[i - 1].l, i > 1 ? candles[i - 2].l : candles[i - 1].l);
+      }
+    } else {
+      if (c.h > sar) {
+        bull = true;
+        sar = ep;
+        ep = c.h;
+        af = step;
+      } else {
+        if (c.l < ep) { ep = c.l; af = Math.min(maxAf, af + step); }
+        sar = Math.max(sar, candles[i - 1].h, i > 1 ? candles[i - 2].h : candles[i - 1].h);
+      }
+    }
+    out.push(sar);
+  }
+  return out;
+}
+
+/* Ichimoku Cloud lines (Tenkan 9, Kijun 26, Senkou Span A/B 52) */
+export function ichimoku(candles) {
+  const midHL = (idx, len) => {
+    if (idx < len - 1) return null;
+    let hi = -Infinity, lw = Infinity;
+    for (let j = idx - len + 1; j <= idx; j++) {
+      if (candles[j].h > hi) hi = candles[j].h;
+      if (candles[j].l < lw) lw = candles[j].l;
+    }
+    return (hi + lw) / 2;
+  };
+  const tenkan = [], kijun = [], spanA = [], spanB = [];
+  for (let i = 0; i < candles.length; i++) {
+    const t = midHL(i, 9);
+    const k = midHL(i, 26);
+    tenkan.push(t);
+    kijun.push(k);
+    spanA.push(t != null && k != null ? (t + k) / 2 : null);
+    spanB.push(midHL(i, 52));
+  }
+  return { tenkan, kijun, spanA, spanB };
+}
+
+/* Standard Session Pivot Points (PP, R1, S1 computed across rolling/previous session blocks) */
+export function pivots(candles) {
+  if (!candles.length) return { pp: [], r1: [], s1: [] };
+  const pp = [], r1 = [], s1 = [];
+  const win = Math.min(24, Math.max(8, Math.floor(candles.length / 4)));
+  for (let i = 0; i < candles.length; i++) {
+    const start = Math.max(0, i - win);
+    let hi = -Infinity, lw = Infinity;
+    for (let j = start; j <= i; j++) {
+      if (candles[j].h > hi) hi = candles[j].h;
+      if (candles[j].l < lw) lw = candles[j].l;
+    }
+    const cl = candles[Math.max(0, i - 1)].c;
+    const p = (hi + lw + cl) / 3;
+    pp.push(p);
+    r1.push(2 * p - lw);
+    s1.push(2 * p - hi);
+  }
+  return { pp, r1, s1 };
+}
+
+/* Average Directional Index (ADX / +DI / -DI, period 14) */
+export function adx(candles, n = 14) {
+  const len = candles.length;
+  const adxArr = Array(len).fill(null);
+  const pdiArr = Array(len).fill(null);
+  const mdiArr = Array(len).fill(null);
+  if (len <= n * 2) return { adx: adxArr, pdi: pdiArr, mdi: mdiArr };
+  const tr = [0], pdm = [0], mdm = [0];
+  for (let i = 1; i < len; i++) {
+    const upMove = candles[i].h - candles[i - 1].h;
+    const dnMove = candles[i - 1].l - candles[i].l;
+    pdm.push(upMove > dnMove && upMove > 0 ? upMove : 0);
+    mdm.push(dnMove > upMove && dnMove > 0 ? dnMove : 0);
+    tr.push(Math.max(
+      candles[i].h - candles[i].l,
+      Math.abs(candles[i].h - candles[i - 1].c),
+      Math.abs(candles[i].l - candles[i - 1].c),
+    ));
+  }
+  let sTR = 0, sPDM = 0, sMDM = 0;
+  for (let i = 1; i <= n; i++) { sTR += tr[i]; sPDM += pdm[i]; sMDM += mdm[i]; }
+  const dx = Array(len).fill(null);
+  for (let i = n; i < len; i++) {
+    if (i > n) {
+      sTR = sTR - sTR / n + tr[i];
+      sPDM = sPDM - sPDM / n + pdm[i];
+      sMDM = sMDM - sMDM / n + mdm[i];
+    }
+    const pdi = sTR > 0 ? (100 * sPDM) / sTR : 0;
+    const mdi = sTR > 0 ? (100 * sMDM) / sTR : 0;
+    pdiArr[i] = pdi;
+    mdiArr[i] = mdi;
+    const sum = pdi + mdi;
+    dx[i] = sum > 0 ? (100 * Math.abs(pdi - mdi)) / sum : 0;
+  }
+  let adxSum = 0;
+  for (let i = n; i < 2 * n; i++) adxSum += dx[i] || 0;
+  let prevAdx = adxSum / n;
+  adxArr[2 * n - 1] = prevAdx;
+  for (let i = 2 * n; i < len; i++) {
+    prevAdx = (prevAdx * (n - 1) + (dx[i] || 0)) / n;
+    adxArr[i] = prevAdx;
+  }
+  return { adx: adxArr, pdi: pdiArr, mdi: mdiArr };
+}
+
+/* Commodity Channel Index (CCI, 20) */
+export function cci(candles, n = 20) {
+  const tp = candles.map((c) => (c.h + c.l + c.c) / 3);
+  const ma = sma(tp, n);
+  return tp.map((v, i) => {
+    if (ma[i] == null) return null;
+    let md = 0;
+    for (let j = i - n + 1; j <= i; j++) md += Math.abs(tp[j] - ma[i]);
+    md /= n;
+    return md > 0 ? (v - ma[i]) / (0.015 * md) : 0;
+  });
+}
+
+/* Williams %R (14) */
+export function willr(candles, n = 14) {
+  return candles.map((c, i) => {
+    if (i < n - 1) return null;
+    let hi = -Infinity, lw = Infinity;
+    for (let j = i - n + 1; j <= i; j++) {
+      if (candles[j].h > hi) hi = candles[j].h;
+      if (candles[j].l < lw) lw = candles[j].l;
+    }
+    return hi !== lw ? ((hi - c.c) / (hi - lw)) * -100 : -50;
+  });
+}
+
+/* Money Flow Index (MFI, 14) */
+export function mfi(candles, n = 14) {
+  const len = candles.length;
+  const out = Array(len).fill(null);
+  if (len <= n) return out;
+  const tp = candles.map((c) => (c.h + c.l + c.c) / 3);
+  const mf = candles.map((c, i) => tp[i] * (c.v || 1));
+  for (let i = n; i < len; i++) {
+    let pos = 0, neg = 0;
+    for (let j = i - n + 1; j <= i; j++) {
+      if (tp[j] >= tp[j - 1]) pos += mf[j];
+      else neg += mf[j];
+    }
+    out[i] = neg === 0 ? 100 : 100 - 100 / (1 + pos / neg);
+  }
+  return out;
+}
+
+/* Rate of Change (ROC, 12) */
+export function roc(a, n = 12) {
+  return a.map((v, i) => (i < n || !a[i - n] ? null : ((v - a[i - n]) / a[i - n]) * 100));
+}
+
+/* Momentum (MOM, 10) */
+export function mom(a, n = 10) {
+  return a.map((v, i) => (i < n ? null : v - a[i - n]));
+}
+
+/* On-Balance Volume (OBV) */
+export function obv(candles) {
+  if (!candles.length) return [];
+  const out = [candles[0].v || 0];
+  for (let i = 1; i < candles.length; i++) {
+    const v = candles[i].v || 0;
+    if (candles[i].c > candles[i - 1].c) out.push(out[i - 1] + v);
+    else if (candles[i].c < candles[i - 1].c) out.push(out[i - 1] - v);
+    else out.push(out[i - 1]);
+  }
+  return out;
+}
+
 export function technicals(id) {
   const d = agg(id, DAY); if (d.length < 30) return null;
   const cs = d.map((x) => x.c), last = cs[cs.length - 1];
