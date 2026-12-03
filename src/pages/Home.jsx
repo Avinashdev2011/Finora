@@ -5,7 +5,7 @@ import {
   FiCrosshair, FiTrendingUp, FiMinus, FiSquare, FiTrash2, FiCornerUpLeft,
   FiGrid, FiCamera, FiSettings, FiList, FiBriefcase, FiMoreHorizontal,
   FiBookmark, FiLock, FiUnlock, FiCompass, FiEdit2, FiAlertOctagon, FiCornerUpRight,
-  FiPlay, FiPause, FiSkipBack, FiSkipForward, FiRefreshCw, FiCalendar, FiDownload
+  FiPlay, FiPause, FiSkipBack, FiSkipForward, FiRefreshCw, FiCalendar, FiDownload, FiCode
 } from 'react-icons/fi';
 import {
   useLive, getS, equity, dayPnl, available, unreal, blocked,
@@ -15,6 +15,9 @@ import {
 import {
   M, META, UNIVERSE, TF, chg, chgp, agg, fetch5YHistory, sync5YArchive
 } from '../lib/market.js';
+import {
+  loadCustomIndicators, saveCustomIndicators, loadIndConfig, saveIndConfig, DEFAULT_IND_CONFIG
+} from '../lib/customInd.js';
 import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
 import { openTicket } from '../lib/ui.js';
 import { go } from '../lib/router.jsx';
@@ -23,6 +26,7 @@ import Chart, {
 } from '../components/Chart.jsx';
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
 import IndicatorsModal, { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from '../components/IndicatorsModal.jsx';
+import CustomIndicatorModal from '../components/CustomIndicatorModal.jsx';
 
 const WL_TABS = [
   { id: 'mywatchlist', label: 'My List' },
@@ -82,24 +86,110 @@ export default function Home() {
   const [tool, setTool] = useState('cursor');
   const [indOpen, setIndOpen] = useState(false);
   const [ind, setInd] = useState({ vol: true });
-  const [paneOrder, setPaneOrder] = useState(PANE_INDICATOR_IDS);
+  const [customIndicators, setCustomIndicators] = useState(() => loadCustomIndicators());
+  const [indConfig, setIndConfig] = useState(() => loadIndConfig());
+  const [customModal, setCustomModal] = useState({ open: false, mode: 'custom', editCustom: null, editBuiltIn: null });
+  const [paneOrder, setPaneOrder] = useState(() => [
+    ...PANE_INDICATOR_IDS,
+    ...loadCustomIndicators().map((c) => c.id),
+  ]);
   const [paneHeights, setPaneHeights] = useState(() => Object.fromEntries(PANE_INDICATOR_IDS.map((id) => [id, 115])));
   const [indValues, setIndValues] = useState({});
+
+  const allCatalog = useMemo(() => {
+    const customMapped = customIndicators.map((ci) => ({
+      id: ci.id,
+      name: ci.name,
+      full: ci.full || ci.name,
+      cat: 'My Custom',
+      tag: ci.placement || 'Pane',
+      isCustom: true,
+      raw: ci,
+    }));
+    return [...customMapped, ...INDICATOR_CATALOG];
+  }, [customIndicators]);
+
   const movePane = (id, dir) => {
     setPaneOrder((prev) => {
-      const idx = prev.indexOf(id);
-      const tgt = idx + dir;
-      if (idx === -1 || tgt < 0 || tgt >= prev.length) return prev;
-      const copy = [...prev];
-      [copy[idx], copy[tgt]] = [copy[tgt], copy[idx]];
+      const base = prev.includes(id) ? prev : [...prev, id];
+      const activePanes = base.filter((pid) => {
+        if (!ind[pid]) return false;
+        const ci = customIndicators.find((c) => c.id === pid);
+        if (ci) return ci.placement !== 'Overlay';
+        const pl = indConfig?.[pid]?.placement;
+        return pl ? pl === 'Pane' : PANE_INDICATOR_IDS.includes(pid);
+      });
+      const aIdx = activePanes.indexOf(id);
+      const tgtIdx = aIdx + dir;
+      if (aIdx === -1 || tgtIdx < 0 || tgtIdx >= activePanes.length) return base;
+      const swapId = activePanes[tgtIdx];
+      const copy = [...base];
+      const i1 = copy.indexOf(id), i2 = copy.indexOf(swapId);
+      [copy[i1], copy[i2]] = [copy[i2], copy[i1]];
       return copy;
     });
   };
   const resizePane = (id, delta) => {
     setPaneHeights((prev) => ({
       ...prev,
-      [id]: Math.max(65, Math.min(340, (prev[id] || 110) + delta)),
+      [id]: Math.max(55, Math.min(420, (prev[id] || 115) + delta)),
     }));
+  };
+  const handleSaveCustomIndicator = (item) => {
+    setCustomIndicators((prev) => {
+      const exists = prev.some((c) => c.id === item.id);
+      const next = exists ? prev.map((c) => (c.id === item.id ? item : c)) : [item, ...prev];
+      saveCustomIndicators(next);
+      return next;
+    });
+    setPaneOrder((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+    setInd((prev) => ({ ...prev, [item.id]: true }));
+    notify(`Custom indicator "${item.name}" applied to chart`, 'ok');
+  };
+  const handleDeleteCustomIndicator = (id) => {
+    setCustomIndicators((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      saveCustomIndicators(next);
+      return next;
+    });
+    setInd((prev) => ({ ...prev, [id]: false }));
+    notify('Custom indicator removed', 'ok');
+  };
+  const handleSaveBuiltInConfig = (id, cfg) => {
+    setIndConfig((prev) => {
+      const next = { ...prev, [id]: cfg };
+      saveIndConfig(next);
+      return next;
+    });
+    if (cfg?.placement === 'Pane') {
+      setPaneOrder((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    }
+    notify('Indicator settings updated', 'ok');
+  };
+  const toggleIndicatorPlacement = (id) => {
+    const ci = customIndicators.find((c) => c.id === id);
+    if (ci) {
+      const nextPlace = ci.placement === 'Overlay' ? 'Pane' : 'Overlay';
+      handleSaveCustomIndicator({ ...ci, placement: nextPlace });
+      return;
+    }
+    const item = INDICATOR_CATALOG.find((c) => c.id === id);
+    if (!item || id === 'vol') return;
+    const cur = indConfig?.[id]?.placement || item.tag;
+    const nextPlace = cur === 'Pane' ? 'Overlay' : 'Pane';
+    const base = DEFAULT_IND_CONFIG[id] || {};
+    handleSaveBuiltInConfig(id, { ...base, ...(indConfig?.[id] || {}), placement: nextPlace });
+  };
+  const openIndicatorSettings = (id) => {
+    const ci = customIndicators.find((c) => c.id === id);
+    if (ci) {
+      setCustomModal({ open: true, mode: 'custom', editCustom: ci, editBuiltIn: null });
+      return;
+    }
+    const item = INDICATOR_CATALOG.find((c) => c.id === id);
+    if (item) {
+      setCustomModal({ open: true, mode: 'settings', editCustom: null, editBuiltIn: item });
+    }
   };
   const [instantOrders, setInstantOrders] = useState(true);
   const [scalperMode, setScalperMode] = useState(false);
@@ -677,13 +767,22 @@ export default function Home() {
 
               <span className="wd-tb-sep" />
 
-              {/* fx Indicators Modal Trigger */}
+              {/* fx Indicators Modal + Custom Formula Builder Trigger */}
               <button
                 className={'wd-tb-btn ' + (indOpen ? 'active' : '')}
                 onClick={() => setIndOpen(true)}
                 title="Open Indicators, Metrics & Strategies"
               >
                 <FiActivity size={13} /> <span>Indicators</span>
+              </button>
+              <button
+                type="button"
+                className="wd-tb-btn"
+                onClick={() => setCustomModal({ open: true, mode: 'custom', editCustom: null, editBuiltIn: null })}
+                title="Create & Insert Your Own Custom Formula Indicator"
+                aria-label="Create Indicator"
+              >
+                <FiCode size={13} /> <span>+ Custom</span>
               </button>
 
               {/* Market Simulator / 5Y Bar Replay Toggle Button */}
@@ -988,12 +1087,19 @@ export default function Home() {
                     </button>
                   </div>
 
-                  {/* Clean TradingView-style Active Indicators Status Line with Pane Size, Move & Delete Controls */}
-                  {INDICATOR_CATALOG.some((it) => ind[it.id]) && (
+                  {/* Clean TradingView-style Active Indicators Status Line with Settings, Move, Size & Delete Controls */}
+                  {allCatalog.some((it) => ind[it.id]) && (
                     <div className="tv-hud-ind-list">
-                      {INDICATOR_CATALOG.filter((it) => ind[it.id]).map((it) => {
-                        const isPane = it.tag === 'Pane';
-                        const activePanes = paneOrder.filter((pid) => ind[pid]);
+                      {allCatalog.filter((it) => ind[it.id]).map((it) => {
+                        const isPane = it.isCustom
+                          ? it.tag !== 'Overlay'
+                          : (indConfig?.[it.id]?.placement || it.tag) === 'Pane';
+                        const activePanes = paneOrder.filter((pid) => {
+                          if (!ind[pid]) return false;
+                          const f = allCatalog.find((c) => c.id === pid);
+                          if (!f) return false;
+                          return f.isCustom ? f.tag !== 'Overlay' : (indConfig?.[pid]?.placement || f.tag) === 'Pane';
+                        });
                         const pIdx = activePanes.indexOf(it.id);
                         const liveVal = indValues[it.id];
                         return (
@@ -1046,6 +1152,17 @@ export default function Home() {
                                 </button>
                               </>
                             )}
+                            {it.id !== 'vol' && (
+                              <button
+                                type="button"
+                                className="tv-hud-ind-act"
+                                onClick={() => openIndicatorSettings(it.id)}
+                                title={`Configure ${it.full}`}
+                                aria-label={`Settings ${it.name}`}
+                              >
+                                <FiSliders size={10} />
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="tv-hud-ind-act del"
@@ -1078,6 +1195,24 @@ export default function Home() {
                   onToggle={(k) => setInd((p) => ({ ...p, [k]: !p[k] }))}
                   onBatchSet={(patch) => setInd((p) => ({ ...p, ...patch }))}
                   onReset={() => setInd({ vol: true })}
+                  customIndicators={customIndicators}
+                  onCreateCustom={() => setCustomModal({ open: true, mode: 'custom', editCustom: null, editBuiltIn: null })}
+                  onEditCustom={(ci) => setCustomModal({ open: true, mode: 'custom', editCustom: ci, editBuiltIn: null })}
+                  onDeleteCustom={handleDeleteCustomIndicator}
+                  onOpenSettings={(item) => setCustomModal({ open: true, mode: 'settings', editCustom: null, editBuiltIn: item })}
+                />
+
+                <CustomIndicatorModal
+                  open={customModal.open}
+                  onClose={() => setCustomModal((prev) => ({ ...prev, open: false }))}
+                  mode={customModal.mode}
+                  sym={sym}
+                  tf={tf}
+                  editCustom={customModal.editCustom}
+                  onSaveCustom={handleSaveCustomIndicator}
+                  editBuiltIn={customModal.editBuiltIn}
+                  builtInConfig={indConfig}
+                  onSaveBuiltIn={handleSaveBuiltInConfig}
                 />
 
                 {/* Live / Simulator Chart Component */}
@@ -1093,8 +1228,15 @@ export default function Home() {
                     onBarHover={setHoverBar}
                     onToolDone={() => setTool('cursor')}
                     onIndValues={setIndValues}
+                    onRemoveInd={(id) => setInd((p) => ({ ...p, [id]: false }))}
+                    onMovePane={movePane}
+                    onPaneHeightsChange={(next) => setPaneHeights((p) => ({ ...p, ...next }))}
+                    onEditIndicator={openIndicatorSettings}
+                    onTogglePlacement={toggleIndicatorPlacement}
                     paneOrder={paneOrder}
                     paneHeights={paneHeights}
+                    customIndicators={customIndicators}
+                    indConfig={indConfig}
                     overrideBars={visibleOverrideBars}
                   />
                 </div>

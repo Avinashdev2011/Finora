@@ -9,7 +9,9 @@ import { M, META, TF, angelFeed, seriesSource } from '../lib/market.js';
 import { fmt, inr } from '../lib/util.js';
 import Chart from '../components/Chart.jsx';
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
-import IndicatorsModal from '../components/IndicatorsModal.jsx';
+import IndicatorsModal, { PANE_INDICATOR_IDS } from '../components/IndicatorsModal.jsx';
+import CustomIndicatorModal from '../components/CustomIndicatorModal.jsx';
+import { loadCustomIndicators, saveCustomIndicators, loadIndConfig, saveIndConfig } from '../lib/customInd.js';
 import Ticket from '../components/Ticket.jsx';
 import { Chg, SymbolPicker, Pills } from '../components/ui.jsx';
 import { PositionsTable, OrdersTable, TradesTable, HoldingsTable } from '../components/tables.jsx';
@@ -58,6 +60,10 @@ export default function Charts() {
   const [layout, setLayout] = useState('1'); // '1', '2h', '4'
   const [panes, setPanes] = useState(['RELIANCE', 'NIFTY', 'HDFCBANK', 'TCS']);
   const [menu, setMenu] = useState(false);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [customIndicators, setCustomIndicators] = useState(() => loadCustomIndicators());
+  const [indConfig, setIndConfig] = useState(() => loadIndConfig());
+  const [paneHeights, setPaneHeights] = useState({});
   const [rt, setRt] = useState('watch');
   const [bt, setBt] = useState('positions');
   const [mt, setMt] = useState('chart');
@@ -171,6 +177,30 @@ export default function Charts() {
             setInd(clean);
             try { localStorage.setItem('finora.chart.ind.v2', JSON.stringify(clean)); } catch (e) {}
           }}
+          customIndicators={customIndicators}
+          onCreateCustom={() => setCustomModalOpen(true)}
+          onDeleteCustom={(id) => {
+            const next = customIndicators.filter((c) => c.id !== id);
+            setCustomIndicators(next);
+            saveCustomIndicators(next);
+            if (ind[id]) toggleInd(id);
+          }}
+        />
+        <CustomIndicatorModal
+          open={customModalOpen}
+          onClose={() => setCustomModalOpen(false)}
+          sym={sym}
+          tf={tf}
+          onSaveCustom={(item) => {
+            const next = customIndicators.some((c) => c.id === item.id)
+              ? customIndicators.map((c) => (c.id === item.id ? item : c))
+              : [item, ...customIndicators];
+            setCustomIndicators(next);
+            saveCustomIndicators(next);
+            const nextInd = { ...ind, [item.id]: true };
+            setInd(nextInd);
+            try { localStorage.setItem('finora.chart.ind.v2', JSON.stringify(nextInd)); } catch (e) {}
+          }}
         />
 
         <button className="btn sm" onClick={() => go('/stock/' + sym)}>Details</button>
@@ -190,7 +220,15 @@ export default function Charts() {
       <div className={'cwrap' + (mt !== 'chart' ? ' hidem' : '')}>
         {layout === '1' && (
           <div className="chart-grid-1">
-            <Chart sym={sym} tf={tf} type={type} ind={ind} tool={tool} trade={false} onRemoveInd={toggleInd} onToolDone={() => setTool('cursor')} />
+            <Chart
+              sym={sym} tf={tf} type={type} ind={ind} tool={tool} trade={false}
+              onRemoveInd={toggleInd}
+              onPaneHeightsChange={(next) => setPaneHeights((p) => ({ ...p, ...next }))}
+              paneHeights={paneHeights}
+              customIndicators={customIndicators}
+              indConfig={indConfig}
+              onToolDone={() => setTool('cursor')}
+            />
           </div>
         )}
 

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiSearch, FiX, FiCheck, FiActivity, FiRotateCcw, FiTrash2, FiPlus, FiCheckSquare, FiSquare } from 'react-icons/fi';
+import {
+  FiSearch, FiX, FiCheck, FiActivity, FiRotateCcw, FiTrash2, FiPlus,
+  FiCheckSquare, FiSquare, FiSliders, FiCode
+} from 'react-icons/fi';
 
 export const INDICATOR_CATALOG = [
   // Moving Averages (Overlays)
@@ -43,14 +46,40 @@ export const PANE_INDICATOR_IDS = INDICATOR_CATALOG
   .filter((it) => it.tag === 'Pane')
   .map((it) => it.id);
 
-const CATEGORIES = ['All', 'Active Only', 'Moving Averages', 'Oscillators', 'Trend & Volatility', 'Volume'];
+const CATEGORIES = ['All', 'Active Only', 'My Custom', 'Moving Averages', 'Oscillators', 'Trend & Volatility', 'Volume'];
 
-export default function IndicatorsModal({ open, onClose, ind, onToggle, onBatchSet = null, onReset }) {
+export default function IndicatorsModal({
+  open,
+  onClose,
+  ind,
+  onToggle,
+  onBatchSet = null,
+  onReset,
+  customIndicators = [],
+  onCreateCustom = null,
+  onEditCustom = null,
+  onDeleteCustom = null,
+  onOpenSettings = null,
+}) {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('All');
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [dragPos, setDragPos] = useState({ x: 0, y: 0 });
   const inputRef = useRef(null);
+
+  const combinedCatalog = useMemo(() => {
+    const mappedCustom = (customIndicators || []).map((ci) => ({
+      id: ci.id,
+      name: ci.name,
+      full: ci.full || ci.name,
+      cat: 'My Custom',
+      tag: ci.placement || 'Pane',
+      formula: ci.formula,
+      isCustom: true,
+      raw: ci,
+    }));
+    return [...mappedCustom, ...INDICATOR_CATALOG];
+  }, [customIndicators]);
 
   useEffect(() => {
     if (!open) {
@@ -91,19 +120,21 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onBatchS
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return INDICATOR_CATALOG.filter((item) => {
+    return combinedCatalog.filter((item) => {
       if (cat === 'Active Only' && !ind[item.id]) return false;
       if (cat !== 'All' && cat !== 'Active Only' && item.cat !== cat) return false;
       if (!q) return true;
       return item.name.toLowerCase().includes(q)
         || item.full.toLowerCase().includes(q)
-        || item.cat.toLowerCase().includes(q);
+        || item.cat.toLowerCase().includes(q)
+        || (item.formula || '').toLowerCase().includes(q);
     });
-  }, [query, cat, ind]);
+  }, [query, cat, ind, combinedCatalog]);
 
   if (!open) return null;
 
-  const activeCount = INDICATOR_CATALOG.filter((it) => ind[it.id]).length;
+  const activeCount = combinedCatalog.filter((it) => ind[it.id]).length;
+  const customCount = (customIndicators || []).length;
   const selCount = selectedIds.size;
 
   const toggleCheck = (id, e) => {
@@ -133,10 +164,10 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onBatchS
   const clearAllIndicators = () => {
     if (onBatchSet) {
       const empty = {};
-      INDICATOR_CATALOG.forEach((it) => { empty[it.id] = false; });
+      combinedCatalog.forEach((it) => { empty[it.id] = false; });
       onBatchSet(empty);
     } else {
-      INDICATOR_CATALOG.forEach((it) => {
+      combinedCatalog.forEach((it) => {
         if (ind[it.id]) onToggle(it.id);
       });
     }
@@ -195,6 +226,16 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onBatchS
             <FiCheckSquare size={12} />
             <span>{filtered.length && filtered.every((it) => selectedIds.has(it.id)) ? 'Unselect All' : 'Select All'}</span>
           </button>
+          {onCreateCustom && (
+            <button
+              type="button"
+              className="tv-ind-bulk-btn custom"
+              onClick={onCreateCustom}
+              aria-label="Create Custom Indicator"
+            >
+              <FiCode size={12} /> + Create Custom
+            </button>
+          )}
           {selCount > 0 && (
             <>
               <button type="button" className="tv-ind-bulk-btn add" onClick={() => applyBatch(true)}>
@@ -225,6 +266,7 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onBatchS
               >
                 <span>{c}</span>
                 {c === 'Active Only' && <b className="tv-ind-cat-cnt">{activeCount}</b>}
+                {c === 'My Custom' && customCount > 0 && <b className="tv-ind-cat-cnt">{customCount}</b>}
               </button>
             ))}
           </nav>
@@ -253,13 +295,41 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onBatchS
                   </button>
                   <div className="tv-ind-row-main">
                     <span className="tv-ind-row-name">{item.full}</span>
-                    <span className="tv-ind-row-meta">{item.name} &middot; {item.cat} &middot; {item.tag}</span>
+                    <span className="tv-ind-row-meta">
+                      {item.name} &middot; {item.cat} &middot; {item.tag}
+                      {item.formula ? ` · ${item.formula}` : ''}
+                    </span>
                   </div>
                   <div className="tv-ind-row-acts">
                     <span className={'tv-ind-status ' + (active ? 'on' : '')}>
                       {active ? <><FiCheck size={12} /> Active</> : '+ Add'}
                     </span>
-                    {active && (
+                    {(onOpenSettings || (item.isCustom && onEditCustom)) && (
+                      <button
+                        type="button"
+                        className="tv-ind-row-set"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (item.isCustom) onEditCustom?.(item.raw);
+                          else onOpenSettings?.(item);
+                        }}
+                        aria-label={`Settings ${item.name}`}
+                        title={item.isCustom ? `Edit ${item.name} formula` : `Configure ${item.name} parameters`}
+                      >
+                        <FiSliders size={12} />
+                      </button>
+                    )}
+                    {item.isCustom && onDeleteCustom ? (
+                      <button
+                        type="button"
+                        className="tv-ind-row-del"
+                        onClick={(e) => { e.stopPropagation(); onDeleteCustom(item.id); }}
+                        aria-label={`Delete Custom ${item.name}`}
+                        title={`Delete custom indicator ${item.full}`}
+                      >
+                        <FiTrash2 size={13} />
+                      </button>
+                    ) : active && (
                       <button
                         type="button"
                         className="tv-ind-row-del"
@@ -275,7 +345,11 @@ export default function IndicatorsModal({ open, onClose, ind, onToggle, onBatchS
               );
             })}
             {!filtered.length && (
-              <div className="tv-ind-empty">No matching indicators found for &ldquo;{query}&rdquo;.</div>
+              <div className="tv-ind-empty">
+                {cat === 'My Custom'
+                  ? 'No custom indicators yet. Click "+ Create Custom" above to write your own formula!'
+                  : `No matching indicators found for "${query}".`}
+              </div>
             )}
           </div>
         </div>

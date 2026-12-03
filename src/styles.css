@@ -13798,3 +13798,333 @@ body {
   border-color: #DDDFE4;
   color: #253040;
 }
+
+
+/* ================================================================
+   IN-PANE INDICATOR HUD, DRAGGABLE RESIZERS & CUSTOM FORMULA STUDIO
+   ================================================================ */
+.tv-pane-resizer {
+  position: absolute;
+  left: 0;
+  right: 58px;
+  height: 9px;
+  z-index: 12;
+  cursor: ns-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.tv-pane-resizer::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 1px;
+  background: rgba(148, 163, 184, 0.22);
+  transition: background 0.14s, height 0.14s;
+}
+
+.tv-pane-resizer:hover::before,
+.tv-pane-resizer:active::before {
+  background: #3B82F6;
+  height: 2px;
+}
+
+.tv-pane-grip {
+  width: 34px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.42);
+  opacity: 0.45;
+  transition: opacity 0.14s, background 0.14s, transform 0.14s;
+}
+
+.tv-pane-resizer:hover .tv-pane-grip,
+.tv-pane-resizer:active .tv-pane-grip {
+  opacity: 1;
+  background: #3B82F6;
+  transform: scaleX(1.2);
+}
+
+.tv-pane-hud {
+  position: absolute;
+  left: 10px;
+  z-index: 11;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(13, 17, 24, 0.78);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 11px;
+  color: #cbd5e1;
+  pointer-events: auto;
+}
+
+.tv-pane-lbl {
+  font-weight: 600;
+}
+
+.tv-pane-val {
+  color: #60a5fa;
+  font-weight: 600;
+  margin-right: 2px;
+}
+
+.tv-pane-btn {
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  padding: 1px 4px;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.tv-pane-btn:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.2);
+  color: #ffffff;
+}
+
+.tv-pane-btn.del:hover:not(:disabled) {
+  background: rgba(242, 54, 69, 0.25);
+  color: #f87171;
+}
+
+.tv-pane-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+:root[data-theme="light"] .tv-pane-hud {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: #DDDFE4;
+  color: #253040;
+}
+
+:root[data-theme="light"] .tv-pane-val {
+  color: #3F5BD9;
+}
+
+:root[data-theme="light"] .tv-pane-btn {
+  color: #425061;
+}
+
+:root[data-theme="light"] .tv-pane-btn:hover:not(:disabled) {
+  background: #E8ECFC;
+  color: #3F5BD9;
+}
+
+.tv-ind-bulk-btn.custom {
+  background: rgba(63, 91, 217, 0.2);
+  border-color: rgba(63, 91, 217, 0.45);
+  color: #7c96ff;
+}
+
+.tv-ind-row-set {
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+  border-radius: 5px;
+  padding: 4px 6px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.tv-ind-row-set:hover {
+  border-color: #60a5fa;
+  color: #60a5fa;
+}
+
+.tv-cust-modal {
+  width: min(620px, 95vw);
+  height: auto;
+  min-height: 260px;
+}
+
+.tv-cust-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  max-height: 75vh;
+}
+
+.tv-cust-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.tv-preset-chip {
+  background: #1a2130;
+  border: 1px solid #2b3548;
+  color: #cbd5e1;
+  border-radius: 99px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tv-preset-chip:hover {
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.tv-preset-chip.import {
+  margin-left: auto;
+  border-color: rgba(63, 91, 217, 0.5);
+  color: #7c96ff;
+}
+
+.tv-cust-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tv-cust-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.tv-cust-field input,
+.tv-cust-field select,
+.tv-cust-field textarea,
+.tv-cust-json textarea {
+  background: #0d1118;
+  border: 1px solid #273145;
+  color: #f8fafc;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tv-cust-formula {
+  font-size: 13px;
+  color: #7dd3fc !important;
+}
+
+.tv-cust-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.tv-cust-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tv-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.tv-swatch.on {
+  border-color: #ffffff;
+  transform: scale(1.12);
+}
+
+.tv-cust-swatches input[type="color"] {
+  width: 28px !important;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tv-cust-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.tv-cust-status.ok {
+  background: rgba(8, 153, 129, 0.14);
+  border: 1px solid rgba(8, 153, 129, 0.35);
+  color: #34d399;
+}
+
+.tv-cust-status.bad {
+  background: rgba(242, 54, 69, 0.14);
+  border: 1px solid rgba(242, 54, 69, 0.35);
+  color: #f87171;
+}
+
+.tv-cust-json {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tv-cust-err {
+  color: #f87171;
+  font-size: 11.5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+:root[data-theme="light"] .tv-cust-field input,
+:root[data-theme="light"] .tv-cust-field select,
+:root[data-theme="light"] .tv-cust-field textarea,
+:root[data-theme="light"] .tv-cust-json textarea {
+  background: #ffffff;
+  border-color: #DDDFE4;
+  color: #253040;
+}
+
+:root[data-theme="light"] .tv-cust-formula {
+  color: #3F5BD9 !important;
+}
+
+:root[data-theme="light"] .tv-preset-chip {
+  background: #F1F4FD;
+  border-color: #DDDFE4;
+  color: #253040;
+}
+
+:root[data-theme="light"] .tv-ind-row-set {
+  background: #F1F4FD;
+  border-color: #DDDFE4;
+  color: #425061;
+}
+
+@media (max-width: 600px) {
+  .tv-cust-grid {
+    grid-template-columns: 1fr;
+  }
+}

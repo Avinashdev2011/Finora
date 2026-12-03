@@ -12,13 +12,15 @@ import {
   LineStyle,
 } from 'lightweight-charts';
 import {
-  FiTrendingUp, FiTrendingDown, FiZap, FiBell, FiCopy, FiTrash2, FiBarChart2
+  FiTrendingUp, FiTrendingDown, FiZap, FiBell, FiCopy, FiTrash2, FiBarChart2,
+  FiSliders, FiX, FiMaximize2, FiMinimize2
 } from 'react-icons/fi';
 import {
   M, META, agg, TF, ema, sma, rsi, macd, boll, heikinAshi, vwap, supertrend, atr, stoch,
   wma, hma, keltner, donchian, psar, ichimoku, pivots, adx, cci, willr, mfi, roc, mom, obv,
   chg, chgp, focusSymbol, seriesState
 } from '../lib/market.js';
+import { evaluateCustomFormula, DEFAULT_IND_CONFIG } from '../lib/customInd.js';
 import { subscribe, getS, inst, mutate, notify } from '../lib/engine.js';
 import { fmt, pc, sg } from '../lib/util.js';
 import { openTicket, openGTT } from '../lib/ui.js';
@@ -241,16 +243,16 @@ function syncChartPaneSizes(chart, host, activeIds, paneHeights) {
   try {
     const panes = chart.panes();
     if (!panes || panes.length <= 1) return;
-    const totalH = Math.max(280, (host.clientHeight || 560) - 34);
+    const totalH = Math.max(260, (host.clientHeight || 560) - 34);
     const desiredSubs = activeIds.map((pid) => {
       const v = paneHeights && paneHeights[pid];
-      return Number.isFinite(v) && v >= 55 ? v : 115;
+      return Number.isFinite(v) && v >= 50 ? v : 115;
     });
     const rawSum = desiredSubs.reduce((a, b) => a + b, 0);
-    const maxSubBudget = Math.max(120, Math.floor(totalH * 0.62));
+    const maxSubBudget = Math.max(140, Math.floor(totalH * 0.82));
     const scale = rawSum > maxSubBudget ? maxSubBudget / rawSum : 1;
-    const finalSubs = desiredSubs.map((h) => Math.max(60, Math.round(h * scale)));
-    const mainH = Math.max(160, totalH - finalSubs.reduce((a, b) => a + b, 0));
+    const finalSubs = desiredSubs.map((h) => Math.max(52, Math.round(h * scale)));
+    const mainH = Math.max(110, totalH - finalSubs.reduce((a, b) => a + b, 0));
 
     if (typeof panes[0].setStretchFactor === 'function') {
       panes[0].setStretchFactor(mainH);
@@ -268,6 +270,30 @@ function syncChartPaneSizes(chart, host, activeIds, paneHeights) {
   } catch (e) {}
 }
 
+function getEffectivePaneIds({ ind, paneOrder, indConfig, customIndicators }) {
+  const defaultPaneSet = new Set(PANE_INDICATOR_IDS);
+  const customMap = new Map((customIndicators || []).map((c) => [c.id, c]));
+  const wantsPane = (id) => {
+    const ci = customMap.get(id);
+    if (ci) return ci.placement !== 'Overlay';
+    const pl = indConfig?.[id]?.placement;
+    if (pl) return pl === 'Pane';
+    return defaultPaneSet.has(id);
+  };
+  const seen = new Set();
+  const ordered = [];
+  const pushIf = (id) => {
+    if (!seen.has(id) && ind[id] && wantsPane(id)) {
+      seen.add(id);
+      ordered.push(id);
+    }
+  };
+  (paneOrder || []).forEach(pushIf);
+  ALL_IND_KEYS.forEach(pushIf);
+  (customIndicators || []).forEach((ci) => pushIf(ci.id));
+  return ordered;
+}
+
 export default function Chart({
   sym,
   tf = '5m',
@@ -280,8 +306,14 @@ export default function Chart({
   onToolDone = null,
   onIndValues = null,
   onRemoveInd = null,
+  onMovePane = null,
+  onPaneHeightsChange = null,
+  onEditIndicator = null,
+  onTogglePlacement = null,
   paneOrder = PANE_INDICATOR_IDS,
   paneHeights = {},
+  customIndicators = [],
+  indConfig = {},
   overrideBars = null,
 }) {
   const hostRef = useRef(null);
@@ -301,15 +333,27 @@ export default function Chart({
   const lastLegendRef = useRef('');
   const lastIndStrRef = useRef('');
   const loadDataRef = useRef(null);
+  const measureBoxesRef = useRef(null);
+  const activePaneIdsRef = useRef([]);
+  const lastBoxStrRef = useRef('');
 
-  const propsRef = useRef({ sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, onRemoveInd, paneOrder, paneHeights, overrideBars });
-  propsRef.current = { sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues, onRemoveInd, paneOrder, paneHeights, overrideBars };
+  const propsRef = useRef({
+    sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues,
+    onRemoveInd, onMovePane, onPaneHeightsChange, onEditIndicator, onTogglePlacement,
+    paneOrder, paneHeights, customIndicators, indConfig, overrideBars,
+  });
+  propsRef.current = {
+    sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues,
+    onRemoveInd, onMovePane, onPaneHeightsChange, onEditIndicator, onTogglePlacement,
+    paneOrder, paneHeights, customIndicators, indConfig, overrideBars,
+  };
 
   const [lg, setLg] = useState(null);
   const [emptyState, setEmptyState] = useState('loading');
   const [ctxMenu, setCtxMenu] = useState(null);
   const [selCount, setSelCount] = useState(() => getSelectedCount(sym));
   const [indList, setIndList] = useState({});
+  const [paneBoxes, setPaneBoxes] = useState([]);
   const [chartTheme, setChartTheme] = useState(() => (
     typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
   ));
@@ -611,108 +655,211 @@ export default function Chart({
     }
     volSeriesRef.current = volSeries;
 
-    const mkLine = (opts, paneIdx) => chart.addSeries(
-      LineSeries,
-      { lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false, ...opts },
-      paneIdx,
-    );
+    const cfgOf = (id) => ({ ...(DEFAULT_IND_CONFIG[id] || {}), ...(propsRef.current.indConfig?.[id] || {}) });
+    const oscSet = new Set(PANE_INDICATOR_IDS);
+    const activePaneIds = getEffectivePaneIds(propsRef.current);
+    activePaneIdsRef.current = activePaneIds;
+    const paneOf = (id) => {
+      const idx = activePaneIds.indexOf(id);
+      return idx >= 0 ? idx + 1 : 0;
+    };
+
+    const mkLine = (opts, paneIdx, idForScale = null) => {
+      const isOscOnMain = paneIdx === 0 && idForScale && oscSet.has(idForScale);
+      return chart.addSeries(
+        LineSeries,
+        {
+          lineWidth: 1.4,
+          priceLineVisible: false,
+          lastValueVisible: paneIdx > 0,
+          ...(isOscOnMain ? { priceScaleId: 'ind-ov-' + idForScale } : {}),
+          ...opts,
+        },
+        paneIdx,
+      );
+    };
     const addLevels = (s, lvls) => lvls.forEach(([price, color, title, style = LineStyle.Dashed]) => {
+      if (!Number.isFinite(price)) return;
       s.createPriceLine({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: !!title, title: title || '' });
     });
 
-    // Overlay Indicator Series
+    // Built-in Indicators (each respects custom Period/Color/Width and Placement in Main Chart or Sub-Pane)
     const ov = {
-      ema9: ind.ema9 ? mkLine({ color: '#22C55E', lineWidth: 1.5 }) : null,
-      ema: ind.ema ? mkLine({ color: '#F59E0B', lineWidth: 1.5 }) : null,
-      ema50: ind.ema50 ? mkLine({ color: '#EC4899', lineWidth: 1.5 }) : null,
-      ema200: ind.ema200 ? mkLine({ color: '#A855F7', lineWidth: 1.7 }) : null,
-      sma: ind.sma ? mkLine({ color: '#06B6D4', lineWidth: 1.5 }) : null,
-      sma200: ind.sma200 ? mkLine({ color: '#EF4444', lineWidth: 1.8 }) : null,
-      wma20: ind.wma20 ? mkLine({ color: '#14B8A6', lineWidth: 1.5 }) : null,
-      hma: ind.hma ? mkLine({ color: '#84CC16', lineWidth: 1.6 }) : null,
-      vwap: ind.vwap ? mkLine({ color: '#8B5CF6', lineWidth: 1.7 }) : null,
-      bb: ind.bb ? {
-        up: mkLine({ color: '#2962FF', lineWidth: 1.2 }),
-        mid: mkLine({ color: '#FF6D00', lineWidth: 1.2, lineStyle: LineStyle.Dashed }),
-        lo: mkLine({ color: '#2962FF', lineWidth: 1.2 }),
-      } : null,
-      kc: ind.kc ? {
-        up: mkLine({ color: '#0EA5E9', lineWidth: 1.2 }),
-        mid: mkLine({ color: '#0284C7', lineWidth: 1.1, lineStyle: LineStyle.Dashed }),
-        lo: mkLine({ color: '#0EA5E9', lineWidth: 1.2 }),
-      } : null,
-      dc: ind.dc ? {
-        up: mkLine({ color: '#F97316', lineWidth: 1.2 }),
-        mid: mkLine({ color: '#FB923C', lineWidth: 1.1, lineStyle: LineStyle.Dotted }),
-        lo: mkLine({ color: '#F97316', lineWidth: 1.2 }),
-      } : null,
-      psar: ind.psar ? mkLine({ color: '#EAB308', lineWidth: 1.2, lineStyle: LineStyle.Dotted }) : null,
-      ichimoku: ind.ichimoku ? {
-        tenkan: mkLine({ color: '#2962FF', lineWidth: 1.3 }),
-        kijun: mkLine({ color: '#F23645', lineWidth: 1.3 }),
-        spanA: mkLine({ color: 'rgba(8, 153, 129, 0.72)', lineWidth: 1.1 }),
-        spanB: mkLine({ color: 'rgba(242, 54, 69, 0.72)', lineWidth: 1.1 }),
-      } : null,
-      pivots: ind.pivots ? {
-        pp: mkLine({ color: '#94A3B8', lineWidth: 1.2, lineStyle: LineStyle.Dashed }),
-        r1: mkLine({ color: '#F23645', lineWidth: 1.1, lineStyle: LineStyle.Dotted }),
-        s1: mkLine({ color: '#089981', lineWidth: 1.1, lineStyle: LineStyle.Dotted }),
-      } : null,
-      st: ind.st ? mkLine({ lineWidth: 2 }) : null,
+      ema9: ind.ema9 ? mkLine({ color: cfgOf('ema9').color, lineWidth: cfgOf('ema9').width }, paneOf('ema9')) : null,
+      ema: ind.ema ? mkLine({ color: cfgOf('ema').color, lineWidth: cfgOf('ema').width }, paneOf('ema')) : null,
+      ema50: ind.ema50 ? mkLine({ color: cfgOf('ema50').color, lineWidth: cfgOf('ema50').width }, paneOf('ema50')) : null,
+      ema200: ind.ema200 ? mkLine({ color: cfgOf('ema200').color, lineWidth: cfgOf('ema200').width }, paneOf('ema200')) : null,
+      sma: ind.sma ? mkLine({ color: cfgOf('sma').color, lineWidth: cfgOf('sma').width }, paneOf('sma')) : null,
+      sma200: ind.sma200 ? mkLine({ color: cfgOf('sma200').color, lineWidth: cfgOf('sma200').width }, paneOf('sma200')) : null,
+      wma20: ind.wma20 ? mkLine({ color: cfgOf('wma20').color, lineWidth: cfgOf('wma20').width }, paneOf('wma20')) : null,
+      hma: ind.hma ? mkLine({ color: cfgOf('hma').color, lineWidth: cfgOf('hma').width }, paneOf('hma')) : null,
+      vwap: ind.vwap ? mkLine({ color: cfgOf('vwap').color, lineWidth: cfgOf('vwap').width }, paneOf('vwap')) : null,
+      bb: ind.bb ? (() => {
+        const p = paneOf('bb'), c = cfgOf('bb');
+        return {
+          up: mkLine({ color: c.color, lineWidth: c.width }, p),
+          mid: mkLine({ color: '#FF6D00', lineWidth: c.width, lineStyle: LineStyle.Dashed }, p),
+          lo: mkLine({ color: c.color, lineWidth: c.width }, p),
+        };
+      })() : null,
+      kc: ind.kc ? (() => {
+        const p = paneOf('kc'), c = cfgOf('kc');
+        return {
+          up: mkLine({ color: c.color, lineWidth: c.width }, p),
+          mid: mkLine({ color: '#0284C7', lineWidth: 1.1, lineStyle: LineStyle.Dashed }, p),
+          lo: mkLine({ color: c.color, lineWidth: c.width }, p),
+        };
+      })() : null,
+      dc: ind.dc ? (() => {
+        const p = paneOf('dc'), c = cfgOf('dc');
+        return {
+          up: mkLine({ color: c.color, lineWidth: c.width }, p),
+          mid: mkLine({ color: '#FB923C', lineWidth: 1.1, lineStyle: LineStyle.Dotted }, p),
+          lo: mkLine({ color: c.color, lineWidth: c.width }, p),
+        };
+      })() : null,
+      psar: ind.psar ? mkLine({ color: cfgOf('psar').color, lineWidth: cfgOf('psar').width, lineStyle: LineStyle.Dotted }, paneOf('psar')) : null,
+      ichimoku: ind.ichimoku ? (() => {
+        const p = paneOf('ichimoku');
+        return {
+          tenkan: mkLine({ color: '#2962FF', lineWidth: 1.3 }, p),
+          kijun: mkLine({ color: '#F23645', lineWidth: 1.3 }, p),
+          spanA: mkLine({ color: 'rgba(8, 153, 129, 0.72)', lineWidth: 1.1 }, p),
+          spanB: mkLine({ color: 'rgba(242, 54, 69, 0.72)', lineWidth: 1.1 }, p),
+        };
+      })() : null,
+      pivots: ind.pivots ? (() => {
+        const p = paneOf('pivots');
+        return {
+          pp: mkLine({ color: '#94A3B8', lineWidth: 1.2, lineStyle: LineStyle.Dashed }, p),
+          r1: mkLine({ color: '#F23645', lineWidth: 1.1, lineStyle: LineStyle.Dotted }, p),
+          s1: mkLine({ color: '#089981', lineWidth: 1.1, lineStyle: LineStyle.Dotted }, p),
+        };
+      })() : null,
+      st: ind.st ? mkLine({ lineWidth: cfgOf('st').width }, paneOf('st')) : null,
     };
 
-    // Sub-pane Indicator Series arranged cleanly according to user's paneOrder
-    let nextPane = 1;
     const sp = {};
-    const activePaneIds = [];
-    const orderList = (paneOrder && paneOrder.length) ? paneOrder : PANE_INDICATOR_IDS;
-    orderList.forEach((id) => {
-      if (!ind[id]) return;
-      const pIdx = nextPane++;
-      activePaneIds.push(id);
-      if (id === 'rsi') {
-        sp.rsi = mkLine({ color: '#A855F7', lineWidth: 1.6, lastValueVisible: true }, pIdx);
-        addLevels(sp.rsi, [[70, 'rgba(242, 54, 69, 0.72)', '70'], [50, 'rgba(148, 163, 184, 0.32)', '', LineStyle.Dotted], [30, 'rgba(8, 153, 129, 0.72)', '30']]);
-      } else if (id === 'macd') {
-        const hist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pIdx);
-        const line = mkLine({ color: '#2962FF', lineWidth: 1.5 }, pIdx);
-        const sigS = mkLine({ color: '#FF6D00', lineWidth: 1.4 }, pIdx);
-        addLevels(line, [[0, 'rgba(148, 163, 184, 0.45)', '', LineStyle.Dotted]]);
-        sp.macd = { hist, line, sig: sigS };
-      } else if (id === 'stoch') {
-        const kS = mkLine({ color: '#2962FF', lineWidth: 1.5, lastValueVisible: true }, pIdx);
-        const dS = mkLine({ color: '#FF6D00', lineWidth: 1.4 }, pIdx);
-        addLevels(kS, [[80, 'rgba(242, 54, 69, 0.72)', '80'], [20, 'rgba(8, 153, 129, 0.72)', '20']]);
-        sp.stoch = { k: kS, d: dS };
-      } else if (id === 'atr') {
-        sp.atr = mkLine({ color: '#06B6D4', lineWidth: 1.6, lastValueVisible: true }, pIdx);
-      } else if (id === 'adx') {
-        const adxS = mkLine({ color: '#F59E0B', lineWidth: 1.7, lastValueVisible: true }, pIdx);
-        const pdiS = mkLine({ color: '#089981', lineWidth: 1.3 }, pIdx);
-        const mdiS = mkLine({ color: '#F23645', lineWidth: 1.3 }, pIdx);
-        addLevels(adxS, [[25, 'rgba(148, 163, 184, 0.45)', '25']]);
-        sp.adx = { adx: adxS, pdi: pdiS, mdi: mdiS };
-      } else if (id === 'cci') {
-        sp.cci = mkLine({ color: '#3B82F6', lineWidth: 1.5, lastValueVisible: true }, pIdx);
-        addLevels(sp.cci, [[100, 'rgba(242, 54, 69, 0.65)', '+100'], [0, 'rgba(148, 163, 184, 0.35)', '', LineStyle.Dotted], [-100, 'rgba(8, 153, 129, 0.65)', '-100']]);
-      } else if (id === 'willr') {
-        sp.willr = mkLine({ color: '#EC4899', lineWidth: 1.5, lastValueVisible: true }, pIdx);
-        addLevels(sp.willr, [[-20, 'rgba(242, 54, 69, 0.65)', '-20'], [-80, 'rgba(8, 153, 129, 0.65)', '-80']]);
-      } else if (id === 'mfi') {
-        sp.mfi = mkLine({ color: '#14B8A6', lineWidth: 1.5, lastValueVisible: true }, pIdx);
-        addLevels(sp.mfi, [[80, 'rgba(242, 54, 69, 0.65)', '80'], [20, 'rgba(8, 153, 129, 0.65)', '20']]);
-      } else if (id === 'roc') {
-        sp.roc = mkLine({ color: '#8B5CF6', lineWidth: 1.5, lastValueVisible: true }, pIdx);
-        addLevels(sp.roc, [[0, 'rgba(148, 163, 184, 0.45)', '0', LineStyle.Dotted]]);
-      } else if (id === 'mom') {
-        sp.mom = mkLine({ color: '#84CC16', lineWidth: 1.5, lastValueVisible: true }, pIdx);
-        addLevels(sp.mom, [[0, 'rgba(148, 163, 184, 0.45)', '0', LineStyle.Dotted]]);
-      } else if (id === 'obv') {
-        sp.obv = mkLine({ color: '#38BDF8', lineWidth: 1.6, lastValueVisible: true, priceFormat: { type: 'volume' } }, pIdx);
+    if (ind.rsi) {
+      const c = cfgOf('rsi'), p = paneOf('rsi');
+      sp.rsi = mkLine({ color: c.color, lineWidth: c.width }, p, 'rsi');
+      addLevels(sp.rsi, [[c.upper ?? 70, 'rgba(242, 54, 69, 0.72)', String(c.upper ?? 70)], [50, 'rgba(148, 163, 184, 0.32)', '', LineStyle.Dotted], [c.lower ?? 30, 'rgba(8, 153, 129, 0.72)', String(c.lower ?? 30)]]);
+    }
+    if (ind.macd) {
+      const p = paneOf('macd');
+      const scaleOpts = p === 0 ? { priceScaleId: 'ind-ov-macd' } : {};
+      const hist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false, ...scaleOpts }, p);
+      const line = mkLine({ color: '#2962FF', lineWidth: 1.5, ...scaleOpts }, p, 'macd');
+      const sigS = mkLine({ color: '#FF6D00', lineWidth: 1.4, ...scaleOpts }, p, 'macd');
+      addLevels(line, [[0, 'rgba(148, 163, 184, 0.45)', '', LineStyle.Dotted]]);
+      sp.macd = { hist, line, sig: sigS };
+    }
+    if (ind.stoch) {
+      const c = cfgOf('stoch'), p = paneOf('stoch');
+      const kS = mkLine({ color: c.color, lineWidth: c.width }, p, 'stoch');
+      const dS = mkLine({ color: '#FF6D00', lineWidth: 1.4 }, p, 'stoch');
+      addLevels(kS, [[c.upper ?? 80, 'rgba(242, 54, 69, 0.72)', String(c.upper ?? 80)], [c.lower ?? 20, 'rgba(8, 153, 129, 0.72)', String(c.lower ?? 20)]]);
+      sp.stoch = { k: kS, d: dS };
+    }
+    if (ind.atr) {
+      const c = cfgOf('atr');
+      sp.atr = mkLine({ color: c.color, lineWidth: c.width }, paneOf('atr'), 'atr');
+    }
+    if (ind.adx) {
+      const c = cfgOf('adx'), p = paneOf('adx');
+      const adxS = mkLine({ color: c.color, lineWidth: c.width }, p, 'adx');
+      const pdiS = mkLine({ color: '#089981', lineWidth: 1.3 }, p, 'adx');
+      const mdiS = mkLine({ color: '#F23645', lineWidth: 1.3 }, p, 'adx');
+      addLevels(adxS, [[25, 'rgba(148, 163, 184, 0.45)', '25']]);
+      sp.adx = { adx: adxS, pdi: pdiS, mdi: mdiS };
+    }
+    if (ind.cci) {
+      const c = cfgOf('cci');
+      sp.cci = mkLine({ color: c.color, lineWidth: c.width }, paneOf('cci'), 'cci');
+      addLevels(sp.cci, [[c.upper ?? 100, 'rgba(242, 54, 69, 0.65)', `+${c.upper ?? 100}`], [0, 'rgba(148, 163, 184, 0.35)', '', LineStyle.Dotted], [c.lower ?? -100, 'rgba(8, 153, 129, 0.65)', String(c.lower ?? -100)]]);
+    }
+    if (ind.willr) {
+      const c = cfgOf('willr');
+      sp.willr = mkLine({ color: c.color, lineWidth: c.width }, paneOf('willr'), 'willr');
+      addLevels(sp.willr, [[c.upper ?? -20, 'rgba(242, 54, 69, 0.65)', String(c.upper ?? -20)], [c.lower ?? -80, 'rgba(8, 153, 129, 0.65)', String(c.lower ?? -80)]]);
+    }
+    if (ind.mfi) {
+      const c = cfgOf('mfi');
+      sp.mfi = mkLine({ color: c.color, lineWidth: c.width }, paneOf('mfi'), 'mfi');
+      addLevels(sp.mfi, [[c.upper ?? 80, 'rgba(242, 54, 69, 0.65)', String(c.upper ?? 80)], [c.lower ?? 20, 'rgba(8, 153, 129, 0.65)', String(c.lower ?? 20)]]);
+    }
+    if (ind.roc) {
+      const c = cfgOf('roc');
+      sp.roc = mkLine({ color: c.color, lineWidth: c.width }, paneOf('roc'), 'roc');
+      addLevels(sp.roc, [[0, 'rgba(148, 163, 184, 0.45)', '0', LineStyle.Dotted]]);
+    }
+    if (ind.mom) {
+      const c = cfgOf('mom');
+      sp.mom = mkLine({ color: c.color, lineWidth: c.width }, paneOf('mom'), 'mom');
+      addLevels(sp.mom, [[0, 'rgba(148, 163, 184, 0.45)', '0', LineStyle.Dotted]]);
+    }
+    if (ind.obv) {
+      const c = cfgOf('obv');
+      sp.obv = mkLine({ color: c.color, lineWidth: c.width, priceFormat: { type: 'volume' } }, paneOf('obv'), 'obv');
+    }
+
+    // Active Custom Formula Indicators (user-created overlays or sub-panes)
+    const customSeriesList = [];
+    (propsRef.current.customIndicators || []).forEach((ci) => {
+      if (!ind[ci.id]) return;
+      const pIdx = paneOf(ci.id);
+      const col = ci.color || '#3B82F6';
+      const w = Math.max(1, Math.min(4, Number(ci.width) || 1.6));
+      let sObj;
+      if (ci.plotType === 'hist') {
+        sObj = chart.addSeries(HistogramSeries, { color: col, priceLineVisible: false, lastValueVisible: pIdx > 0 }, pIdx);
+      } else if (ci.plotType === 'area') {
+        sObj = chart.addSeries(AreaSeries, { lineColor: col, topColor: col + '44', bottomColor: col + '06', lineWidth: w, priceLineVisible: false, lastValueVisible: pIdx > 0 }, pIdx);
+      } else {
+        sObj = chart.addSeries(LineSeries, { color: col, lineWidth: w, priceLineVisible: false, lastValueVisible: pIdx > 0 }, pIdx);
       }
+      if (ci.refLevel) {
+        String(ci.refLevel).split(',').map((v) => parseFloat(v.trim())).filter(Number.isFinite).forEach((lvl) => {
+          sObj.createPriceLine({ price: lvl, color: 'rgba(148, 163, 184, 0.5)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: String(lvl) });
+        });
+      }
+      customSeriesList.push({ ci, series: sObj });
     });
 
-    const applyPaneHeights = () => syncChartPaneSizes(chart, host, activePaneIds, propsRef.current.paneHeights);
+    const measurePaneBoxes = () => {
+      try {
+        const panes = chart.panes();
+        const hostRect = host.getBoundingClientRect();
+        const boxes = [];
+        let accTop = 0;
+        for (let i = 0; i < panes.length; i++) {
+          const p = panes[i];
+          const el = typeof p.getHTMLElement === 'function' ? p.getHTMLElement() : null;
+          let top = accTop;
+          let height = p.getHeight();
+          if (el) {
+            const er = el.getBoundingClientRect();
+            if (er.height > 0) {
+              top = Math.round(er.top - hostRect.top);
+              height = Math.round(er.height);
+            }
+          }
+          accTop = top + height + 1;
+          boxes.push({ idx: i, pid: i === 0 ? 'main' : activePaneIds[i - 1], top, height });
+        }
+        const sigBox = JSON.stringify(boxes);
+        if (sigBox !== lastBoxStrRef.current) {
+          lastBoxStrRef.current = sigBox;
+          setPaneBoxes(boxes);
+        }
+      } catch (e) {}
+    };
+    measureBoxesRef.current = measurePaneBoxes;
+
+    const applyPaneHeights = () => {
+      syncChartPaneSizes(chart, host, activePaneIds, propsRef.current.paneHeights);
+      requestAnimationFrame(measurePaneBoxes);
+    };
 
     const loadAllData = (fit = false) => {
       const customBars = propsRef.current.overrideBars;
@@ -778,7 +925,6 @@ export default function Chart({
         }
       }
 
-      // Unified live computation & update helper across all 28 indicators
       const toLine = (arr) => bars.map((b, i) => (arr[i] != null && Number.isFinite(+arr[i]) ? { time: b.time, value: +arr[i] } : null)).filter(Boolean);
       const updLast = (s, arr) => {
         if (!s) return;
@@ -788,18 +934,18 @@ export default function Chart({
       const indVals = {};
       if (volSeries) indVals.vol = fmt(lastBar.volume, 0);
 
-      // Single-line Overlays
+      // Single-line Overlays (with dynamic Periods)
       const simpleOverlays = [
-        ['ema9', ov.ema9, () => ema(closes, 9), 2],
-        ['ema', ov.ema, () => ema(closes, 20), 2],
-        ['ema50', ov.ema50, () => ema(closes, 50), 2],
-        ['ema200', ov.ema200, () => ema(closes, 200), 2],
-        ['sma', ov.sma, () => sma(closes, 50), 2],
-        ['sma200', ov.sma200, () => sma(closes, 200), 2],
-        ['wma20', ov.wma20, () => wma(closes, 20), 2],
-        ['hma', ov.hma, () => hma(closes, 21), 2],
+        ['ema9', ov.ema9, () => ema(closes, cfgOf('ema9').period || 9), 2],
+        ['ema', ov.ema, () => ema(closes, cfgOf('ema').period || 20), 2],
+        ['ema50', ov.ema50, () => ema(closes, cfgOf('ema50').period || 50), 2],
+        ['ema200', ov.ema200, () => ema(closes, cfgOf('ema200').period || 200), 2],
+        ['sma', ov.sma, () => sma(closes, cfgOf('sma').period || 50), 2],
+        ['sma200', ov.sma200, () => sma(closes, cfgOf('sma200').period || 200), 2],
+        ['wma20', ov.wma20, () => wma(closes, cfgOf('wma20').period || 20), 2],
+        ['hma', ov.hma, () => hma(closes, cfgOf('hma').period || 21), 2],
         ['vwap', ov.vwap, () => vwap(rawLike), 2],
-        ['psar', ov.psar, () => psar(rawLike), 2],
+        ['psar', ov.psar, () => psar(rawLike, cfgOf('psar').step || 0.02, cfgOf('psar').maxAf || 0.2), 2],
       ];
       simpleOverlays.forEach(([key, seriesObj, calcFn, dec]) => {
         if (!seriesObj) return;
@@ -808,19 +954,18 @@ export default function Chart({
         if (arr[nIdx] != null) indVals[key] = fmt(arr[nIdx], dec);
       });
 
-      // Multi-line Channels & Clouds
       if (ov.bb) {
-        const b = boll(closes);
+        const b = boll(closes, cfgOf('bb').period || 20, cfgOf('bb').mult || 2);
         updLast(ov.bb.up, b.up); updLast(ov.bb.mid, b.mid); updLast(ov.bb.lo, b.lo);
         if (b.mid[nIdx] != null) indVals.bb = `${fmt(b.up[nIdx], 1)} / ${fmt(b.lo[nIdx], 1)}`;
       }
       if (ov.kc) {
-        const k = keltner(rawLike);
+        const k = keltner(rawLike, cfgOf('kc').period || 20, cfgOf('kc').mult || 2);
         updLast(ov.kc.up, k.up); updLast(ov.kc.mid, k.mid); updLast(ov.kc.lo, k.lo);
         if (k.mid[nIdx] != null) indVals.kc = `${fmt(k.up[nIdx], 1)} / ${fmt(k.lo[nIdx], 1)}`;
       }
       if (ov.dc) {
-        const d = donchian(rawLike);
+        const d = donchian(rawLike, cfgOf('dc').period || 20);
         updLast(ov.dc.up, d.up); updLast(ov.dc.mid, d.mid); updLast(ov.dc.lo, d.lo);
         if (d.mid[nIdx] != null) indVals.dc = `${fmt(d.up[nIdx], 1)} / ${fmt(d.lo[nIdx], 1)}`;
       }
@@ -836,7 +981,7 @@ export default function Chart({
         if (pv.pp[nIdx] != null) indVals.pivots = `PP ${fmt(pv.pp[nIdx], 1)}`;
       }
       if (ov.st) {
-        const stData = supertrend(rawLike);
+        const stData = supertrend(rawLike, cfgOf('st').period || 10, cfgOf('st').mult || 3);
         if (isNewDataset) {
           ov.st.setData(bars.map((b, i) => (stData.line[i] != null ? {
             time: b.time, value: +stData.line[i], color: stData.dir[i] === 1 ? '#089981' : '#F23645',
@@ -847,15 +992,15 @@ export default function Chart({
         if (stData.line[nIdx] != null) indVals.st = fmt(stData.line[nIdx], 2);
       }
 
-      // Sub-pane Oscillators & Momentum
+      // Oscillators & Momentum (with dynamic Periods)
       const simplePanes = [
-        ['rsi', sp.rsi, () => rsi(closes, 14), 1],
-        ['atr', sp.atr, () => atr(rawLike, 14), 2],
-        ['cci', sp.cci, () => cci(rawLike, 20), 1],
-        ['willr', sp.willr, () => willr(rawLike, 14), 1],
-        ['mfi', sp.mfi, () => mfi(rawLike, 14), 1],
-        ['roc', sp.roc, () => roc(closes, 12), 2],
-        ['mom', sp.mom, () => mom(closes, 10), 2],
+        ['rsi', sp.rsi, () => rsi(closes, cfgOf('rsi').period || 14), 1],
+        ['atr', sp.atr, () => atr(rawLike, cfgOf('atr').period || 14), 2],
+        ['cci', sp.cci, () => cci(rawLike, cfgOf('cci').period || 20), 1],
+        ['willr', sp.willr, () => willr(rawLike, cfgOf('willr').period || 14), 1],
+        ['mfi', sp.mfi, () => mfi(rawLike, cfgOf('mfi').period || 14), 1],
+        ['roc', sp.roc, () => roc(closes, cfgOf('roc').period || 12), 2],
+        ['mom', sp.mom, () => mom(closes, cfgOf('mom').period || 10), 2],
         ['obv', sp.obv, () => obv(rawLike), 0],
       ];
       simplePanes.forEach(([key, seriesObj, calcFn, dec]) => {
@@ -883,15 +1028,26 @@ export default function Chart({
         if (mc.m[nIdx] != null) indVals.macd = `${Number(mc.m[nIdx]).toFixed(2)} / ${Number(mc.s[nIdx]).toFixed(2)}`;
       }
       if (sp.stoch) {
-        const sk = stoch(rawLike);
+        const sk = stoch(rawLike, cfgOf('stoch').kPeriod || 14, cfgOf('stoch').dPeriod || 3);
         updLast(sp.stoch.k, sk.k); updLast(sp.stoch.d, sk.d);
         if (sk.k[nIdx] != null) indVals.stoch = `${Number(sk.k[nIdx]).toFixed(1)} / ${Number(sk.d[nIdx] || 0).toFixed(1)}`;
       }
       if (sp.adx) {
-        const ax = adx(rawLike, 14);
+        const ax = adx(rawLike, cfgOf('adx').period || 14);
         updLast(sp.adx.adx, ax.adx); updLast(sp.adx.pdi, ax.pdi); updLast(sp.adx.mdi, ax.mdi);
         if (ax.adx[nIdx] != null) indVals.adx = `${Number(ax.adx[nIdx]).toFixed(1)}`;
       }
+
+      // User Custom Formula Indicators live evaluation & rendering
+      customSeriesList.forEach(({ ci, series: sObj }) => {
+        try {
+          const vals = evaluateCustomFormula(ci.formula, rawLike);
+          updLast(sObj, vals);
+          if (vals[nIdx] != null && Number.isFinite(vals[nIdx])) {
+            indVals[ci.id] = Number(vals[nIdx]).toFixed(2);
+          }
+        } catch (e) {}
+      });
 
       const indStr = JSON.stringify(indVals);
       if (indStr !== lastIndStrRef.current) {
@@ -903,6 +1059,8 @@ export default function Chart({
       if (isNewDataset) {
         applyPaneHeights();
         if (fit) chart.timeScale().fitContent();
+      } else {
+        requestAnimationFrame(measurePaneBoxes);
       }
 
       // Emit legend snapshot if idle
@@ -961,9 +1119,12 @@ export default function Chart({
       }
     });
 
-    // Keep drawing overlay locked on chart scroll/zoom/resize
+    // Keep drawing overlay & pane geometry locked on chart scroll/zoom/resize
     chart.timeScale().subscribeVisibleLogicalRangeChange(renderOverlay);
-    const ro = new ResizeObserver(renderOverlay);
+    const ro = new ResizeObserver(() => {
+      renderOverlay();
+      applyPaneHeights();
+    });
     ro.observe(host);
 
     const offSub = subscribe(() => loadAllData(false));
@@ -973,6 +1134,7 @@ export default function Chart({
     const liveInterval = setInterval(() => loadAllData(false), 1000);
 
     return () => {
+      measureBoxesRef.current = null;
       loadDataRef.current = null;
       clearInterval(liveInterval);
       offSub();
@@ -985,7 +1147,17 @@ export default function Chart({
       volSeriesRef.current = null;
       priceLinesRef.current = [];
     };
-  }, [sym, tf, type, compact, chartTheme, (paneOrder || []).join(','), ALL_IND_KEYS.map((k) => (ind[k] ? '1' : '0')).join('')]);
+  }, [
+    sym,
+    tf,
+    type,
+    compact,
+    chartTheme,
+    (paneOrder || []).join(','),
+    JSON.stringify(ind),
+    JSON.stringify(customIndicators),
+    JSON.stringify(indConfig),
+  ]);
 
   // Re-render smoothly when historical Range or Simulator bar replay cursor changes
   const overrideSig = Array.isArray(overrideBars) && overrideBars.length
@@ -997,10 +1169,11 @@ export default function Chart({
 
   // Apply custom indicator sub-pane heights live without recreating the chart
   useEffect(() => {
-    const order = (paneOrder && paneOrder.length) ? paneOrder : PANE_INDICATOR_IDS;
-    const activeIds = order.filter((id) => ind[id]);
+    const activeIds = getEffectivePaneIds(propsRef.current);
+    activePaneIdsRef.current = activeIds;
     syncChartPaneSizes(chartRef.current, hostRef.current, activeIds, paneHeights);
-  }, [paneHeights, (paneOrder || []).join(','), PANE_INDICATOR_IDS.map((k) => (ind[k] ? '1' : '0')).join('')]);
+    if (measureBoxesRef.current) requestAnimationFrame(measureBoxesRef.current);
+  }, [paneHeights, (paneOrder || []).join(','), JSON.stringify(ind), JSON.stringify(customIndicators), JSON.stringify(indConfig)]);
 
   // Select, multi-select (Shift+Click or marquee box), move together, or corner-resize without panning chart
   useEffect(() => {
@@ -1364,6 +1537,52 @@ export default function Chart({
 
   const meta = META.get(sym);
 
+  const labelForPid = (pid) => {
+    const ci = (customIndicators || []).find((c) => c.id === pid);
+    if (ci) return ci.name;
+    const cat = INDICATOR_CATALOG.find((c) => c.id === pid);
+    return cat ? cat.name : pid;
+  };
+
+  const commitHeightPatch = (patch) => {
+    const base = { ...(paneHeights || {}), ...patch };
+    syncChartPaneSizes(chartRef.current, hostRef.current, activePaneIdsRef.current, base);
+    if (measureBoxesRef.current) requestAnimationFrame(measureBoxesRef.current);
+    onPaneHeightsChange?.(base);
+  };
+
+  const startPaneDrag = (resizerIdx, e) => {
+    if (e.button !== 0 || resizerIdx < 1 || resizerIdx >= paneBoxes.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const hostH = hostRef.current?.clientHeight || 560;
+    const startY = e.clientY;
+    const currBox = paneBoxes[resizerIdx];
+    const prevBox = paneBoxes[resizerIdx - 1];
+    if (!currBox || !prevBox) return;
+    const startCurrH = currBox.height || 115;
+    const startPrevH = prevBox.height || 260;
+
+    const onMove = (ev) => {
+      const dy = ev.clientY - startY;
+      if (resizerIdx === 1) {
+        const nextH = Math.max(55, Math.min(Math.max(180, hostH - 150), Math.round(startCurrH - dy)));
+        commitHeightPatch({ [currBox.pid]: nextH });
+      } else {
+        const totalPair = startPrevH + startCurrH;
+        const nextPrev = Math.max(55, Math.min(totalPair - 55, Math.round(startPrevH + dy)));
+        const nextCurr = Math.max(55, totalPair - nextPrev);
+        commitHeightPatch({ [prevBox.pid]: nextPrev, [currBox.pid]: nextCurr });
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+    };
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+  };
+
   return (
     <div
       className="chartwrap"
@@ -1378,6 +1597,124 @@ export default function Chart({
         style={{ position: 'absolute', inset: 0 }}
         aria-label={'Price chart for ' + sym}
       />
+
+      {/* Interactive Draggable Horizontal Pane Dividers + In-Pane Indicator HUD Bars */}
+      {!compact && paneBoxes.length > 1 && paneBoxes.slice(1).map((box, relIdx) => {
+        if (!box.pid || box.height < 20) return null;
+        const subCount = paneBoxes.length - 1;
+        const isMax = box.height >= 260;
+        return (
+          <div key={box.pid + '_' + box.idx}>
+            <div
+              className="tv-pane-resizer"
+              style={{ top: Math.max(20, box.top - 4) }}
+              onPointerDown={(e) => startPaneDrag(box.idx, e)}
+              title={`Drag vertically to resize ${labelForPid(box.pid)} pane (${box.height}px)`}
+              aria-label={`Resize ${labelForPid(box.pid)} divider`}
+            >
+              <span className="tv-pane-grip" />
+            </div>
+
+            <div
+              className="tv-pane-hud"
+              style={{ top: box.top + 5 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <span className="tv-pane-lbl">{labelForPid(box.pid)}</span>
+              {indList[box.pid] && <span className="tv-pane-val mono">{indList[box.pid]}</span>}
+
+              {onMovePane && subCount > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className="tv-pane-btn"
+                    disabled={relIdx === 0}
+                    onClick={() => onMovePane(box.pid, -1)}
+                    title="Move pane up"
+                    aria-label={`Pane move ${labelForPid(box.pid)} up`}
+                  >
+                    &uarr;
+                  </button>
+                  <button
+                    type="button"
+                    className="tv-pane-btn"
+                    disabled={relIdx === subCount - 1}
+                    onClick={() => onMovePane(box.pid, 1)}
+                    title="Move pane down"
+                    aria-label={`Pane move ${labelForPid(box.pid)} down`}
+                  >
+                    &darr;
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                className="tv-pane-btn"
+                onClick={() => commitHeightPatch({ [box.pid]: Math.min(420, (paneHeights?.[box.pid] || box.height || 115) + 40) })}
+                title="Increase pane size (+40px)"
+                aria-label={`Pane grow ${labelForPid(box.pid)}`}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className="tv-pane-btn"
+                onClick={() => commitHeightPatch({ [box.pid]: Math.max(60, (paneHeights?.[box.pid] || box.height || 115) - 40) })}
+                title="Decrease pane size (-40px)"
+                aria-label={`Pane shrink ${labelForPid(box.pid)}`}
+              >
+                &minus;
+              </button>
+              <button
+                type="button"
+                className="tv-pane-btn"
+                onClick={() => commitHeightPatch({ [box.pid]: isMax ? 115 : 320 })}
+                title={isMax ? 'Restore pane size' : 'Maximize pane'}
+                aria-label={`Pane maximize ${labelForPid(box.pid)}`}
+              >
+                {isMax ? <FiMinimize2 size={10} /> : <FiMaximize2 size={10} />}
+              </button>
+
+              {onTogglePlacement && (
+                <button
+                  type="button"
+                  className="tv-pane-btn"
+                  onClick={() => onTogglePlacement(box.pid)}
+                  title="Move indicator to Main Price Chart"
+                  aria-label={`Move ${labelForPid(box.pid)} to price chart`}
+                >
+                  &#8644;
+                </button>
+              )}
+
+              {onEditIndicator && (
+                <button
+                  type="button"
+                  className="tv-pane-btn"
+                  onClick={() => onEditIndicator(box.pid)}
+                  title="Configure period, color, width & levels"
+                  aria-label={`Configure ${labelForPid(box.pid)}`}
+                >
+                  <FiSliders size={10} />
+                </button>
+              )}
+
+              {onRemoveInd && (
+                <button
+                  type="button"
+                  className="tv-pane-btn del"
+                  onClick={() => onRemoveInd(box.pid)}
+                  title={`Remove ${labelForPid(box.pid)}`}
+                  aria-label={`Pane remove ${labelForPid(box.pid)}`}
+                >
+                  <FiX size={11} />
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
 
       {/* Drawing Overlay Canvas (active whenever a non-pointer drawing tool is chosen) */}
       <canvas
