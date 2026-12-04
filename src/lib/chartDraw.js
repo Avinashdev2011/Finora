@@ -9,11 +9,12 @@ export const ONE_CLICK_TOOLS = new Set([
 export const FREEHAND_TOOLS = new Set(['brush', 'hl_brush']);
 export const MULTI_POINT_COUNTS = { xabcd: 5, elliott: 6 };
 
-function drawTag(g, x, y, text, bg, fg = '#FFFFFF') {
+function drawTag(g, x, y, text, bg, fg = '#FFFFFF', maxRight = null) {
   g.save();
   g.font = '600 10.5px "JetBrains Mono", Inter, monospace';
   const w = g.measureText(text).width + 10;
-  const rx = Math.max(4, Math.min(x, g.canvas.width - w - 6));
+  const boundR = maxRight || (g.canvas.width / (window.devicePixelRatio || 1)) - 66;
+  const rx = Math.max(4, Math.min(x, boundR - w));
   const ry = Math.max(4, y - 18);
   g.fillStyle = bg;
   g.beginPath();
@@ -259,24 +260,40 @@ function renderFibAndGann(g, d, { toX, toY, H, fmtFn }) {
   g.stroke();
 }
 
-function getProjectionBounds(d, x1, y1, x2, y2) {
+export function resolvePosPrices(d) {
+  const isLong = d.k === 'long_pos';
+  const entryP = Number(d.a?.p) || 0;
+  const rawB = Number(d.b?.p);
+  const tpP = Number.isFinite(rawB) ? rawB : (isLong ? entryP * 1.01 : entryP * 0.99);
+  const dist = Math.max(0.05, Math.abs(tpP - entryP));
+  const slP = d.slP != null && Number.isFinite(Number(d.slP))
+    ? Number(d.slP)
+    : (isLong ? entryP - dist * 0.55 : entryP + dist * 0.55);
+  const qty = Math.max(1, Number(d.qty) || 1);
+  return { isLong, entryP, tpP, slP, qty };
+}
+
+function getProjectionBounds(d, x1, y1, x2, y2, toY = null) {
   const rawLeft = Math.min(x1, x2);
   const rw = Math.max(4, Math.abs(x2 - x1));
   const rh = Math.max(4, Math.abs(y2 - y1));
   if (d.k === 'long_pos' || d.k === 'short_pos') {
-    const isLong = d.k === 'long_pos';
-    const wBox = Math.max(70, rw);
-    const tpH = Math.max(24, rh);
-    const slH = Math.max(16, Math.round(tpH * 0.55));
-    const top = isLong ? y1 - tpH : y1 - slH;
-    const bot = isLong ? y1 + slH : y1 + tpH;
-    return { left: rawLeft, right: rawLeft + wBox, top, bot, wBox, tpH, slH, isLong };
+    const { isLong, tpP, slP } = resolvePosPrices(d);
+    const wBox = Math.max(118, rw);
+    const yTp = toY ? (toY(tpP) ?? y2) : y2;
+    const ySl = toY ? toY(slP) : null;
+    const tpEdge = Math.abs(yTp - y1) >= 16 ? yTp : (isLong ? y1 - 24 : y1 + 24);
+    const fallbackSlH = Math.max(16, Math.round(Math.abs(tpEdge - y1) * 0.55));
+    const slEdge = ySl != null && Math.abs(ySl - y1) >= 12 ? ySl : (isLong ? y1 + fallbackSlH : y1 - fallbackSlH);
+    const top = Math.min(y1, tpEdge, slEdge);
+    const bot = Math.max(y1, tpEdge, slEdge);
+    return { left: rawLeft, right: rawLeft + wBox, top, bot, wBox, yTp: tpEdge, ySl: slEdge, isLong };
   }
   const top = Math.min(y1, y2);
   return { left: rawLeft, right: rawLeft + rw, top, bot: top + rh, rw, rh };
 }
 
-function renderProjectionAndShapes(g, d, { toX, toY, bars, fmtFn }) {
+function renderProjectionAndShapes(g, d, { toX, toY, W, bars, fmtFn, ltp }) {
   if (d.k === 'xabcd' || d.k === 'elliott') {
     const pts = (d.pts || []).map((pt) => ({ x: toX(pt.t), y: toY(pt.p), p: pt.p })).filter((z) => z.x != null && z.y != null);
     if (!pts.length) return;
@@ -310,15 +327,72 @@ function renderProjectionAndShapes(g, d, { toX, toY, bars, fmtFn }) {
   const rw = Math.max(4, Math.abs(x2 - x1)), rh = Math.max(4, Math.abs(y2 - y1));
 
   if (d.k === 'long_pos' || d.k === 'short_pos') {
-    const b = getProjectionBounds(d, x1, y1, x2, y2);
-    // Target zone (green), Stop zone (red) anchored cleanly at Entry y1
-    g.fillStyle = 'rgba(8, 153, 129, 0.22)';
-    g.fillRect(b.left, b.isLong ? y1 - b.tpH : y1, b.wBox, b.tpH);
-    g.fillStyle = 'rgba(242, 54, 69, 0.22)';
-    g.fillRect(b.left, b.isLong ? y1 : y1 - b.slH, b.wBox, b.slH);
-    g.strokeStyle = '#94A3B8';
+    if (d.hiddenZones) return;
+    const b = getProjectionBounds(d, x1, y1, x2, y2, toY);
+    const { isLong, entryP, tpP, slP, qty } = resolvePosPrices(d);
+    const rewardPts = isLong ? tpP - entryP : entryP - tpP;
+    const riskPts = isLong ? entryP - slP : slP - entryP;
+    const rr = riskPts > 0 && rewardPts > 0 ? (rewardPts / riskPts).toFixed(2) : '0.00';
+    const rewPct = entryP > 0 ? (rewardPts / entryP) * 100 : 0;
+    const riskPct = entryP > 0 ? (riskPts / entryP) * 100 : 0;
+    const rewInr = Math.round(rewardPts * qty);
+    const riskInr = Math.round(riskPts * qty);
+
+    const tpTop = Math.min(y1, b.yTp), tpH = Math.max(14, Math.abs(b.yTp - y1));
+    const slTop = Math.min(y1, b.ySl), slH = Math.max(14, Math.abs(b.ySl - y1));
+
+    // Target zone (green) & Stop-Loss zone (red)
+    g.fillStyle = 'rgba(8, 153, 129, 0.20)';
+    g.fillRect(b.left, tpTop, b.wBox, tpH);
+    g.fillStyle = 'rgba(242, 54, 69, 0.20)';
+    g.fillRect(b.left, slTop, b.wBox, slH);
+
+    // Borders for Target, Entry & Stop
+    g.strokeStyle = 'rgba(8, 153, 129, 0.78)';
+    g.beginPath(); g.moveTo(b.left, b.yTp); g.lineTo(b.right, b.yTp); g.stroke();
+    g.strokeStyle = 'rgba(242, 54, 69, 0.78)';
+    g.beginPath(); g.moveTo(b.left, b.ySl); g.lineTo(b.right, b.ySl); g.stroke();
+    g.strokeStyle = d.locked ? '#F59E0B' : '#CBD5E1';
+    g.lineWidth = 1.6;
     g.beginPath(); g.moveTo(b.left, y1); g.lineTo(b.right, y1); g.stroke();
-    drawTag(g, b.left + 6, y1 - 4, `${b.isLong ? 'LONG' : 'SHORT'} @ ${fmtFn(d.a.p)} (R:R 1:1.8)`, b.isLong ? '#089981' : '#F23645');
+
+    // Live P&L pill calculation vs active market LTP
+    let liveTxt = '';
+    let entryBg = isLong ? '#089981' : '#F23645';
+    if (Number.isFinite(ltp) && ltp > 0) {
+      const pnlPts = isLong ? ltp - entryP : entryP - ltp;
+      const pnlInr = Math.round(pnlPts * qty);
+      liveTxt = ` | Live ${pnlInr >= 0 ? '+' : ''}Rs${Math.abs(pnlInr)}`;
+      if (pnlInr < 0) entryBg = '#F23645';
+    }
+
+    drawTag(
+      g,
+      b.left + 6,
+      isLong ? b.yTp - 3 : b.yTp + 19,
+      `Target ${fmtFn(tpP)} (+${rewPct.toFixed(2)}% | +Rs${rewInr})`,
+      '#089981',
+      '#FFFFFF',
+      W - 68
+    );
+    drawTag(
+      g,
+      b.left + 6,
+      y1 - 3,
+      `${isLong ? 'LONG' : 'SHORT'} @ ${fmtFn(entryP)} · Q:${qty} · R:R 1:${rr}${liveTxt}`,
+      entryBg,
+      '#FFFFFF',
+      W - 68
+    );
+    drawTag(
+      g,
+      b.left + 6,
+      isLong ? b.ySl + 21 : b.ySl - 3,
+      `Stop ${fmtFn(slP)} (-${riskPct.toFixed(2)}% | -Rs${riskInr})`,
+      '#F23645',
+      '#FFFFFF',
+      W - 68
+    );
     return;
   }
 
@@ -489,6 +563,21 @@ export function hitTestDrawing(d, mx, my, { toX, toY }) {
 
   const x1 = d.a ? toX(d.a.t) : null, y1 = d.a ? toY(d.a.p) : null;
   const x2 = d.b ? toX(d.b.t) : null, y2 = d.b ? toY(d.b.p) : null;
+  if ((d.k === 'long_pos' || d.k === 'short_pos') && x1 != null && y1 != null && x2 != null && y2 != null) {
+    if (d.hiddenZones) return null;
+    const b = getProjectionBounds(d, x1, y1, x2, y2, toY);
+    const midX = (b.left + b.right) / 2;
+    if (Math.hypot(mx - midX, my - b.yTp) <= R + 3 || (mx >= b.left - R && mx <= b.right + R && Math.abs(my - b.yTp) <= 8)) {
+      return { mode: 'tp', ptIdx: 1 };
+    }
+    if (Math.hypot(mx - midX, my - b.ySl) <= R + 3 || (mx >= b.left - R && mx <= b.right + R && Math.abs(my - b.ySl) <= 8)) {
+      return { mode: 'sl', ptIdx: 2 };
+    }
+    if (mx >= b.left - R && mx <= b.right + R && my >= b.top - R && my <= b.bot + R) {
+      return { mode: 'all', ptIdx: -1 };
+    }
+    return null;
+  }
   if (x1 != null && y1 != null && Math.hypot(mx - x1, my - y1) <= R) return { mode: 'a', ptIdx: 0 };
   if (x2 != null && y2 != null && Math.hypot(mx - x2, my - y2) <= R) return { mode: 'b', ptIdx: 1 };
   if (BOX_SHAPES.has(d.k) && x1 != null && y1 != null && x2 != null && y2 != null) {
@@ -507,7 +596,7 @@ export function hitTestDrawing(d, mx, my, { toX, toY }) {
     return { mode: 'all', ptIdx: -1 };
   }
   if (x1 != null && y1 != null && x2 != null && y2 != null) {
-    const b = getProjectionBounds(d, x1, y1, x2, y2);
+    const b = getProjectionBounds(d, x1, y1, x2, y2, toY);
     const left = b.left - R, right = b.right + R;
     const top = b.top - R, bot = b.bot + R;
     if (BOX_SHAPES.has(d.k)) {
@@ -534,7 +623,7 @@ export function drawingIntersectsRect(d, rect, { toX, toY }) {
   if (d.k === 'vl' && x1 != null) return x1 >= rx1 && x1 <= rx2;
   if (x1 == null || y1 == null) return false;
   if (x2 == null || y2 == null) return x1 >= rx1 && x1 <= rx2 && y1 >= ry1 && y1 <= ry2;
-  const b = getProjectionBounds(d, x1, y1, x2, y2);
+  const b = getProjectionBounds(d, x1, y1, x2, y2, toY);
   return !(b.right < rx1 || b.left > rx2 || b.bot < ry1 || b.top > ry2);
 }
 
@@ -548,10 +637,16 @@ export function renderSelectionHandles(g, d, { toX, toY }, isMulti = false) {
   } else {
     const x1 = d.a ? toX(d.a.t) : null, y1 = d.a ? toY(d.a.p) : null;
     const x2 = d.b ? toX(d.b.t) : null, y2 = d.b ? toY(d.b.p) : null;
-    if (x1 != null && y1 != null) handles.push([x1, y1]);
-    if (x2 != null && y2 != null) handles.push([x2, y2]);
-    if (BOX_SHAPES.has(d.k) && x1 != null && y1 != null && x2 != null && y2 != null) {
-      handles.push([x2, y1], [x1, y2]);
+    if ((d.k === 'long_pos' || d.k === 'short_pos') && x1 != null && y1 != null && x2 != null && y2 != null) {
+      const b = getProjectionBounds(d, x1, y1, x2, y2, toY);
+      const midX = (b.left + b.right) / 2;
+      handles.push([midX, b.yTp], [midX, b.ySl], [b.left, y1], [b.right, y1]);
+    } else {
+      if (x1 != null && y1 != null) handles.push([x1, y1]);
+      if (x2 != null && y2 != null) handles.push([x2, y2]);
+      if (BOX_SHAPES.has(d.k) && x1 != null && y1 != null && x2 != null && y2 != null) {
+        handles.push([x2, y1], [x1, y2]);
+      }
     }
   }
   g.save();

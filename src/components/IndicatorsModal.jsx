@@ -24,6 +24,7 @@ export const INDICATOR_CATALOG = [
   { id: 'psar', name: 'PSAR', full: 'Parabolic SAR (0.02, 0.2)', cat: 'Trend & Volatility', tag: 'Overlay' },
   { id: 'ichimoku', name: 'Ichimoku', full: 'Ichimoku Cloud (9, 26, 52)', cat: 'Trend & Volatility', tag: 'Overlay' },
   { id: 'pivots', name: 'Pivots', full: 'Pivot Points Standard (PP / R1 / S1)', cat: 'Trend & Volatility', tag: 'Overlay' },
+  { id: 'long_short_tool', name: 'Long/Short Pos', full: 'FXSSI Long / Short Position Tool (R:R & Risk)', cat: 'Trend & Volatility', tag: 'Overlay' },
   { id: 'atr', name: 'ATR (14)', full: 'Average True Range (14)', cat: 'Trend & Volatility', tag: 'Pane' },
   { id: 'adx', name: 'ADX (14)', full: 'Average Directional Index / DMI (14)', cat: 'Trend & Volatility', tag: 'Pane' },
 

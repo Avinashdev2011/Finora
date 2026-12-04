@@ -14166,3 +14166,133 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* FXSSI Long/Short Position Tool Floating Mini Bar */
+.fxssi-pos-bar {
+  position: absolute;
+  bottom: 10px;
+  right: 78px;
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(13, 17, 24, 0.9);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  font-size: 11px;
+  color: #e2e8f0;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.tv-draw-sel-bar {
+  bottom: 46px;
+}
+
+.fxssi-btn {
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.fxssi-btn.buy.on,
+.fxssi-btn.buy:hover {
+  background: #089981;
+  border-color: #089981;
+  color: #ffffff;
+}
+
+.fxssi-btn.sell.on,
+.fxssi-btn.sell:hover {
+  background: #F23645;
+  border-color: #F23645;
+  color: #ffffff;
+}
+
+.fxssi-btn.exec {
+  background: #2962FF;
+  border-color: #2962FF;
+  color: #ffffff;
+}
+
+.fxssi-btn.exec:hover {
+  filter: brightness(1.12);
+}
+
+.fxssi-rr {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #60a5fa;
+  padding: 0 3px;
+}
+
+.fxssi-qty-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.fxssi-qty {
+  width: 40px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  font-size: 10.5px;
+  text-align: center;
+}
+
+.fxssi-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.fxssi-ico:hover,
+.fxssi-ico.active {
+  background: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+}
+
+.fxssi-ico.del:hover {
+  background: rgba(242, 54, 69, 0.22);
+  color: #f87171;
+}
+
+:root[data-theme="light"] .fxssi-pos-bar {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+:root[data-theme="light"] .fxssi-btn {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+:root[data-theme="light"] .fxssi-qty {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}

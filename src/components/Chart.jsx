@@ -13,7 +13,7 @@ import {
 } from 'lightweight-charts';
 import {
   FiTrendingUp, FiTrendingDown, FiZap, FiBell, FiCopy, FiTrash2, FiBarChart2,
-  FiSliders, FiX, FiMaximize2, FiMinimize2, FiMove
+  FiSliders, FiX, FiMaximize2, FiMinimize2, FiMove, FiLock, FiUnlock, FiEye, FiEyeOff, FiPlay
 } from 'react-icons/fi';
 
 const CHART_INTERACTION_ON = {
@@ -36,7 +36,7 @@ import { openTicket, openGTT } from '../lib/ui.js';
 import { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from './IndicatorsModal.jsx';
 import {
   POINTER_TOOLS, ONE_CLICK_TOOLS, FREEHAND_TOOLS, MULTI_POINT_COUNTS,
-  renderDrawingItem, hitTestDrawing, renderSelectionHandles, drawingIntersectsRect
+  renderDrawingItem, hitTestDrawing, renderSelectionHandles, drawingIntersectsRect, resolvePosPrices
 } from '../lib/chartDraw.js';
 
 const DRAW = new Map();
@@ -390,6 +390,7 @@ export default function Chart({
   const [emptyState, setEmptyState] = useState('loading');
   const [ctxMenu, setCtxMenu] = useState(null);
   const [selCount, setSelCount] = useState(() => getSelectedCount(sym));
+  const [drawVer, setDrawVer] = useState(0);
   const [indList, setIndList] = useState({});
   const [paneBoxes, setPaneBoxes] = useState([]);
   const [dragReorder, setDragReorder] = useState(null);
@@ -398,7 +399,10 @@ export default function Chart({
   ));
 
   useEffect(() => {
-    const syncSel = () => setSelCount(getSelectedCount(propsRef.current.sym));
+    const syncSel = () => {
+      setSelCount(getSelectedCount(propsRef.current.sym));
+      setDrawVer((v) => v + 1);
+    };
     syncSel();
     return subscribeDraw(syncSel);
   }, [sym]);
@@ -462,12 +466,14 @@ export default function Chart({
     const curSym = propsRef.current.sym;
     const bars = barsRef.current;
     const tfSec = TF[propsRef.current.tf] || 5;
+    const curLtp = M[curSym]?.ltp || bars[bars.length - 1]?.close || 0;
     const env = {
       toX: (t) => timeToContinuousX(ts, bars, t, tfSec),
       toY: (p) => series.priceToCoordinate(p),
       W,
       H,
       bars,
+      ltp: curLtp,
       isDark: chartTheme !== 'light' && (getS().theme || 'dark') !== 'light',
       fmtFn: fmt,
     };
@@ -1096,6 +1102,35 @@ export default function Chart({
         } catch (e) {}
       });
 
+      if (propsRef.current.ind?.long_short_tool) {
+        const listD = DRAW.get(sym) || [];
+        let posD = listD.find((d) => d.k === 'long_pos' || d.k === 'short_pos');
+        if (!posD && bars.length >= 2) {
+          const idxA = Math.max(0, bars.length - 14);
+          const idxB = Math.max(idxA + 4, bars.length - 2);
+          const entryP = +(bars[bars.length - 1].close).toFixed(2);
+          const spanP = Math.max(entryP * 0.012, (bars[bars.length - 1].high - bars[bars.length - 1].low) * 2.5 || 5);
+          posD = {
+            k: 'long_pos',
+            a: { t: bars[idxA].time, p: entryP },
+            b: { t: bars[idxB].time, p: +(entryP + spanP).toFixed(2) },
+            slP: +(entryP - spanP * 0.55).toFixed(2),
+            qty: 1,
+          };
+          listD.push(posD);
+          DRAW.set(sym, listD);
+          getSelSet(sym).add(listD.length - 1);
+          notifyDraw();
+        }
+        if (posD) {
+          const rp = resolvePosPrices(posD);
+          const rew = rp.isLong ? rp.tpP - rp.entryP : rp.entryP - rp.tpP;
+          const rsk = rp.isLong ? rp.entryP - rp.slP : rp.slP - rp.entryP;
+          const rrVal = rsk > 0 && rew > 0 ? (rew / rsk).toFixed(2) : '0.00';
+          indVals.long_short_tool = `${rp.isLong ? 'LONG' : 'SHORT'} 1:${rrVal}`;
+        }
+      }
+
       const indStr = JSON.stringify(indVals);
       if (indStr !== lastIndStrRef.current) {
         lastIndStrRef.current = indStr;
@@ -1354,7 +1389,7 @@ export default function Chart({
         notifyDraw();
       }
 
-      if (drawPrefs.locked) return;
+      if (drawPrefs.locked || found.list[found.idx]?.locked) return;
       const startTP = coordToTP(mx, my, env);
       if (!startTP) return;
       const bars = barsRef.current;
@@ -1374,6 +1409,9 @@ export default function Chart({
         pushedHist: false,
         origMap: moveTargets.map((idx) => {
           const orig = JSON.parse(JSON.stringify(found.list[idx]));
+          if ((orig.k === 'long_pos' || orig.k === 'short_pos') && orig.slP == null) {
+            orig.slP = resolvePosPrices(orig).slP;
+          }
           return {
             idx,
             orig,
@@ -1387,6 +1425,7 @@ export default function Chart({
 
     const cursorForHit = (hit) => {
       if (!hit) return propsRef.current.tool === 'multi_select' ? 'crosshair' : '';
+      if (hit.mode === 'tp' || hit.mode === 'sl') return 'ns-resize';
       if (hit.mode === 'a' || hit.mode === 'b') return 'nwse-resize';
       if (hit.mode === 'tr' || hit.mode === 'bl') return 'nesw-resize';
       if (hit.mode === 'pts') return 'grab';
@@ -1460,7 +1499,11 @@ export default function Chart({
         drag.origMap.forEach(({ idx, orig, aL, bL, ptsL }) => {
           const item = list[idx];
           if (!item) return;
-          if (drag.mode === 'a' && orig.a) {
+          if (drag.mode === 'tp' && orig.b) {
+            item.b = { t: shiftT(orig.b.t, bL), p: orig.b.p + dp };
+          } else if (drag.mode === 'sl') {
+            item.slP = +(orig.slP + dp).toFixed(2);
+          } else if (drag.mode === 'a' && orig.a) {
             item.a = { t: shiftT(orig.a.t, aL), p: orig.a.p + dp };
           } else if (drag.mode === 'b' && orig.b) {
             item.b = { t: shiftT(orig.b.t, bL), p: orig.b.p + dp };
@@ -1478,6 +1521,7 @@ export default function Chart({
           } else if (drag.mode === 'all') {
             if (orig.a) item.a = { t: shiftT(orig.a.t, aL), p: orig.a.p + dp };
             if (orig.b) item.b = { t: shiftT(orig.b.t, bL), p: orig.b.p + dp };
+            if (orig.slP != null) item.slP = +(orig.slP + dp).toFixed(2);
             if (Array.isArray(orig.pts)) {
               item.pts = orig.pts.map((pt, pi) => ({ t: shiftT(pt.t, ptsL?.[pi]), p: pt.p + dp }));
             }
@@ -1997,6 +2041,161 @@ export default function Chart({
             : 'Loading live chart data...'}
         </div>
       )}
+
+      {/* FXSSI Long / Short Position Tool Floating Control Bar (LongShortPositionTool.ex5) */}
+      {(() => {
+        void drawVer;
+        const posItems = (DRAW.get(sym) || []).map((d, i) => ({ d, i })).filter(({ d }) => d.k === 'long_pos' || d.k === 'short_pos');
+        if (compact || (!ind?.long_short_tool && !posItems.length)) return null;
+        const selSet = getSelSet(sym);
+        const activeEntry = posItems.find(({ i }) => selSet.has(i)) || posItems[posItems.length - 1] || null;
+        const activePos = activeEntry?.d || null;
+        const rp = activePos ? resolvePosPrices(activePos) : null;
+        const rrText = rp && (rp.isLong ? rp.entryP - rp.slP : rp.slP - rp.entryP) > 0
+          ? `1:${(((rp.isLong ? rp.tpP - rp.entryP : rp.entryP - rp.tpP) / Math.max(0.01, rp.isLong ? rp.entryP - rp.slP : rp.slP - rp.entryP))).toFixed(2)}`
+          : '1:1.82';
+
+        const spawnOrFlipPos = (wantLong) => {
+          const bars = barsRef.current;
+          if (!bars.length) return;
+          pushHistSnapshot(sym);
+          const list = DRAW.get(sym) || [];
+          const wantK = wantLong ? 'long_pos' : 'short_pos';
+          if (activeEntry) {
+            const tgt = list[activeEntry.i];
+            const curRp = resolvePosPrices(tgt);
+            const tpSpan = Math.max(0.5, Math.abs(curRp.tpP - curRp.entryP));
+            const slSpan = Math.max(0.5, Math.abs(curRp.slP - curRp.entryP));
+            tgt.k = wantK;
+            tgt.b = { t: tgt.b.t, p: +(wantLong ? curRp.entryP + tpSpan : curRp.entryP - tpSpan).toFixed(2) };
+            tgt.slP = +(wantLong ? curRp.entryP - slSpan : curRp.entryP + slSpan).toFixed(2);
+          } else {
+            const idxA = Math.max(0, bars.length - 14);
+            const idxB = Math.max(idxA + 4, bars.length - 2);
+            const entryP = +(M[sym]?.ltp || bars[bars.length - 1].close).toFixed(2);
+            const spanP = Math.max(entryP * 0.012, 5);
+            list.push({
+              k: wantK,
+              a: { t: bars[idxA].time, p: entryP },
+              b: { t: bars[idxB].time, p: +(wantLong ? entryP + spanP : entryP - spanP).toFixed(2) },
+              slP: +(wantLong ? entryP - spanP * 0.55 : entryP + spanP * 0.55).toFixed(2),
+              qty: 1,
+            });
+            DRAW.set(sym, list);
+            getSelSet(sym).clear();
+            getSelSet(sym).add(list.length - 1);
+          }
+          notifyDraw();
+        };
+
+        return (
+          <div
+            className="fxssi-pos-bar"
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            role="region"
+            aria-label="Long Short Position Tool Controls"
+          >
+            <button
+              type="button"
+              className={'fxssi-btn buy' + (rp?.isLong ? ' on' : '')}
+              onClick={() => spawnOrFlipPos(true)}
+              title="Place / Switch to Long Position"
+              aria-label="FXSSI Buy Long"
+            >
+              BUY Long
+            </button>
+            <button
+              type="button"
+              className={'fxssi-btn sell' + (activePos && !rp?.isLong ? ' on' : '')}
+              onClick={() => spawnOrFlipPos(false)}
+              title="Place / Switch to Short Position"
+              aria-label="FXSSI Sell Short"
+            >
+              SELL Short
+            </button>
+            {activePos && (
+              <>
+                <span className="fxssi-rr mono" title="Risk : Reward Ratio">
+                  R:R {rrText}
+                </span>
+                <label className="fxssi-qty-wrap" title="Position Quantity">
+                  <span>Qty</span>
+                  <input
+                    type="number"
+                    min="1"
+                    className="fxssi-qty mono"
+                    value={activePos.qty || 1}
+                    onChange={(e) => {
+                      const list = DRAW.get(sym) || [];
+                      if (list[activeEntry.i]) {
+                        list[activeEntry.i].qty = Math.max(1, parseInt(e.target.value, 10) || 1);
+                        notifyDraw();
+                      }
+                    }}
+                    aria-label="FXSSI Qty"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className={'fxssi-ico' + (activePos.locked ? ' active' : '')}
+                  onClick={() => {
+                    const list = DRAW.get(sym) || [];
+                    if (list[activeEntry.i]) {
+                      list[activeEntry.i].locked = !list[activeEntry.i].locked;
+                      notifyDraw();
+                    }
+                  }}
+                  title={activePos.locked ? 'Unlock Position Drag' : 'Lock Position'}
+                  aria-label="FXSSI Lock Position"
+                >
+                  {activePos.locked ? <FiLock size={11} /> : <FiUnlock size={11} />}
+                </button>
+                <button
+                  type="button"
+                  className={'fxssi-ico' + (activePos.hiddenZones ? ' active' : '')}
+                  onClick={() => {
+                    const list = DRAW.get(sym) || [];
+                    if (list[activeEntry.i]) {
+                      list[activeEntry.i].hiddenZones = !list[activeEntry.i].hiddenZones;
+                      notifyDraw();
+                    }
+                  }}
+                  title={activePos.hiddenZones ? 'Show Target/Stop Zones' : 'Hide Target/Stop Zones'}
+                  aria-label="FXSSI Toggle Visibility"
+                >
+                  {activePos.hiddenZones ? <FiEyeOff size={11} /> : <FiEye size={11} />}
+                </button>
+                <button
+                  type="button"
+                  className="fxssi-btn exec"
+                  onClick={() => openTicket(sym, rp.isLong ? 'BUY' : 'SELL', { qty: rp.qty, type: 'MARKET' })}
+                  title="Execute Order with Long/Short Setup"
+                  aria-label="FXSSI Execute Order"
+                >
+                  <FiPlay size={10} /> Trade
+                </button>
+                <button
+                  type="button"
+                  className="fxssi-ico del"
+                  onClick={() => {
+                    pushHistSnapshot(sym);
+                    const list = DRAW.get(sym) || [];
+                    list.splice(activeEntry.i, 1);
+                    getSelSet(sym).clear();
+                    notifyDraw();
+                  }}
+                  title="Delete Position Tool"
+                  aria-label="FXSSI Delete Position"
+                >
+                  <FiTrash2 size={11} />
+                </button>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Floating Multi-Select Move / Delete Action Pill */}
       {selCount > 0 && !drawPrefs.locked && (
