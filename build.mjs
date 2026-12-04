@@ -102,6 +102,7 @@ if (watch) {
       '.woff': 'font/woff',
     };
     res.setHeader('Content-Type', types[path.extname(p)] || 'application/octet-stream');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     fs.createReadStream(p).pipe(res);
   });
   server.listen(5173, () => console.log('FINORA dev server: http://localhost:5173'));

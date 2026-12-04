@@ -1474,7 +1474,9 @@ export default function Chart({
             });
           });
           if (Number.isFinite(minOrigL) && minOrigL + dL < minBoundL) dL = minBoundL - minOrigL;
-          if (Number.isFinite(maxOrigL) && maxOrigL + dL > maxBoundL) dL = maxBoundL - maxOrigL;
+          if (Number.isFinite(maxOrigL) && maxBoundL > minBoundL + 6 && maxOrigL + dL > maxBoundL) {
+            dL = Math.max(Number.isFinite(minOrigL) ? minBoundL - minOrigL : -Infinity, maxBoundL - maxOrigL);
+          }
         } else if (useLogical) {
           const visLeftL = env.ts.coordinateToLogical(6);
           const minBoundL = Math.max(0, visLeftL != null && Number.isFinite(visLeftL) ? visLeftL : 0);
@@ -1674,7 +1676,24 @@ export default function Chart({
       renderOverlay();
     } else {
       if (tool !== 'measure') {
-        commitDrawing(sym, { k: tool, a: pendDrawRef.current, b: pt });
+        let finalB = pt;
+        if (['long_pos', 'short_pos', 'price_range', 'date_range', 'rc', 'gann_box'].includes(tool) && barsRef.current.length >= 2) {
+          const tfSec = TF[propsRef.current.tf] || 5;
+          const aL = timeToContinuousLogical(barsRef.current, pendDrawRef.current.t, tfSec);
+          const bL = timeToContinuousLogical(barsRef.current, pt.t, tfSec);
+          if (aL != null && bL != null && Math.abs(bL - aL) < 5) {
+            const minBT = logicalToContinuousTime(barsRef.current, aL + 8, tfSec);
+            if (minBT != null) finalB = { t: minBT, p: pt.p };
+          }
+        }
+        const entryItem = { k: tool, a: pendDrawRef.current, b: finalB };
+        if (tool === 'long_pos' || tool === 'short_pos') {
+          const isL = tool === 'long_pos';
+          const span = Math.max(0.5, Math.abs(finalB.p - pendDrawRef.current.p));
+          entryItem.slP = +(isL ? pendDrawRef.current.p - span * 0.55 : pendDrawRef.current.p + span * 0.55).toFixed(2);
+          entryItem.qty = 1;
+        }
+        commitDrawing(sym, entryItem);
       }
       pendDrawRef.current = null;
       pointerPosRef.current = null;
