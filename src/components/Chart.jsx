@@ -194,11 +194,42 @@ function buildAscBars(raw) {
   return out;
 }
 
-function getBarStep(bars, tfSec = 300) {
+function getIntraBarStep(bars, tfSec = 300) {
   if (!bars || bars.length < 2) return tfSec;
-  const span = bars[bars.length - 1].time - bars[0].time;
-  const avg = span / (bars.length - 1);
-  return avg > 0 ? avg : tfSec;
+  let minPositive = Infinity;
+  const lim = Math.min(bars.length, 40);
+  for (let i = 1; i < lim; i++) {
+    const d = bars[i].time - bars[i - 1].time;
+    if (d > 0 && d < minPositive) minPositive = d;
+  }
+  return Number.isFinite(minPositive) && minPositive > 0 ? minPositive : tfSec;
+}
+
+function timeToContinuousLogical(bars, t, tfSec = 300) {
+  if (!bars || !bars.length || t == null) return null;
+  const n = bars.length;
+  const step = getIntraBarStep(bars, tfSec);
+  if (t <= bars[0].time) return (t - bars[0].time) / step;
+  if (t >= bars[n - 1].time) return (n - 1) + (t - bars[n - 1].time) / step;
+  let lo = 0, hi = n - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (bars[mid].time <= t) lo = mid;
+    else hi = mid;
+  }
+  const dt = bars[hi].time - bars[lo].time;
+  return dt > 0 ? lo + (t - bars[lo].time) / dt : lo;
+}
+
+function logicalToContinuousTime(bars, logical, tfSec = 300) {
+  if (!bars || !bars.length || logical == null || !Number.isFinite(logical)) return null;
+  const n = bars.length;
+  const step = getIntraBarStep(bars, tfSec);
+  if (logical <= 0) return Math.round(bars[0].time + logical * step);
+  if (logical >= n - 1) return Math.round(bars[n - 1].time + (logical - (n - 1)) * step);
+  const i = Math.floor(logical);
+  const frac = logical - i;
+  return Math.round(bars[i].time + frac * (bars[i + 1].time - bars[i].time));
 }
 
 function timeToContinuousX(ts, bars, t, tfSec = 300) {
@@ -206,30 +237,16 @@ function timeToContinuousX(ts, bars, t, tfSec = 300) {
   const exact = ts.timeToCoordinate(t);
   if (exact != null) return exact;
   if (!bars || !bars.length) return null;
-  const step = getBarStep(bars, tfSec);
-  let logical;
-  const n = bars.length;
-  if (t <= bars[0].time) {
-    logical = (t - bars[0].time) / step;
-  } else if (t >= bars[n - 1].time) {
-    logical = (n - 1) + (t - bars[n - 1].time) / step;
-  } else {
-    let lo = 0, hi = n - 1;
-    while (lo + 1 < hi) {
-      const mid = (lo + hi) >> 1;
-      if (bars[mid].time <= t) lo = mid;
-      else hi = mid;
-    }
-    const dt = bars[hi].time - bars[lo].time;
-    logical = dt > 0 ? lo + (t - bars[lo].time) / dt : lo;
+  const logical = timeToContinuousLogical(bars, t, tfSec);
+  if (logical != null) {
+    const c = ts.logicalToCoordinate(logical);
+    if (c != null) return c;
   }
-  const c = ts.logicalToCoordinate(logical);
-  if (c != null) return c;
-  if (n >= 2) {
+  if (bars.length >= 2) {
     const x0 = ts.timeToCoordinate(bars[0].time);
-    const x1 = ts.timeToCoordinate(bars[n - 1].time);
+    const x1 = ts.timeToCoordinate(bars[bars.length - 1].time);
     if (x0 != null && x1 != null && x1 !== x0) {
-      return x0 + ((t - bars[0].time) / (bars[n - 1].time - bars[0].time)) * (x1 - x0);
+      return x0 + ((t - bars[0].time) / (bars[bars.length - 1].time - bars[0].time)) * (x1 - x0);
     }
   }
   return null;
@@ -240,13 +257,7 @@ function xToContinuousT(ts, bars, x, tfSec = 300) {
   if (bars && bars.length >= 2) {
     const logical = ts.coordinateToLogical(x);
     if (logical != null && Number.isFinite(logical)) {
-      const n = bars.length;
-      const step = getBarStep(bars, tfSec);
-      if (logical <= 0) return Math.round(bars[0].time + logical * step);
-      if (logical >= n - 1) return Math.round(bars[n - 1].time + (logical - (n - 1)) * step);
-      const i = Math.floor(logical);
-      const frac = logical - i;
-      return Math.round(bars[i].time + frac * (bars[i + 1].time - bars[i].time));
+      return logicalToContinuousTime(bars, logical, tfSec);
     }
   }
   const exact = ts.coordinateToTime(x);
@@ -1346,6 +1357,8 @@ export default function Chart({
       if (drawPrefs.locked) return;
       const startTP = coordToTP(mx, my, env);
       if (!startTP) return;
+      const bars = barsRef.current;
+      const startL = env.ts.coordinateToLogical(mx);
       setChartPanEnabled(false);
 
       const moveTargets = found.mode === 'all' && selSet.size > 1
@@ -1357,8 +1370,18 @@ export default function Chart({
         mode: found.mode,
         ptIdx: found.ptIdx,
         startTP,
+        startL: startL != null && Number.isFinite(startL) ? startL : timeToContinuousLogical(bars, startTP.t, env.tfSec),
         pushedHist: false,
-        origMap: moveTargets.map((idx) => ({ idx, orig: JSON.parse(JSON.stringify(found.list[idx])) })),
+        origMap: moveTargets.map((idx) => {
+          const orig = JSON.parse(JSON.stringify(found.list[idx]));
+          return {
+            idx,
+            orig,
+            aL: orig.a ? timeToContinuousLogical(bars, orig.a.t, env.tfSec) : null,
+            bL: orig.b ? timeToContinuousLogical(bars, orig.b.t, env.tfSec) : null,
+            ptsL: Array.isArray(orig.pts) ? orig.pts.map((pt) => timeToContinuousLogical(bars, pt.t, env.tfSec)) : null,
+          };
+        }),
       };
     };
 
@@ -1375,12 +1398,12 @@ export default function Chart({
       const env = hitEnv();
       if (!env) return;
       const r = host.getBoundingClientRect();
-      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      const rawMx = e.clientX - r.left, rawMy = e.clientY - r.top;
 
       if (marqueeRef.current) {
         e.stopPropagation();
-        marqueeRef.current.x2 = mx;
-        marqueeRef.current.y2 = my;
+        marqueeRef.current.x2 = rawMx;
+        marqueeRef.current.y2 = rawMy;
         renderOverlay();
         return;
       }
@@ -1388,36 +1411,75 @@ export default function Chart({
       const drag = dragDrawRef.current;
       if (drag) {
         e.stopPropagation();
+        const mx = Math.max(2, Math.min(r.width - 58, rawMx));
+        const my = Math.max(4, Math.min(r.height - 24, rawMy));
         const curTP = coordToTP(mx, my, env);
         const curSym = propsRef.current.sym;
         const list = DRAW.get(curSym);
+        const bars = barsRef.current;
         if (!curTP || !list) return;
+        const curL = env.ts.coordinateToLogical(mx);
+        const useLogical = drag.startL != null && curL != null && Number.isFinite(curL) && bars && bars.length >= 2;
+        let dL = useLogical ? curL - drag.startL : 0;
+        if (useLogical && drag.mode === 'all') {
+          const visLeftL = env.ts.coordinateToLogical(6);
+          const visRightL = env.ts.coordinateToLogical(Math.max(40, r.width - 72));
+          const minBoundL = Math.max(0, visLeftL != null && Number.isFinite(visLeftL) ? visLeftL : 0);
+          const maxBoundL = visRightL != null && Number.isFinite(visRightL) ? visRightL : (bars.length + 4);
+          let minOrigL = Infinity, maxOrigL = -Infinity;
+          drag.origMap.forEach(({ aL, bL, ptsL }) => {
+            if (aL != null) { minOrigL = Math.min(minOrigL, aL); maxOrigL = Math.max(maxOrigL, aL); }
+            if (bL != null) { minOrigL = Math.min(minOrigL, bL); maxOrigL = Math.max(maxOrigL, bL); }
+            if (Array.isArray(ptsL)) ptsL.forEach((v) => {
+              if (v != null) { minOrigL = Math.min(minOrigL, v); maxOrigL = Math.max(maxOrigL, v); }
+            });
+          });
+          if (Number.isFinite(minOrigL) && minOrigL + dL < minBoundL) dL = minBoundL - minOrigL;
+          if (Number.isFinite(maxOrigL) && maxOrigL + dL > maxBoundL) dL = maxBoundL - maxOrigL;
+        } else if (useLogical) {
+          const visLeftL = env.ts.coordinateToLogical(6);
+          const minBoundL = Math.max(0, visLeftL != null && Number.isFinite(visLeftL) ? visLeftL : 0);
+          const targetOrigL = drag.mode === 'a' || drag.mode === 'bl'
+            ? drag.origMap[0]?.aL
+            : drag.mode === 'b' || drag.mode === 'tr'
+              ? drag.origMap[0]?.bL
+              : drag.origMap[0]?.ptsL?.[drag.ptIdx];
+          if (targetOrigL != null && targetOrigL + dL < minBoundL) dL = minBoundL - targetOrigL;
+        }
         const dt = curTP.t - drag.startTP.t;
         const dp = curTP.p - drag.startTP.p;
-        if (!drag.pushedHist && (dt !== 0 || dp !== 0)) {
+        const shiftT = (origT, origL) => (
+          useLogical && origL != null
+            ? (logicalToContinuousTime(bars, origL + dL, env.tfSec) ?? origT + dt)
+            : origT + dt
+        );
+        if (!drag.pushedHist && (dt !== 0 || dp !== 0 || dL !== 0)) {
           pushHistSnapshot(curSym);
           drag.pushedHist = true;
         }
-        drag.origMap.forEach(({ idx, orig }) => {
+        drag.origMap.forEach(({ idx, orig, aL, bL, ptsL }) => {
           const item = list[idx];
           if (!item) return;
           if (drag.mode === 'a' && orig.a) {
-            item.a = { t: orig.a.t + dt, p: orig.a.p + dp };
+            item.a = { t: shiftT(orig.a.t, aL), p: orig.a.p + dp };
           } else if (drag.mode === 'b' && orig.b) {
-            item.b = { t: orig.b.t + dt, p: orig.b.p + dp };
+            item.b = { t: shiftT(orig.b.t, bL), p: orig.b.p + dp };
           } else if (drag.mode === 'tr' && orig.a && orig.b) {
-            item.b = { t: orig.b.t + dt, p: orig.b.p };
+            item.b = { t: shiftT(orig.b.t, bL), p: orig.b.p };
             item.a = { t: orig.a.t, p: orig.a.p + dp };
           } else if (drag.mode === 'bl' && orig.a && orig.b) {
-            item.a = { t: orig.a.t + dt, p: orig.a.p };
+            item.a = { t: shiftT(orig.a.t, aL), p: orig.a.p };
             item.b = { t: orig.b.t, p: orig.b.p + dp };
           } else if (drag.mode === 'pts' && Array.isArray(item.pts)) {
-            item.pts[drag.ptIdx] = { t: orig.pts[drag.ptIdx].t + dt, p: orig.pts[drag.ptIdx].p + dp };
+            item.pts[drag.ptIdx] = {
+              t: shiftT(orig.pts[drag.ptIdx].t, ptsL?.[drag.ptIdx]),
+              p: orig.pts[drag.ptIdx].p + dp,
+            };
           } else if (drag.mode === 'all') {
-            if (orig.a) item.a = { t: orig.a.t + dt, p: orig.a.p + dp };
-            if (orig.b) item.b = { t: orig.b.t + dt, p: orig.b.p + dp };
+            if (orig.a) item.a = { t: shiftT(orig.a.t, aL), p: orig.a.p + dp };
+            if (orig.b) item.b = { t: shiftT(orig.b.t, bL), p: orig.b.p + dp };
             if (Array.isArray(orig.pts)) {
-              item.pts = orig.pts.map((pt) => ({ t: pt.t + dt, p: pt.p + dp }));
+              item.pts = orig.pts.map((pt, pi) => ({ t: shiftT(pt.t, ptsL?.[pi]), p: pt.p + dp }));
             }
           }
         });
@@ -1425,7 +1487,7 @@ export default function Chart({
         return;
       }
 
-      const hit = findHitAt(mx, my, env);
+      const hit = findHitAt(rawMx, rawMy, env);
       host.style.cursor = cursorForHit(hit);
     };
 
@@ -1466,6 +1528,8 @@ export default function Chart({
     window.addEventListener('pointermove', onPointerMove, true);
     window.addEventListener('pointerup', onPointerUp, true);
     window.addEventListener('mouseup', onPointerUp, true);
+    window.addEventListener('pointercancel', onPointerUp, true);
+    window.addEventListener('blur', onPointerUp);
     window.addEventListener('keydown', onKeyDown);
     return () => {
       host.removeEventListener('mousedown', onMouseDown, true);
@@ -1473,6 +1537,8 @@ export default function Chart({
       window.removeEventListener('pointermove', onPointerMove, true);
       window.removeEventListener('pointerup', onPointerUp, true);
       window.removeEventListener('mouseup', onPointerUp, true);
+      window.removeEventListener('pointercancel', onPointerUp, true);
+      window.removeEventListener('blur', onPointerUp);
       window.removeEventListener('keydown', onKeyDown);
       setChartPanEnabled(true);
       host.style.cursor = '';

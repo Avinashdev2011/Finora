@@ -259,6 +259,23 @@ function renderFibAndGann(g, d, { toX, toY, H, fmtFn }) {
   g.stroke();
 }
 
+function getProjectionBounds(d, x1, y1, x2, y2) {
+  const rawLeft = Math.min(x1, x2);
+  const rw = Math.max(4, Math.abs(x2 - x1));
+  const rh = Math.max(4, Math.abs(y2 - y1));
+  if (d.k === 'long_pos' || d.k === 'short_pos') {
+    const isLong = d.k === 'long_pos';
+    const wBox = Math.max(70, rw);
+    const tpH = Math.max(24, rh);
+    const slH = Math.max(16, Math.round(tpH * 0.55));
+    const top = isLong ? y1 - tpH : y1 - slH;
+    const bot = isLong ? y1 + slH : y1 + tpH;
+    return { left: rawLeft, right: rawLeft + wBox, top, bot, wBox, tpH, slH, isLong };
+  }
+  const top = Math.min(y1, y2);
+  return { left: rawLeft, right: rawLeft + rw, top, bot: top + rh, rw, rh };
+}
+
 function renderProjectionAndShapes(g, d, { toX, toY, bars, fmtFn }) {
   if (d.k === 'xabcd' || d.k === 'elliott') {
     const pts = (d.pts || []).map((pt) => ({ x: toX(pt.t), y: toY(pt.p), p: pt.p })).filter((z) => z.x != null && z.y != null);
@@ -293,18 +310,15 @@ function renderProjectionAndShapes(g, d, { toX, toY, bars, fmtFn }) {
   const rw = Math.max(4, Math.abs(x2 - x1)), rh = Math.max(4, Math.abs(y2 - y1));
 
   if (d.k === 'long_pos' || d.k === 'short_pos') {
-    const isLong = d.k === 'long_pos';
-    const wBox = Math.max(70, rw);
-    const tpH = Math.max(24, rh);
-    const slH = Math.max(16, Math.round(tpH * 0.55));
+    const b = getProjectionBounds(d, x1, y1, x2, y2);
     // Target zone (green), Stop zone (red) anchored cleanly at Entry y1
     g.fillStyle = 'rgba(8, 153, 129, 0.22)';
-    g.fillRect(left, isLong ? y1 - tpH : y1, wBox, tpH);
+    g.fillRect(b.left, b.isLong ? y1 - b.tpH : y1, b.wBox, b.tpH);
     g.fillStyle = 'rgba(242, 54, 69, 0.22)';
-    g.fillRect(left, isLong ? y1 : y1 - slH, wBox, slH);
+    g.fillRect(b.left, b.isLong ? y1 : y1 - b.slH, b.wBox, b.slH);
     g.strokeStyle = '#94A3B8';
-    g.beginPath(); g.moveTo(left, y1); g.lineTo(left + wBox, y1); g.stroke();
-    drawTag(g, left + 6, y1 - 4, `${isLong ? 'LONG' : 'SHORT'} @ ${fmtFn(d.a.p)} (R:R 1:1.8)`, isLong ? '#089981' : '#F23645');
+    g.beginPath(); g.moveTo(b.left, y1); g.lineTo(b.right, y1); g.stroke();
+    drawTag(g, b.left + 6, y1 - 4, `${b.isLong ? 'LONG' : 'SHORT'} @ ${fmtFn(d.a.p)} (R:R 1:1.8)`, b.isLong ? '#089981' : '#F23645');
     return;
   }
 
@@ -493,8 +507,9 @@ export function hitTestDrawing(d, mx, my, { toX, toY }) {
     return { mode: 'all', ptIdx: -1 };
   }
   if (x1 != null && y1 != null && x2 != null && y2 != null) {
-    const left = Math.min(x1, x2) - R, right = Math.max(x1, x2) + R;
-    const top = Math.min(y1, y2) - R, bot = Math.max(y1, y2) + R;
+    const b = getProjectionBounds(d, x1, y1, x2, y2);
+    const left = b.left - R, right = b.right + R;
+    const top = b.top - R, bot = b.bot + R;
     if (BOX_SHAPES.has(d.k)) {
       if (mx >= left && mx <= right && my >= top && my <= bot) return { mode: 'all', ptIdx: -1 };
     } else if (distToSeg(mx, my, x1, y1, x2, y2) <= R) {
@@ -519,9 +534,8 @@ export function drawingIntersectsRect(d, rect, { toX, toY }) {
   if (d.k === 'vl' && x1 != null) return x1 >= rx1 && x1 <= rx2;
   if (x1 == null || y1 == null) return false;
   if (x2 == null || y2 == null) return x1 >= rx1 && x1 <= rx2 && y1 >= ry1 && y1 <= ry2;
-  const dx1 = Math.min(x1, x2), dx2 = Math.max(x1, x2);
-  const dy1 = Math.min(y1, y2), dy2 = Math.max(y1, y2);
-  return !(dx2 < rx1 || dx1 > rx2 || dy2 < ry1 || dy1 > ry2);
+  const b = getProjectionBounds(d, x1, y1, x2, y2);
+  return !(b.right < rx1 || b.left > rx2 || b.bot < ry1 || b.top > ry2);
 }
 
 export function renderSelectionHandles(g, d, { toX, toY }, isMulti = false) {
