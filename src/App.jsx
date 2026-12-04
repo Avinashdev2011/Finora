@@ -18,6 +18,7 @@ import Options from './pages/Options.jsx';
 import Orders from './pages/Orders.jsx';
 import Portfolio from './pages/Portfolio.jsx';
 import Account from './pages/Account.jsx';
+import Admin from './pages/Admin.jsx';
 
 const ROUTES = {
   '/dashboard': ['TradeOne Workstation', Home, true],
@@ -28,6 +29,7 @@ const ROUTES = {
   '/portfolio': ['Portfolio & Holdings', Portfolio],
   '/account': ['Account & Profile', Account],
   '/profile': ['Account & Profile', Account],
+  '/admin': ['Administrator Console', Admin],
 };
 
 class Boundary extends Component {
