@@ -111,8 +111,10 @@ export default function Home() {
 
   const movePane = (id, dir) => {
     setPaneOrder((prev) => {
-      const base = prev.includes(id) ? prev : [...prev, id];
-      const activePanes = base.filter((pid) => {
+      const merged = [...prev];
+      INDICATOR_CATALOG.forEach((c) => { if (!merged.includes(c.id)) merged.push(c.id); });
+      customIndicators.forEach((c) => { if (!merged.includes(c.id)) merged.push(c.id); });
+      const activePanes = merged.filter((pid) => {
         if (!ind[pid]) return false;
         const ci = customIndicators.find((c) => c.id === pid);
         if (ci) return ci.placement !== 'Overlay';
@@ -121,9 +123,9 @@ export default function Home() {
       });
       const aIdx = activePanes.indexOf(id);
       const tgtIdx = aIdx + dir;
-      if (aIdx === -1 || tgtIdx < 0 || tgtIdx >= activePanes.length) return base;
+      if (aIdx === -1 || tgtIdx < 0 || tgtIdx >= activePanes.length) return merged;
       const swapId = activePanes[tgtIdx];
-      const copy = [...base];
+      const copy = [...merged];
       const i1 = copy.indexOf(id), i2 = copy.indexOf(swapId);
       [copy[i1], copy[i2]] = [copy[i2], copy[i1]];
       return copy;
@@ -1089,7 +1091,12 @@ export default function Home() {
 
                   {/* Clean TradingView-style Active Indicators Status Line with Settings, Move, Size & Delete Controls */}
                   {allCatalog.some((it) => ind[it.id]) && (
-                    <div className="tv-hud-ind-list">
+                    <div
+                      className="tv-hud-ind-list"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {allCatalog.filter((it) => ind[it.id]).map((it) => {
                         const isPane = it.isCustom
                           ? it.tag !== 'Overlay'
@@ -1282,6 +1289,34 @@ export default function Home() {
                   </div>
 
                   <div className="wd-strip-right mono">
+                    <button
+                      type="button"
+                      className="wd-range-btn"
+                      onClick={() => zoomChart(sym, 1.38)}
+                      title="Zoom Out"
+                      aria-label="Strip Zoom Out"
+                    >
+                      &minus;
+                    </button>
+                    <button
+                      type="button"
+                      className="wd-range-btn"
+                      onClick={() => zoomChart(sym, 0.72)}
+                      title="Zoom In"
+                      aria-label="Strip Zoom In"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      className="wd-range-btn"
+                      onClick={() => zoomChart(sym, 'realtime')}
+                      title="Jump to Live Bar"
+                      aria-label="Jump to Live Bar"
+                    >
+                      &raquo;
+                    </button>
+                    <span className="wd-strip-sep">|</span>
                     <span>{clock} (UTC+5:30)</span>
                     <span className="wd-strip-sep">|</span>
                     <span>%</span>

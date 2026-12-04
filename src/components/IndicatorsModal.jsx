@@ -99,7 +99,8 @@ export default function IndicatorsModal({
   }, [open, onClose]);
 
   const startHeaderDrag = (e) => {
-    if (e.target.closest('button')) return;
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault();
     const startX = e.clientX - dragPos.x;
     const startY = e.clientY - dragPos.y;
     const onMove = (ev) => {
@@ -111,11 +112,17 @@ export default function IndicatorsModal({
       });
     };
     const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('mouseup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+      window.removeEventListener('blur', onUp);
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('mouseup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+    window.addEventListener('blur', onUp);
   };
 
   const filtered = useMemo(() => {

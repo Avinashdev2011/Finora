@@ -212,7 +212,15 @@ function applyAngelQuote(sym, q) {
   if (q.low > 0) m.lo = +q.low;
   if (q.close > 0) m.prev = +q.close;
   else if (!m.prev) m.prev = m.ltp;
-  if (q.v > 0) m.v = +q.v;
+  let dv = 0;
+  if (q.v > 0) {
+    const newV = +q.v;
+    if (m._lastDayVol > 0 && newV >= m._lastDayVol) {
+      dv = newV - m._lastDayVol;
+    }
+    m._lastDayVol = newV;
+    m.v = newV;
+  }
   if (q.depth) m.depth = q.depth;
   if (q.exp) m.exp = q.exp;
   if (q.tsym) m.tsym = q.tsym;
@@ -223,7 +231,7 @@ function applyAngelQuote(sym, q) {
     m.ok = true;
     feed.loaded++;
   }
-  patchSeries(sym, m.ltp, m.t);
+  patchSeries(sym, m.ltp, m.t, dv);
   return true;
 }
 
@@ -596,12 +604,19 @@ export const seriesState = (id, k) => {
 };
 export const seriesSource = (id, k) => { const s = series.get(id + '|' + k); return s ? s.source : 'none'; };
 export const preload = (id, k) => { want(id, k); };
-function patchSeries(id, price, t) {
+function patchSeries(id, price, t, dv = 0) {
   for (const [key, s] of series) {
     if (!key.startsWith(id + '|') || !s.c.length) continue;
     const k = +key.split('|')[1], ms = (k === DAY ? 864e5 : k * 6e4), last = s.c[s.c.length - 1];
-    if (t >= last.t + ms) { const nt = last.t + Math.floor((t - last.t) / ms) * ms; s.c.push({ t: nt, o: price, h: price, l: price, c: price, v: 0 }); }
-    else { last.c = price; if (price > last.h) last.h = price; if (price < last.l) last.l = price; }
+    if (t >= last.t + ms) {
+      const nt = last.t + Math.floor((t - last.t) / ms) * ms;
+      s.c.push({ t: nt, o: price, h: price, l: price, c: price, v: Math.max(0, dv) });
+    } else {
+      last.c = price;
+      if (price > last.h) last.h = price;
+      if (price < last.l) last.l = price;
+      if (dv > 0) last.v = (last.v || 0) + dv;
+    }
   }
 }
 

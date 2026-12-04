@@ -9,7 +9,7 @@ import { M, META, TF, angelFeed, seriesSource } from '../lib/market.js';
 import { fmt, inr } from '../lib/util.js';
 import Chart from '../components/Chart.jsx';
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
-import IndicatorsModal, { PANE_INDICATOR_IDS } from '../components/IndicatorsModal.jsx';
+import IndicatorsModal, { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from '../components/IndicatorsModal.jsx';
 import CustomIndicatorModal from '../components/CustomIndicatorModal.jsx';
 import { loadCustomIndicators, saveCustomIndicators, loadIndConfig, saveIndConfig } from '../lib/customInd.js';
 import Ticket from '../components/Ticket.jsx';
@@ -58,12 +58,38 @@ export default function Charts() {
   });
 
   const [layout, setLayout] = useState('1'); // '1', '2h', '4'
+  const [paneOrder, setPaneOrder] = useState(() => [
+    ...PANE_INDICATOR_IDS,
+    ...loadCustomIndicators().map((c) => c.id),
+  ]);
+  const [paneHeights, setPaneHeights] = useState(() => Object.fromEntries(PANE_INDICATOR_IDS.map((id) => [id, 115])));
+  const movePane = (id, dir) => {
+    setPaneOrder((prev) => {
+      const merged = [...prev];
+      INDICATOR_CATALOG.forEach((c) => { if (!merged.includes(c.id)) merged.push(c.id); });
+      customIndicators.forEach((c) => { if (!merged.includes(c.id)) merged.push(c.id); });
+      const activePanes = merged.filter((pid) => {
+        if (!ind[pid]) return false;
+        const ci = customIndicators.find((c) => c.id === pid);
+        if (ci) return ci.placement !== 'Overlay';
+        const pl = indConfig?.[pid]?.placement;
+        return pl ? pl === 'Pane' : PANE_INDICATOR_IDS.includes(pid);
+      });
+      const aIdx = activePanes.indexOf(id);
+      const tgtIdx = aIdx + dir;
+      if (aIdx === -1 || tgtIdx < 0 || tgtIdx >= activePanes.length) return merged;
+      const swapId = activePanes[tgtIdx];
+      const copy = [...merged];
+      const i1 = copy.indexOf(id), i2 = copy.indexOf(swapId);
+      [copy[i1], copy[i2]] = [copy[i2], copy[i1]];
+      return copy;
+    });
+  };
   const [panes, setPanes] = useState(['RELIANCE', 'NIFTY', 'HDFCBANK', 'TCS']);
   const [menu, setMenu] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [customIndicators, setCustomIndicators] = useState(() => loadCustomIndicators());
   const [indConfig, setIndConfig] = useState(() => loadIndConfig());
-  const [paneHeights, setPaneHeights] = useState({});
   const [rt, setRt] = useState('watch');
   const [bt, setBt] = useState('positions');
   const [mt, setMt] = useState('chart');
@@ -223,7 +249,9 @@ export default function Charts() {
             <Chart
               sym={sym} tf={tf} type={type} ind={ind} tool={tool} trade={false}
               onRemoveInd={toggleInd}
+              onMovePane={movePane}
               onPaneHeightsChange={(next) => setPaneHeights((p) => ({ ...p, ...next }))}
+              paneOrder={paneOrder}
               paneHeights={paneHeights}
               customIndicators={customIndicators}
               indConfig={indConfig}

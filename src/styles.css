@@ -11366,9 +11366,11 @@ body {
   position: absolute;
   top: 10px;
   left: 12px;
+  right: 76px;
   z-index: 15;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
   pointer-events: none;
 }
@@ -13814,6 +13816,7 @@ body {
   align-items: center;
   justify-content: center;
   user-select: none;
+  touch-action: none;
 }
 
 .tv-pane-resizer::before {
@@ -13849,6 +13852,17 @@ body {
   transform: scaleX(1.2);
 }
 
+.tv-pane-drop-ring {
+  position: absolute;
+  left: 2px;
+  right: 60px;
+  z-index: 10;
+  border: 1.5px dashed #3B82F6;
+  background: rgba(59, 130, 246, 0.08);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
 .tv-pane-hud {
   position: absolute;
   left: 10px;
@@ -13865,6 +13879,30 @@ body {
   font-size: 11px;
   color: #cbd5e1;
   pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.tv-pane-hud.dragging {
+  cursor: grabbing;
+  border-color: #3B82F6;
+  background: rgba(30, 58, 138, 0.45);
+}
+
+.tv-pane-hud.drop-over {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4);
+}
+
+.tv-pane-drag-ico {
+  color: #64748b;
+  display: inline-grid;
+  place-items: center;
+}
+
+.tv-pane-hud:hover .tv-pane-drag-ico {
+  color: #60a5fa;
 }
 
 .tv-pane-lbl {

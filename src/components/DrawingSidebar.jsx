@@ -204,6 +204,13 @@ export function ToolGlyph({ id }) {
           <path d="M14.2 14.2L18.5 18.5M10 7.6v4.8M7.6 10h4.8" />
         </svg>
       );
+    case 'zoom_out':
+      return (
+        <svg {...s}>
+          <circle cx="10" cy="10" r="5.6" />
+          <path d="M14.2 14.2L18.5 18.5M7.6 10h4.8" />
+        </svg>
+      );
     case 'magnet':
       return (
         <svg {...s}>
@@ -649,6 +656,17 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         aria-label="Zoom In"
       >
         <ToolGlyph id="zoom" />
+      </button>
+
+      {/* Zoom Out */}
+      <button
+        type="button"
+        className="wd-draw-btn"
+        onClick={() => zoomChart(sym, 1.38)}
+        title="Zoom Out Chart"
+        aria-label="Zoom Out"
+      >
+        <ToolGlyph id="zoom_out" />
       </button>
 
       <div className="wd-draw-sep" />

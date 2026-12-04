@@ -13,8 +13,17 @@ import {
 } from 'lightweight-charts';
 import {
   FiTrendingUp, FiTrendingDown, FiZap, FiBell, FiCopy, FiTrash2, FiBarChart2,
-  FiSliders, FiX, FiMaximize2, FiMinimize2
+  FiSliders, FiX, FiMaximize2, FiMinimize2, FiMove
 } from 'react-icons/fi';
+
+const CHART_INTERACTION_ON = {
+  handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+  handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+};
+const CHART_INTERACTION_OFF = {
+  handleScroll: { mouseWheel: false, pressedMouseMove: false, horzTouchDrag: false, vertTouchDrag: false },
+  handleScale: { axisPressedMouseMove: false, mouseWheel: false, pinch: false },
+};
 import {
   M, META, agg, TF, ema, sma, rsi, macd, boll, heikinAshi, vwap, supertrend, atr, stoch,
   wma, hma, keltner, donchian, psar, ichimoku, pivots, adx, cci, willr, mfi, roc, mom, obv,
@@ -35,6 +44,7 @@ const HIST = new Map();
 const REDO = new Map();
 const SEL = new Map();
 const CHART_REG = new Map();
+const CHART_BARS_REG = new Map();
 const DRAW_LISTENERS = new Set();
 const drawPrefs = { magnet: false, stayInMode: false, locked: false, hidden: false };
 const notifyDraw = () => DRAW_LISTENERS.forEach((fn) => fn());
@@ -80,11 +90,25 @@ export const zoomChart = (sym, factor = 0.72) => {
     ts.fitContent();
     return;
   }
+  if (factor === 'realtime') {
+    ts.scrollToRealTime();
+    return;
+  }
   const range = ts.getVisibleLogicalRange();
   if (!range) return;
-  const mid = (range.from + range.to) / 2;
-  const half = Math.max(8, ((range.to - range.from) / 2) * factor);
-  ts.setVisibleLogicalRange({ from: mid - half, to: mid + half });
+  const totalBars = CHART_BARS_REG.get(sym) || 0;
+  const curSpan = Math.max(8, range.to - range.from);
+  const maxSpan = Math.max(totalBars + 18, 220);
+  const nextSpan = Math.max(10, Math.min(maxSpan, curSpan * factor));
+  const atRightEdge = totalBars > 0 ? range.to >= totalBars - 4 : ts.scrollPosition() >= -4;
+  if (atRightEdge) {
+    const clampedTo = Math.max(nextSpan - 6, Math.min(totalBars + 12, range.to));
+    ts.setVisibleLogicalRange({ from: clampedTo - nextSpan, to: clampedTo });
+  } else {
+    const mid = (range.from + range.to) / 2;
+    const half = nextSpan / 2;
+    ts.setVisibleLogicalRange({ from: mid - half, to: mid + half });
+  }
 };
 export const canUndo = (s) => (HIST.get(s)?.length || 0) > 0;
 export const canRedo = (s) => (REDO.get(s)?.length || 0) > 0;
@@ -335,6 +359,9 @@ export default function Chart({
   const loadDataRef = useRef(null);
   const measureBoxesRef = useRef(null);
   const activePaneIdsRef = useRef([]);
+  const paneApiMapRef = useRef(new Map());
+  const savedRangeRef = useRef({ key: '', range: null });
+  const liveHeightsRef = useRef(null);
   const lastBoxStrRef = useRef('');
 
   const propsRef = useRef({
@@ -354,6 +381,7 @@ export default function Chart({
   const [selCount, setSelCount] = useState(() => getSelectedCount(sym));
   const [indList, setIndList] = useState({});
   const [paneBoxes, setPaneBoxes] = useState([]);
+  const [dragReorder, setDragReorder] = useState(null);
   const [chartTheme, setChartTheme] = useState(() => (
     typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
   ));
@@ -542,9 +570,9 @@ export default function Chart({
         fontFamily: "'JetBrains Mono', Inter, system-ui, sans-serif",
         fontSize: 11,
         panes: {
-          separatorColor: isDark ? 'rgba(148, 163, 184, 0.26)' : 'rgba(15, 23, 42, 0.22)',
-          separatorHoverColor: '#3B82F6',
-          enableResize: true,
+          separatorColor: isDark ? 'rgba(148, 163, 184, 0.24)' : 'rgba(15, 23, 42, 0.18)',
+          separatorHoverColor: 'rgba(148, 163, 184, 0.34)',
+          enableResize: false,
         },
       },
       grid: {
@@ -581,8 +609,7 @@ export default function Chart({
       localization: {
         timeFormatter: (time) => formatIstTick(time, tf === '1D'),
       },
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
-      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+      ...CHART_INTERACTION_ON,
     });
 
     chartRef.current = chart;
@@ -826,10 +853,18 @@ export default function Chart({
       customSeriesList.push({ ci, series: sObj });
     });
 
+    const pMap = new Map();
+    const initPanes = chart.panes();
+    activePaneIds.forEach((pid, idx) => {
+      if (initPanes[idx + 1]) pMap.set(pid, initPanes[idx + 1]);
+    });
+    paneApiMapRef.current = pMap;
+
     const measurePaneBoxes = () => {
       try {
         const panes = chart.panes();
         const hostRect = host.getBoundingClientRect();
+        const orderedIds = activePaneIdsRef.current || [];
         const boxes = [];
         let accTop = 0;
         for (let i = 0; i < panes.length; i++) {
@@ -845,7 +880,7 @@ export default function Chart({
             }
           }
           accTop = top + height + 1;
-          boxes.push({ idx: i, pid: i === 0 ? 'main' : activePaneIds[i - 1], top, height });
+          boxes.push({ idx: i, pid: i === 0 ? 'main' : orderedIds[i - 1], top, height });
         }
         const sigBox = JSON.stringify(boxes);
         if (sigBox !== lastBoxStrRef.current) {
@@ -857,7 +892,7 @@ export default function Chart({
     measureBoxesRef.current = measurePaneBoxes;
 
     const applyPaneHeights = () => {
-      syncChartPaneSizes(chart, host, activePaneIds, propsRef.current.paneHeights);
+      syncChartPaneSizes(chart, host, activePaneIdsRef.current, liveHeightsRef.current || propsRef.current.paneHeights);
       requestAnimationFrame(measurePaneBoxes);
     };
 
@@ -888,6 +923,7 @@ export default function Chart({
       }
 
       barsRef.current = bars;
+      CHART_BARS_REG.set(sym, bars.length);
       const closes = bars.map((b) => b.close);
       const rawLike = bars.map((b) => ({ t: b.time * 1000, o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume }));
       const lastBar = bars[bars.length - 1];
@@ -1058,7 +1094,15 @@ export default function Chart({
 
       if (isNewDataset) {
         applyPaneHeights();
-        if (fit) chart.timeScale().fitContent();
+        if (fit) {
+          const rKey = `${sym}|${tf}|${isOverride ? 'OV' : 'LIVE'}`;
+          const sr = savedRangeRef.current;
+          if (sr && sr.key === rKey && sr.range && sr.range.from != null && sr.range.to != null) {
+            try { chart.timeScale().setVisibleLogicalRange(sr.range); } catch (e) { chart.timeScale().fitContent(); }
+          } else {
+            chart.timeScale().fitContent();
+          }
+        }
       } else {
         requestAnimationFrame(measurePaneBoxes);
       }
@@ -1119,8 +1163,17 @@ export default function Chart({
       }
     });
 
-    // Keep drawing overlay & pane geometry locked on chart scroll/zoom/resize
-    chart.timeScale().subscribeVisibleLogicalRangeChange(renderOverlay);
+    // Keep drawing overlay, pane geometry & visible scroll range locked across updates
+    const saveVisibleRange = () => {
+      try {
+        const lr = chart.timeScale().getVisibleLogicalRange();
+        const customBars = propsRef.current.overrideBars;
+        const isOv = Array.isArray(customBars) && customBars.length > 0;
+        if (lr) savedRangeRef.current = { key: `${sym}|${tf}|${isOv ? 'OV' : 'LIVE'}`, range: lr };
+      } catch (e) {}
+      renderOverlay();
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(saveVisibleRange);
     const ro = new ResizeObserver(() => {
       renderOverlay();
       applyPaneHeights();
@@ -1134,13 +1187,23 @@ export default function Chart({
     const liveInterval = setInterval(() => loadAllData(false), 1000);
 
     return () => {
+      try {
+        const lr = chart.timeScale().getVisibleLogicalRange();
+        const customBars = propsRef.current.overrideBars;
+        const isOv = Array.isArray(customBars) && customBars.length > 0;
+        if (lr) savedRangeRef.current = { key: `${sym}|${tf}|${isOv ? 'OV' : 'LIVE'}`, range: lr };
+      } catch (e) {}
+      paneApiMapRef.current.clear();
       measureBoxesRef.current = null;
       loadDataRef.current = null;
       clearInterval(liveInterval);
       offSub();
       DRAW_LISTENERS.delete(offDraw);
       ro.disconnect();
-      if (CHART_REG.get(sym) === chart) CHART_REG.delete(sym);
+      if (CHART_REG.get(sym) === chart) {
+        CHART_REG.delete(sym);
+        CHART_BARS_REG.delete(sym);
+      }
       chart.remove();
       chartRef.current = null;
       mainSeriesRef.current = null;
@@ -1153,7 +1216,6 @@ export default function Chart({
     type,
     compact,
     chartTheme,
-    (paneOrder || []).join(','),
     JSON.stringify(ind),
     JSON.stringify(customIndicators),
     JSON.stringify(indConfig),
@@ -1167,11 +1229,23 @@ export default function Chart({
     if (loadDataRef.current) loadDataRef.current(true);
   }, [overrideSig]);
 
-  // Apply custom indicator sub-pane heights live without recreating the chart
+  // Reorder sub-panes IN-PLACE via IPaneApi.moveTo (zero rebuild) and apply pane heights
   useEffect(() => {
+    const chart = chartRef.current;
     const activeIds = getEffectivePaneIds(propsRef.current);
     activePaneIdsRef.current = activeIds;
-    syncChartPaneSizes(chartRef.current, hostRef.current, activeIds, paneHeights);
+    if (chart && paneApiMapRef.current.size) {
+      activeIds.forEach((pid, idx) => {
+        const pObj = paneApiMapRef.current.get(pid);
+        const wantIdx = idx + 1;
+        if (pObj && typeof pObj.moveTo === 'function') {
+          try {
+            if (pObj.paneIndex() !== wantIdx) pObj.moveTo(wantIdx);
+          } catch (e) {}
+        }
+      });
+    }
+    syncChartPaneSizes(chart, hostRef.current, activeIds, liveHeightsRef.current || paneHeights);
     if (measureBoxesRef.current) requestAnimationFrame(measureBoxesRef.current);
   }, [paneHeights, (paneOrder || []).join(','), JSON.stringify(ind), JSON.stringify(customIndicators), JSON.stringify(indConfig)]);
 
@@ -1544,11 +1618,20 @@ export default function Chart({
     return cat ? cat.name : pid;
   };
 
-  const commitHeightPatch = (patch) => {
-    const base = { ...(paneHeights || {}), ...patch };
+  const commitHeightPatch = (patch, persist = true) => {
+    const base = { ...(liveHeightsRef.current || paneHeights || {}), ...patch };
+    liveHeightsRef.current = base;
     syncChartPaneSizes(chartRef.current, hostRef.current, activePaneIdsRef.current, base);
     if (measureBoxesRef.current) requestAnimationFrame(measureBoxesRef.current);
-    onPaneHeightsChange?.(base);
+    if (persist) {
+      liveHeightsRef.current = null;
+      onPaneHeightsChange?.(base);
+    }
+  };
+
+  const lockChartPanScale = (locked) => {
+    if (!chartRef.current) return;
+    try { chartRef.current.applyOptions(locked ? CHART_INTERACTION_OFF : CHART_INTERACTION_ON); } catch (e) {}
   };
 
   const startPaneDrag = (resizerIdx, e) => {
@@ -1562,25 +1645,105 @@ export default function Chart({
     if (!currBox || !prevBox) return;
     const startCurrH = currBox.height || 115;
     const startPrevH = prevBox.height || 260;
+    let latestPatch = null;
+    let rafId = null;
+
+    lockChartPanScale(true);
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch (err) {}
+
+    const computePatch = (clientY) => {
+      const dy = clientY - startY;
+      if (resizerIdx === 1) {
+        const nextH = Math.max(55, Math.min(Math.max(180, hostH - 140), Math.round(startCurrH - dy)));
+        return { [currBox.pid]: nextH };
+      }
+      const totalPair = startPrevH + startCurrH;
+      const nextPrev = Math.max(55, Math.min(totalPair - 55, Math.round(startPrevH + dy)));
+      const nextCurr = Math.max(55, totalPair - nextPrev);
+      return { [prevBox.pid]: nextPrev, [currBox.pid]: nextCurr };
+    };
 
     const onMove = (ev) => {
-      const dy = ev.clientY - startY;
-      if (resizerIdx === 1) {
-        const nextH = Math.max(55, Math.min(Math.max(180, hostH - 150), Math.round(startCurrH - dy)));
-        commitHeightPatch({ [currBox.pid]: nextH });
-      } else {
-        const totalPair = startPrevH + startCurrH;
-        const nextPrev = Math.max(55, Math.min(totalPair - 55, Math.round(startPrevH + dy)));
-        const nextCurr = Math.max(55, totalPair - nextPrev);
-        commitHeightPatch({ [prevBox.pid]: nextPrev, [currBox.pid]: nextCurr });
-      }
+      ev.preventDefault();
+      latestPatch = computePatch(ev.clientY);
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        if (latestPatch) commitHeightPatch(latestPatch, false);
+      });
     };
-    const onUp = () => {
+    const cleanup = () => {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       window.removeEventListener('pointermove', onMove, true);
-      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointerup', cleanup, true);
+      window.removeEventListener('mouseup', cleanup, true);
+      window.removeEventListener('pointercancel', cleanup, true);
+      window.removeEventListener('blur', cleanup);
+      lockChartPanScale(false);
+      if (latestPatch) commitHeightPatch(latestPatch, true);
+      else liveHeightsRef.current = null;
     };
     window.addEventListener('pointermove', onMove, true);
-    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointerup', cleanup, true);
+    window.addEventListener('mouseup', cleanup, true);
+    window.addEventListener('pointercancel', cleanup, true);
+    window.addEventListener('blur', cleanup);
+  };
+
+  // Drag Indicator HUD bar vertically to move pane up/down without ever panning left or sticking
+  const startHudReorderDrag = (pid, paneIdx, e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const hostRect = hostRef.current?.getBoundingClientRect();
+    if (!hostRect) return;
+    const subBoxes = paneBoxes.slice(1);
+    if (subBoxes.length < 2 && !onTogglePlacement) return;
+    const startY = e.clientY;
+    let moved = false;
+    let targetPid = pid;
+
+    lockChartPanScale(true);
+
+    const resolveTarget = (clientY) => {
+      const relY = clientY - hostRect.top;
+      for (let i = 0; i < subBoxes.length; i++) {
+        const b = subBoxes[i];
+        if (relY >= b.top && relY <= b.top + b.height) return b.pid;
+      }
+      if (relY < (subBoxes[0]?.top ?? 999)) return subBoxes[0]?.pid || pid;
+      return subBoxes[subBoxes.length - 1]?.pid || pid;
+    };
+
+    const onMove = (ev) => {
+      ev.preventDefault();
+      if (!moved && Math.abs(ev.clientY - startY) < 8) return;
+      moved = true;
+      targetPid = resolveTarget(ev.clientY);
+      setDragReorder({ srcPid: pid, targetPid });
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', cleanup, true);
+      window.removeEventListener('mouseup', cleanup, true);
+      window.removeEventListener('pointercancel', cleanup, true);
+      window.removeEventListener('blur', cleanup);
+      lockChartPanScale(false);
+      setDragReorder(null);
+      if (moved && targetPid && targetPid !== pid && onMovePane) {
+        const curIdx = activePaneIdsRef.current.indexOf(pid);
+        const tgtIdx = activePaneIdsRef.current.indexOf(targetPid);
+        if (curIdx >= 0 && tgtIdx >= 0 && curIdx !== tgtIdx) {
+          onMovePane(pid, tgtIdx - curIdx);
+        }
+      }
+    };
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', cleanup, true);
+    window.addEventListener('mouseup', cleanup, true);
+    window.addEventListener('pointercancel', cleanup, true);
+    window.addEventListener('blur', cleanup);
   };
 
   return (
@@ -1603,23 +1766,41 @@ export default function Chart({
         if (!box.pid || box.height < 20) return null;
         const subCount = paneBoxes.length - 1;
         const isMax = box.height >= 260;
+        const isDragSrc = dragReorder?.srcPid === box.pid;
+        const isDropTarget = dragReorder?.targetPid === box.pid && !isDragSrc;
         return (
-          <div key={box.pid + '_' + box.idx}>
+          <div key={box.pid + '_' + relIdx}>
             <div
               className="tv-pane-resizer"
               style={{ top: Math.max(20, box.top - 4) }}
               onPointerDown={(e) => startPaneDrag(box.idx, e)}
+              onMouseDown={(e) => e.stopPropagation()}
               title={`Drag vertically to resize ${labelForPid(box.pid)} pane (${box.height}px)`}
               aria-label={`Resize ${labelForPid(box.pid)} divider`}
             >
               <span className="tv-pane-grip" />
             </div>
 
+            {isDropTarget && (
+              <div
+                className="tv-pane-drop-ring"
+                style={{ top: box.top + 1, height: Math.max(24, box.height - 2) }}
+              />
+            )}
+
             <div
-              className="tv-pane-hud"
+              className={'tv-pane-hud' + (isDragSrc ? ' dragging' : '') + (isDropTarget ? ' drop-over' : '')}
               style={{ top: box.top + 5 }}
+              onPointerDown={(e) => startHudReorderDrag(box.pid, box.idx, e)}
+              onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
+              title={subCount > 1 ? 'Drag vertically to reorder indicator pane' : undefined}
             >
+              {subCount > 1 && onMovePane && (
+                <span className="tv-pane-drag-ico" aria-hidden="true">
+                  <FiMove size={10} />
+                </span>
+              )}
               <span className="tv-pane-lbl">{labelForPid(box.pid)}</span>
               {indList[box.pid] && <span className="tv-pane-val mono">{indList[box.pid]}</span>}
 
