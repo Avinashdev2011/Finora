@@ -2,6 +2,7 @@ import { Component, useEffect } from 'react';
 import Shell from './components/Shell.jsx';
 import { useRoute, go } from './lib/router.jsx';
 import { useAuth } from './lib/auth.js';
+import { syncServerWallet } from './lib/engine.js';
 import Landing from './pages/Landing.jsx';
 import AuthPage from './pages/Auth.jsx';
 import Terms from './pages/Terms.jsx';
@@ -55,6 +56,10 @@ export default function App() {
   useEffect(() => {
     document.title = 'Fiona · Paper Trading Platform';
   }, []);
+
+  useEffect(() => {
+    if (user?.email) syncServerWallet(user.email);
+  }, [user?.email]);
 
   // Stock overview route redirects seamlessly into Trading Terminal with symbol selected
   if (parts[0] === 'stock' && parts[1]) {

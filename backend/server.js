@@ -602,7 +602,39 @@ async function phoneConfirm(req, res, body) {
 function cors(req, res) {
   const o = req.headers.origin;
   if (o && (CFG.origins.includes('*') || CFG.origins.includes(o))) { res.setHeader('access-control-allow-origin', CFG.origins.includes('*') ? '*' : o); res.setHeader('vary', 'origin'); }
-  res.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS'); res.setHeader('access-control-allow-headers', 'content-type'); res.setHeader('access-control-max-age', '600');
+  res.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS'); res.setHeader('access-control-allow-headers', 'content-type,x-admin-key'); res.setHeader('access-control-max-age', '600');
+}
+
+/* ---------- Admin-only Wallet Credits & Account Reset Store ---------- */
+const WALLET_FILE = path.join(__dirname, 'wallet_state.json');
+const ADMIN_PASSKEY = String(env.ADMIN_KEY || 'FIONA-ADMIN-2026');
+function readWalletState() {
+  try {
+    if (fs.existsSync(WALLET_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(WALLET_FILE, 'utf8') || '{}');
+      return {
+        globalResetEpoch: Number(parsed.globalResetEpoch) || 1796377000000,
+        users: parsed.users && typeof parsed.users === 'object' ? parsed.users : {},
+      };
+    }
+  } catch (e) {}
+  return { globalResetEpoch: 1796377000000, users: {} };
+}
+function writeWalletState(st) {
+  fs.writeFileSync(WALLET_FILE, JSON.stringify(st, null, 2), 'utf8');
+}
+function isAdminKeyValid(keyStr) {
+  const a = Buffer.from(String(keyStr || ''));
+  const b = Buffer.from(ADMIN_PASSKEY);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function requireAdmin(req, res, body) {
+  const provided = req.headers['x-admin-key'] || body?.adminKey || '';
+  if (!isAdminKeyValid(provided)) {
+    bad(res, 403, 'Administrator access required. Users are not permitted to add funds.');
+    return false;
+  }
+  return true;
 }
 function send(res, code, obj) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify(obj)); }
 const readBody = (req) => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', (d) => { n += d.length; if (n > 16384) { no(new Error('big')); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch (e) { no(new Error('json')); } }); req.on('error', no); });
@@ -617,6 +649,31 @@ const server = http.createServer(async (req, res) => {
   const reqPath = u.pathname;
   if (req.method === 'GET') {
     if (reqPath === '/health') return send(res, 200, { ok: true, email: CFG.emailProvider, sms: CFG.smsProvider, angel: !!env.ANGEL_API_KEY });
+    if (reqPath === '/api/user/wallet') {
+      const emailKey = normEmail(u.searchParams.get('email') || '');
+      const ws = readWalletState();
+      const userRec = emailKey && ws.users[emailKey] ? ws.users[emailKey] : null;
+      const globalCredits = ws.users.__all__?.credits || [];
+      const effReset = Math.max(ws.globalResetEpoch || 0, userRec?.resetEpoch || 0);
+      const credits = [
+        ...globalCredits.filter((c) => c.ts >= effReset),
+        ...((userRec?.credits || []).filter((c) => c.ts >= effReset)),
+      ];
+      return send(res, 200, { ok: true, resetEpoch: effReset, credits });
+    }
+    if (reqPath === '/api/admin/users') {
+      if (!requireAdmin(req, res, null)) return;
+      const usersMap = readUsers();
+      const ws = readWalletState();
+      const list = Object.values(usersMap).map((usr) => {
+        const em = normEmail(usr.email);
+        const uw = ws.users[em] || { credits: [], resetEpoch: ws.globalResetEpoch };
+        const effReset = Math.max(ws.globalResetEpoch || 0, uw.resetEpoch || 0);
+        const added = (uw.credits || []).filter((c) => c.ts >= effReset).reduce((sum, c) => sum + (Number(c.amt) || 0), 0);
+        return { ...sanitizeUser(usr), adminAdded: added, resetEpoch: effReset };
+      });
+      return send(res, 200, { ok: true, globalResetEpoch: ws.globalResetEpoch, users: list });
+    }
     if (reqPath === '/api/angel/status') {
       await angel.ensureScripTokens().catch(() => {});
       return send(res, 200, angel.getStatus(env));
@@ -746,6 +803,37 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/auth/login-phone') return await handleAuthLoginPhone(req, res, body);
     if (reqPath === '/api/auth/google') return await handleAuthGoogle(req, res, body);
     if (reqPath === '/api/phone/confirm') return await phoneConfirm(req, res, body);
+    if (reqPath === '/api/admin/auth') {
+      if (!requireAdmin(req, res, body)) return;
+      return send(res, 200, { ok: true, admin: true });
+    }
+    if (reqPath === '/api/admin/funds/add') {
+      if (!requireAdmin(req, res, body)) return;
+      const amt = Number(body?.amount);
+      if (!(amt > 0) || amt > 1e8) return bad(res, 400, 'Enter an amount between Rs 1 and Rs 10 crore.');
+      const target = body?.targetEmail === '__all__' ? '__all__' : normEmail(body?.targetEmail || '');
+      if (!target) return bad(res, 400, 'Specify a target user email or __all__.');
+      const ws = readWalletState();
+      if (!ws.users[target]) ws.users[target] = { resetEpoch: ws.globalResetEpoch, credits: [] };
+      const credit = { id: 'adm_' + crypto.randomBytes(6).toString('hex'), amt, ts: Date.now(), note: String(body?.note || 'Admin fund allocation').slice(0, 80) };
+      ws.users[target].credits.push(credit);
+      writeWalletState(ws);
+      return send(res, 200, { ok: true, credit, target });
+    }
+    if (reqPath === '/api/admin/users/reset') {
+      if (!requireAdmin(req, res, body)) return;
+      const nowEpoch = Date.now();
+      const ws = readWalletState();
+      const target = body?.targetEmail === '__all__' || !body?.targetEmail ? '__all__' : normEmail(body.targetEmail);
+      if (target === '__all__') {
+        ws.globalResetEpoch = nowEpoch;
+        ws.users = {};
+      } else {
+        ws.users[target] = { resetEpoch: nowEpoch, credits: [] };
+      }
+      writeWalletState(ws);
+      return send(res, 200, { ok: true, resetEpoch: nowEpoch, target });
+    }
     if (reqPath === '/api/angel/config') {
       try {
         const status = await angel.saveConfig(body || {}, env);

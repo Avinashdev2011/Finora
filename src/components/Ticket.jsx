@@ -65,14 +65,16 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
 
   const i = inst(currentIid);
 
-  // Keep state in sync with prop changes
+  // Keep state in sync with prop changes and format initial price cleanly
   useEffect(() => {
     const p = parseInstrumentId(id0);
-    const seg = p.seg === 'EQ' && (p.base === 'NIFTY' || p.base === 'BANKNIFTY' || p.base === 'FINNIFTY') ? 'FUT' : p.seg;
+    const isIdx = p.base === 'NIFTY' || p.base === 'BANKNIFTY' || p.base === 'FINNIFTY' || p.base === 'SENSEX';
+    const seg = p.seg === 'EQ' && isIdx ? 'FUT' : p.seg;
     setActiveSeg(seg);
     if (p.strike) setOptStrike(p.strike);
     if (p.optType) setOptType(p.optType);
-    setPrice(price0 ? String(price0) : '');
+    const numP = Number(price0);
+    setPrice(price0 && Number.isFinite(numP) && numP > 0 ? numP.toFixed(numP < 100 ? 3 : 2) : '');
     setType(type0 || 'MARKET');
     setTrig('');
     setStage('form');
@@ -83,7 +85,6 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
   if (!i) return <div className="empty">Unknown instrument ({currentIid}).</div>;
 
   const isEq = i.kind === 'EQ';
-  const isDeriv = i.kind === 'FUT' || i.kind === 'OPT' || i.kind === 'COM';
   const lotSize = i.lot || 1;
   const numLots = Math.max(1, parseInt(qty, 10) || 1);
   const units = isEq ? (parseInt(qty, 10) || 1) : numLots * lotSize;
@@ -101,12 +102,24 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
     ((type === 'SL' || type === 'SL-L') && !(+trig > 0) ? 'Enter a trigger price.' : null) ||
     ((type === 'LIMIT' || type === 'SL-L') && !(+price > 0) ? 'Enter a limit price.' : null);
 
-  // Switch Segment Helper
+  // Sync limit price cleanly whenever switching Segment, Strike, or Call/Put
+  const syncPriceForTarget = (targetIid) => {
+    const nxt = inst(targetIid);
+    if (!nxt) return;
+    const nxtP = nxt.ltp();
+    if (nxtP > 0) {
+      setPrice(nxtP.toFixed(nxtP < 100 ? 3 : 2));
+    } else {
+      setPrice('');
+    }
+  };
+
   const handleSegSwitch = (newSeg) => {
     setActiveSeg(newSeg);
-    if (newSeg === 'OPT' && !optStrike) {
-      setOptStrike(atmStrike);
-    }
+    const strk = optStrike || atmStrike;
+    if (newSeg === 'OPT' && !optStrike) setOptStrike(strk);
+    const targetIid = newSeg === 'FUT' ? `${baseSym} FUT` : newSeg === 'OPT' ? `${baseSym} ${strk} ${optType}` : baseSym;
+    syncPriceForTarget(targetIid);
   };
 
   /* ------------------ STAGE: ORDER RESULT ------------------ */
@@ -149,12 +162,12 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
           <div><span>Quantity</span><span className="mono">{units} units {!isEq && `(${numLots} lot${numLots > 1 ? 's' : ''})`}</span></div>
           <div><span>Price</span><span className="mono">{type === 'MARKET' ? `Market (~₹${fmt(p, dec)})` : `₹${fmt(p, dec)}`}</span></div>
           {type.startsWith('SL') && <div><span>Trigger Price</span><span className="mono">₹{fmt(+trig, dec)}</span></div>}
-          <div><span>Order Value</span><span className="mono">₹{inr(units * p)}</span></div>
+          <div><span>Order Value</span><span className="mono">{inr(units * p)}</span></div>
           <div>
             <span>{effectiveProduct === 'DELIVERY' && side === 'BUY' ? 'Funds Needed (100% Cash)' : 'Margin Needed'}</span>
-            <b className="mono up">₹{inr(Math.max(0, mg))}</b>
+            <b className="mono up">{inr(Math.max(0, mg))}</b>
           </div>
-          <div><span>Brokerage & Taxes (est)</span><span className="mono">₹{inr(ch)}</span></div>
+          <div><span>Brokerage &amp; Taxes (est)</span><span className="mono">{inr(ch)}</span></div>
         </div>
         <div className="row">
           <button className="btn" onClick={() => setStage('form')}>Edit</button>
@@ -187,14 +200,17 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
   return (
     <div className="tk">
       {/* 1. Header: Instrument info & Live Price */}
-      <div className="row between">
-        <div>
-          <b style={{ fontSize: 16 }}>{i.label}</b>
-          <div className="mut sm">{i.ex} · {i.name}</div>
+      <div className="tk-hdr-card">
+        <div className="tk-hdr-left">
+          <div className="tk-hdr-sym">
+            <b>{i.label}</b>
+            <span className="tk-ex-badge">{i.ex}</span>
+          </div>
+          <div className="mut sm tk-hdr-name">{i.name}</div>
         </div>
         <div className="mono right">
-          <b style={{ fontSize: 16 }}>₹{fmt(i.ltp(), dec)}</b>
-          <div className="mut sm">Bid ₹{fmt(bid(i), dec)} / Ask ₹{fmt(ask(i), dec)}</div>
+          <div className="tk-hdr-ltp">₹{fmt(i.ltp(), dec)}</div>
+          <div className="mut sm">Bid ₹{fmt(bid(i), dec)} &middot; Ask ₹{fmt(ask(i), dec)}</div>
         </div>
       </div>
 
@@ -254,14 +270,20 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
                 <button
                   type="button"
                   className={'tk-seg-btn ' + (optType === 'CE' ? 'on buy' : '')}
-                  onClick={() => setOptType('CE')}
+                  onClick={() => {
+                    setOptType('CE');
+                    syncPriceForTarget(`${baseSym} ${currentStrike} CE`);
+                  }}
                 >
                   Call (CE)
                 </button>
                 <button
                   type="button"
                   className={'tk-seg-btn ' + (optType === 'PE' ? 'on sell' : '')}
-                  onClick={() => setOptType('PE')}
+                  onClick={() => {
+                    setOptType('PE');
+                    syncPriceForTarget(`${baseSym} ${currentStrike} PE`);
+                  }}
                 >
                   Put (PE)
                 </button>
@@ -273,7 +295,11 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
               <select
                 className="input mono"
                 value={currentStrike}
-                onChange={(e) => setOptStrike(+e.target.value)}
+                onChange={(e) => {
+                  const stk = +e.target.value;
+                  setOptStrike(stk);
+                  syncPriceForTarget(`${baseSym} ${stk} ${optType}`);
+                }}
                 style={{ width: '100%', height: 34, fontSize: 13 }}
               >
                 {strikesList.map((stk) => (
@@ -355,8 +381,8 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
       />
 
       {/* 6. Quantity & Price Inputs */}
-      <div className="g2c">
-        <Field label={isEq ? 'Quantity (Shares)' : `Lots (1 lot = ${lotSize} units)`}>
+      <div className={'tk-fields' + (type.startsWith('SL') ? ' has-sl' : '')}>
+        <Field label={isEq ? 'Quantity (Shares)' : `Lots (1 lot = ${lotSize})`}>
           <input
             className="mono"
             inputMode="numeric"
@@ -377,7 +403,7 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
         </Field>
 
         {type.startsWith('SL') && (
-          <Field label="Trigger Price (₹)">
+          <Field label="Trigger (₹)">
             <input
               className="mono"
               inputMode="decimal"
@@ -391,9 +417,9 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
 
       {/* Units counter badge */}
       {!isEq && (
-        <div className="row between sm" style={{ marginTop: -4, padding: '4px 8px', background: 'var(--s2)', borderRadius: 4 }}>
-          <span className="mut">Total Contract Size:</span>
-          <b>{units} units ({numLots} lot{numLots > 1 ? 's' : ''} × {lotSize})</b>
+        <div className="tk-lot-meta">
+          <span className="mut sm">Total Contract Size</span>
+          <b className="mono sm">{units} units ({numLots} lot{numLots > 1 ? 's' : ''} &times; {lotSize})</b>
         </div>
       )}
 
@@ -401,7 +427,7 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
       <div className="sum">
         <div>
           <span>Order Value</span>
-          <span className="mono">₹{inr(units * p)}</span>
+          <span className="mono">{inr(units * p)}</span>
         </div>
         <div>
           <span>
@@ -411,15 +437,15 @@ export default function Ticket({ iid: id0, side: side0 = 'BUY', price: price0 = 
               ? 'Margin Needed (MIS 5x)'
               : 'Margin Needed (NRML)'}
           </span>
-          <b className="mono up">₹{inr(Math.max(0, mg))}</b>
+          <b className="mono up">{inr(Math.max(0, mg))}</b>
         </div>
         <div>
           <span>Available Cash</span>
-          <span className="mono">₹{inr(available())}</span>
+          <span className="mono">{inr(available())}</span>
         </div>
         <div>
-          <span>Brokerage & Taxes (est)</span>
-          <span className="mono">₹{inr(ch)}</span>
+          <span>Brokerage &amp; Taxes (est)</span>
+          <span className="mono">{inr(ch)}</span>
         </div>
       </div>
 

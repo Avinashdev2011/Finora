@@ -8,6 +8,7 @@ import { ymd, dayNum } from './util.js';
 const BASE_KEY = 'finora.react.v3';
 let KEY = BASE_KEY;
 export const START = 1000000;
+export const ACCOUNT_RESET_EPOCH = 1796377000000;
 const DEF_WL = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'ICICIBANK', 'SBIN', 'ITC'];
 
 const CONFIG_KEY = 'finora.platform_config';
@@ -35,8 +36,8 @@ export const savePlatformConfig = (cfg) => {
   } catch (e) {}
 };
 
-const fresh = () => ({
-  v: 3, name: 'Trader', start: START, cash: START, holdings: {}, positions: {}, orders: [], trades: [], gtts: [], baskets: [],
+const fresh = (epoch = ACCOUNT_RESET_EPOCH) => ({
+  v: 3, resetEpoch: epoch, appliedCredits: [], name: 'Trader', start: START, cash: START, holdings: {}, positions: {}, orders: [], trades: [], gtts: [], baskets: [],
   wls: {
     'Watchlist 1': DEF_WL.slice(),
     'Banks and ETFs': ['HDFCBANK', 'ICICIBANK', 'SBIN', 'AXISBANK', 'NIFTYBEES', 'GOLDBEES'],
@@ -44,7 +45,7 @@ const fresh = () => ({
   },
   wl: 'Watchlist 1',
   alerts: [], journal: [], eq: [], nid: 1, realized: 0, charges: 0, dayStart: null, theme: 'dark',
-  ledger: [{ ts: Date.now(), type: 'OPENING', amt: START, note: 'Opening virtual balance', bal: START }],
+  ledger: [{ ts: Date.now(), type: 'OPENING', amt: START, note: 'Opening virtual balance (Reset by Admin)', bal: START }],
   mf: { h: {}, sips: [], tx: [] }, notifs: [],
   tradingPrefs: {
     defaultProduct: 'INTRADAY',
@@ -63,6 +64,20 @@ function load() {
     const r = JSON.parse(localStorage.getItem(KEY));
     if (r && r.v === 3) {
       const f = fresh();
+      if ((Number(r.resetEpoch) || 0) < ACCOUNT_RESET_EPOCH) {
+        const clean = {
+          ...f,
+          resetEpoch: ACCOUNT_RESET_EPOCH,
+          appliedCredits: [],
+          name: r.name || f.name,
+          theme: r.theme || f.theme,
+          wls: r.wls || f.wls,
+          wl: r.wl || f.wl,
+          tradingPrefs: { ...f.tradingPrefs, ...(r.tradingPrefs || {}) },
+        };
+        try { localStorage.setItem(KEY, JSON.stringify(clean)); } catch (e) {}
+        return clean;
+      }
       return {
         ...f,
         ...r,
@@ -420,9 +435,14 @@ function checkAlerts() {
 
 /* ---------- funds ---------- */
 function ledger(type, amt, note) { S.ledger.unshift({ ts: Date.now(), type, amt, note, bal: S.cash }); if (S.ledger.length > 600) S.ledger.length = 600; }
-export function addFunds(amt) {
+export function addFunds(amt, isAdminAuthorized = false) {
+  if (isAdminAuthorized !== true) {
+    const msg = 'Access denied: Only an Administrator can add funds to user accounts.';
+    notify(msg, 'bad');
+    return { ok: false, msg };
+  }
   if (!(amt > 0) || amt > 1e8) return { ok: false, msg: 'Enter an amount between ₹1 and ₹10 crore.' };
-  S.cash += amt; S.start += amt; if (S.dayStart) S.dayStart.v += amt; ledger('DEPOSIT', amt, 'Added virtual funds'); commit(); notify('Added ₹' + amt.toLocaleString('en-IN') + ' virtual funds', 'ok'); return { ok: true };
+  S.cash += amt; S.start += amt; if (S.dayStart) S.dayStart.v += amt; ledger('DEPOSIT', amt, 'Added by Administrator'); commit(); notify('Admin added ₹' + amt.toLocaleString('en-IN') + ' to account', 'ok'); return { ok: true };
 }
 export function withdrawFunds(amt) {
   if (!(amt > 0)) return { ok: false, msg: 'Enter an amount.' };
@@ -476,10 +496,41 @@ export async function processSIPs() {
 }
 
 /* ---------- account ---------- */
-export function resetAccount(amount) {
-  const f = fresh(); const keep = { name: S.name, theme: S.theme };
-  S = { ...f, ...keep, start: amount, cash: amount, ledger: [{ ts: Date.now(), type: 'OPENING', amt: amount, note: 'Account reset', bal: amount }] };
+export function resetAccount(amount = START, epoch = Date.now()) {
+  const f = fresh(Math.max(ACCOUNT_RESET_EPOCH, Number(epoch) || Date.now()));
+  const keep = { name: S.name, theme: S.theme, wls: S.wls, wl: S.wl, tradingPrefs: S.tradingPrefs };
+  S = { ...f, ...keep, appliedCredits: [], start: amount, cash: amount, ledger: [{ ts: Date.now(), type: 'OPENING', amt: amount, note: 'Account reset to ₹10,00,000', bal: amount }] };
   S.dayStart = { d: ymd(new Date()), v: amount }; commit();
+}
+export async function syncServerWallet(email = '') {
+  try {
+    const base = typeof window !== 'undefined' && (window.location.port === '5173' || window.location.hostname === 'localhost')
+      ? ''
+      : (window.FINORA_API_URL || 'http://127.0.0.1:8787');
+    const r = await fetch(`${base}/api/user/wallet?email=${encodeURIComponent(email || '')}`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const data = await r.json();
+    if (!data || !data.ok) return;
+    if (data.resetEpoch > (S.resetEpoch || 0)) {
+      resetAccount(START, data.resetEpoch);
+    }
+    const seen = new Set(S.appliedCredits || []);
+    let changed = false;
+    (data.credits || []).forEach((c) => {
+      if (!c || !c.id || seen.has(c.id) || !(c.amt > 0)) return;
+      seen.add(c.id);
+      S.cash += Number(c.amt);
+      S.start += Number(c.amt);
+      if (S.dayStart) S.dayStart.v += Number(c.amt);
+      ledger('DEPOSIT', Number(c.amt), c.note || 'Admin fund allocation');
+      changed = true;
+    });
+    if (changed) {
+      S.appliedCredits = [...seen].slice(-200);
+      commit();
+      notify('Administrator credited funds to your account', 'ok');
+    }
+  } catch (e) {}
 }
 export const exportData = () => JSON.stringify(S);
 export function importData(txt) {

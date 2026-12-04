@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   FiUser, FiShield, FiCheckCircle, FiMail, FiPhone, FiDollarSign,
   FiSliders, FiActivity, FiRefreshCw, FiLogOut, FiArrowLeft,
-  FiDownload, FiGlobe, FiPlus, FiMinus, FiLayers, FiServer, FiSun, FiMoon, FiKey
+  FiDownload, FiGlobe, FiPlus, FiMinus, FiLayers, FiServer, FiSun, FiMoon, FiKey, FiLock
 } from 'react-icons/fi';
 import {
   useLive, getS, equity, available, blocked, dayPnl, unreal, holdMV, mfValue,
-  addFunds, withdrawFunds, resetAccount, mutate, notify, exportData, START
+  withdrawFunds, resetAccount, syncServerWallet, mutate, notify, exportData, START
 } from '../lib/engine.js';
 import { feed, angelFeed, saveAngelConfig, M } from '../lib/market.js';
 import { applyTheme } from '../components/Shell.jsx';
@@ -19,10 +19,116 @@ export default function Account() {
   const S = getS();
   const user = useAuth() || {};
   const [fundAmt, setFundAmt] = useState('100000');
+  const [adminKey, setAdminKey] = useState('');
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [adminTarget, setAdminTarget] = useState(user.email || '__all__');
+  const [adminAmt, setAdminAmt] = useState('100000');
+  const [adminBusy, setAdminBusy] = useState(false);
   const [angelOpen, setAngelOpen] = useState(false);
   const [angelForm, setAngelForm] = useState({ apiKey: '', clientCode: angelFeed.clientCode || '', mpin: '', totpKey: '' });
   const [angelSaving, setAngelSaving] = useState(false);
   const [angelMsg, setAngelMsg] = useState('');
+
+  useEffect(() => {
+    syncServerWallet(user.email || '');
+  }, [user.email]);
+
+  const loadAdminUsers = async (keyOverride = adminKey) => {
+    const r = await fetch('/api/admin/users', {
+      headers: { 'x-admin-key': keyOverride },
+      cache: 'no-store',
+    });
+    if (!r.ok) return false;
+    const j = await r.json();
+    if (j && j.ok) setAdminUsers(j.users || []);
+    return true;
+  };
+
+  const handleUnlockAdmin = async (e) => {
+    e.preventDefault();
+    if (!adminKey.trim()) {
+      notify('Enter Administrator Passkey', 'bad');
+      return;
+    }
+    setAdminBusy(true);
+    try {
+      const r = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-admin-key': adminKey.trim() },
+        body: JSON.stringify({}),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.ok) {
+        notify(j.error || 'Invalid Administrator Passkey', 'bad');
+        setAdminUnlocked(false);
+      } else {
+        setAdminUnlocked(true);
+        await loadAdminUsers(adminKey.trim());
+        notify('Administrator Desk unlocked', 'ok');
+      }
+    } catch (err) {
+      notify('Admin server unreachable', 'bad');
+    } finally {
+      setAdminBusy(false);
+    }
+  };
+
+  const handleAdminAddFunds = async (amt) => {
+    if (!adminUnlocked) return;
+    const num = Number(amt);
+    if (!(num > 0)) {
+      notify('Enter a valid amount', 'bad');
+      return;
+    }
+    setAdminBusy(true);
+    try {
+      const target = adminTarget || '__all__';
+      const r = await fetch('/api/admin/funds/add', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-admin-key': adminKey.trim() },
+        body: JSON.stringify({ targetEmail: target, amount: num, note: 'Admin fund allocation' }),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.ok) {
+        notify(j.error || 'Failed to credit funds', 'bad');
+      } else {
+        await loadAdminUsers(adminKey.trim());
+        await syncServerWallet(user.email || '');
+        notify(`Admin credited ${inr(num)} to ${target === '__all__' ? 'All Accounts' : target}`, 'ok');
+      }
+    } catch (err) {
+      notify('Could not reach admin endpoint', 'bad');
+    } finally {
+      setAdminBusy(false);
+    }
+  };
+
+  const handleAdminReset = async (target = '__all__') => {
+    if (!adminUnlocked) return;
+    setAdminBusy(true);
+    try {
+      const r = await fetch('/api/admin/users/reset', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-admin-key': adminKey.trim() },
+        body: JSON.stringify({ targetEmail: target }),
+      });
+      const j = await r.json();
+      if (r.ok && j.ok) {
+        if (target === '__all__' || !user.email || target.toLowerCase() === String(user.email).toLowerCase()) {
+          resetAccount(START, j.resetEpoch);
+        }
+        await loadAdminUsers(adminKey.trim());
+        notify(target === '__all__' ? 'All user accounts reset to ₹10,00,000' : `Reset ${target} to ₹10,00,000`, 'ok');
+      } else {
+        notify(j.error || 'Reset failed', 'bad');
+      }
+    } catch (err) {
+      notify('Could not reach admin reset endpoint', 'bad');
+    } finally {
+      setAdminBusy(false);
+    }
+  };
 
   const name = user.name || S.name || 'Trader';
   const initials = name
@@ -46,11 +152,6 @@ export default function Account() {
       st.tradingPrefs = { ...(st.tradingPrefs || {}), [key]: val };
     });
     notify('Trading preference saved', 'ok');
-  };
-
-  const handleDeposit = (amt) => {
-    const r = addFunds(Number(amt));
-    if (!r.ok) notify(r.msg, 'bad');
   };
 
   const handleWithdraw = (amt) => {
@@ -307,10 +408,16 @@ export default function Account() {
             </div>
           </div>
 
-          {/* Fund Management Controls */}
+          {/* Fund Management Controls (User Withdraw Only; Deposits Restricted to Admin) */}
           <div className="acct-fund-controls">
+            <div className="acct-admin-notice" role="status">
+              <FiLock size={14} />
+              <span>
+                <strong>Admin-Controlled Deposits:</strong> Users cannot add funds directly. Only an authorized Administrator can allocate virtual capital to user accounts.
+              </span>
+            </div>
             <div className="acct-fund-input-group">
-              <label htmlFor="acct-fund-amt">Virtual Capital Adjustment (₹)</label>
+              <label htmlFor="acct-fund-amt">Withdraw Available Virtual Funds (₹)</label>
               <div className="acct-fund-row">
                 <input
                   id="acct-fund-amt"
@@ -321,21 +428,91 @@ export default function Account() {
                   value={fundAmt}
                   onChange={(e) => setFundAmt(e.target.value)}
                 />
-                <button className="to-btn-buy sm" onClick={() => handleDeposit(fundAmt)}>
-                  <FiPlus size={13} /> Add Funds
-                </button>
                 <button className="to-btn-sell sm" onClick={() => handleWithdraw(fundAmt)}>
                   <FiMinus size={13} /> Withdraw
                 </button>
               </div>
             </div>
-            <div className="acct-quick-pills">
-              {[50000, 100000, 500000, 1000000].map((v) => (
-                <button key={v} className="to-pill-btn" onClick={() => handleDeposit(v)}>
-                  +{inr(v)}
-                </button>
-              ))}
+          </div>
+
+          {/* Administrator Capital & Account Reset Console */}
+          <div className="acct-admin-desk">
+            <div className="acct-card-hd" style={{ marginBottom: 8 }}>
+              <div className="acct-card-title">
+                <FiShield size={14} />
+                <span>Admin Capital &amp; Account Control</span>
+              </div>
+              <span className={'acct-badge-role ' + (adminUnlocked ? 'ok' : '')}>
+                {adminUnlocked ? 'Admin Verified' : 'Admin Only'}
+              </span>
             </div>
+
+            {!adminUnlocked ? (
+              <form className="acct-admin-unlock" onSubmit={handleUnlockAdmin}>
+                <input
+                  type="password"
+                  placeholder="Enter Admin Passkey"
+                  value={adminKey}
+                  onChange={(e) => setAdminKey(e.target.value)}
+                  aria-label="Admin Passkey"
+                />
+                <button type="submit" className="to-btn-outline sm" disabled={adminBusy}>
+                  <FiKey size={12} /> {adminBusy ? 'Verifying...' : 'Unlock Admin Desk'}
+                </button>
+              </form>
+            ) : (
+              <div className="acct-admin-body">
+                <div className="acct-admin-row">
+                  <select
+                    value={adminTarget}
+                    onChange={(e) => setAdminTarget(e.target.value)}
+                    aria-label="Target User Account"
+                  >
+                    <option value="__all__">All User Accounts</option>
+                    {user.email && <option value={user.email}>Current ({user.email})</option>}
+                    {adminUsers.filter((u) => u.email && u.email !== user.email).map((u) => (
+                      <option key={u.uid || u.email} value={u.email}>
+                        {u.name} ({u.email})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    className="mono"
+                    min="1"
+                    max="100000000"
+                    value={adminAmt}
+                    onChange={(e) => setAdminAmt(e.target.value)}
+                    aria-label="Admin Add Funds Amount"
+                  />
+                  <button
+                    type="button"
+                    className="to-btn-buy sm"
+                    disabled={adminBusy}
+                    onClick={() => handleAdminAddFunds(adminAmt)}
+                  >
+                    <FiPlus size={13} /> Admin Add Funds
+                  </button>
+                </div>
+
+                <div className="acct-quick-pills">
+                  {[50000, 100000, 500000].map((v) => (
+                    <button key={v} type="button" className="to-pill-btn" disabled={adminBusy} onClick={() => handleAdminAddFunds(v)}>
+                      +{inr(v)}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="to-btn-danger sm"
+                    disabled={adminBusy}
+                    onClick={() => handleAdminReset('__all__')}
+                    aria-label="Admin Reset All User Accounts"
+                  >
+                    <FiRefreshCw size={12} /> Reset All User Accounts
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
