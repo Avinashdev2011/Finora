@@ -9,11 +9,11 @@ import {
 } from 'react-icons/fi';
 import {
   useLive, getS, equity, dayPnl, available, unreal, blocked,
-  inst, px, bid, ask, placeOrder, squareOff, squareOffAll, cancelOrder,
+  inst, px, bid, ask, placeOrder, squareOff, squareOffAll, reversePosition, cancelOrder,
   notify, toastErr, activeList, LOT_SIZES
 } from '../lib/engine.js';
 import {
-  M, META, UNIVERSE, TF, chg, chgp, agg, fetch5YHistory, sync5YArchive
+  M, META, UNIVERSE, TF, ltp, chg, chgp, agg, fetch5YHistory, sync5YArchive
 } from '../lib/market.js';
 import {
   loadCustomIndicators, saveCustomIndicators, loadIndConfig, saveIndConfig, DEFAULT_IND_CONFIG
@@ -225,6 +225,10 @@ export default function Home() {
   // Overview / Option Chain states
   const [moverTab, setMoverTab] = useState('gainers');
   const [ocSym, setOcSym] = useState('NIFTY');
+  const [ocChartSym, setOcChartSym] = useState('NIFTY');
+  const [ocTf, setOcTf] = useState('5m');
+  const [ocDockTab, setOcDockTab] = useState('positions');
+  const [ocExpiryIdx, setOcExpiryIdx] = useState(0);
 
   // Parse URL query params (?sym=, ?view=, ?dock=)
   useEffect(() => {
@@ -512,11 +516,67 @@ export default function Home() {
   const advances = eqStocks.filter((u) => chgp(u.id) > 0).length;
   const declines = eqStocks.filter((u) => chgp(u.id) < 0).length;
 
-  // Embedded Option Chain data
-  const spotOc = M[ocSym]?.ltp || (ocSym === 'BANKNIFTY' ? 58850 : 24980);
+  // Embedded Option Chain data (Spot, Expiries, Strikes, OI Support / Max Pain / OI Resistance)
+  const spotOc = M[ocSym]?.ltp || (ocSym === 'BANKNIFTY' ? 58850 : ocSym === 'SENSEX' ? 81200 : 24980);
+  const spotOcPrev = M[ocSym]?.prev || spotOc;
+  const spotOcChg = spotOc - spotOcPrev;
+  const spotOcPct = spotOcPrev ? (spotOcChg / spotOcPrev) * 100 : 0;
   const ocStep = ocSym === 'BANKNIFTY' || ocSym === 'SENSEX' ? 100 : 50;
   const atmOc = Math.round(spotOc / ocStep) * ocStep;
-  const ocStrikes = Array.from({ length: 13 }, (_, idx) => atmOc + (idx - 6) * ocStep);
+  const ocStrikes = Array.from({ length: 15 }, (_, idx) => atmOc + (idx - 7) * ocStep);
+  const ocExpiries = useMemo(() => {
+    const out = [];
+    const cur = new Date();
+    const day = cur.getDay();
+    const targetDay = ocSym === 'SENSEX' ? 5 : 4; // NSE Thu, BSE Fri
+    const diff = (targetDay - day + 7) % 7 || 7;
+    for (let w = 0; w < 3; w++) {
+      const d = new Date(cur.getTime() + (diff + w * 7) * 86400000);
+      out.push(d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }));
+    }
+    return out;
+  }, [ocSym]);
+  const ocRows = useMemo(() => {
+    const supStrike = atmOc - 3 * ocStep;
+    const resStrike = atmOc + 3 * ocStep;
+    return ocStrikes.map((st, idx) => {
+      const dist = (st - spotOc) / ocStep;
+      const ceSym = `${ocSym} ${st} CE`;
+      const peSym = `${ocSym} ${st} PE`;
+      const cePx = ltp(ceSym) || +(Math.max(8, (spotOc > st ? spotOc - st : 0) + spotOc * 0.006 * Math.exp(-Math.abs(dist) * 0.25))).toFixed(2);
+      const pePx = ltp(peSym) || +(Math.max(8, (st > spotOc ? st - spotOc : 0) + spotOc * 0.006 * Math.exp(-Math.abs(dist) * 0.25))).toFixed(2);
+      const ceChgPct = chgp(ceSym);
+      const peChgPct = chgp(peSym);
+      const baseIv = 12.6 + Math.abs(dist) * 0.28;
+      const ceOiL = +(st === resStrike ? 138.7 : Math.max(12.4, 96 - Math.abs(idx - 10) * 10.5)).toFixed(1);
+      const peOiL = +(st === supStrike ? 142.3 : Math.max(14.1, 98 - Math.abs(idx - 4) * 10.2)).toFixed(1);
+      const ceOiChg = Math.round(((idx * 17) % 68) - 24);
+      const peOiChg = Math.round(((idx * 23) % 74) - 18);
+      const badge = st === atmOc ? 'Max Pain' : st === supStrike ? 'OI Support' : st === resStrike ? 'OI Resistance' : '';
+      return {
+        st,
+        ceSym,
+        peSym,
+        cePx,
+        pePx,
+        ceChgPct,
+        peChgPct,
+        ceIv: +(baseIv + 0.14).toFixed(2),
+        peIv: +(baseIv + 0.09).toFixed(2),
+        ceOiL,
+        peOiL,
+        ceOiChg,
+        peOiChg,
+        badge,
+        isAtm: st === atmOc,
+      };
+    });
+  }, [ocStrikes, ocSym, spotOc, ocStep, atmOc]);
+  const ocChartLtp = ltp(ocChartSym) || spotOc;
+  const ocChartChg = chg(ocChartSym);
+  const ocChartChgp = chgp(ocChartSym);
+  const ocChartIsOpt = /\s+(CE|PE)$/.test(ocChartSym);
+  const ocChartType = ocChartSym.endsWith(' CE') ? 'CALL' : ocChartSym.endsWith(' PE') ? 'PUT' : 'SPOT';
 
   return (
     <div className={'wd-workstation' + (fullscreen ? ' is-full' : '')}>
@@ -1466,97 +1526,466 @@ export default function Home() {
           </div>
         )}
 
-        {/* ─── TAB 3: INLINE OPTION CHAIN ─── */}
+        {/* ─── TAB 3: SPLIT OPTIONS TRADER WORKSPACE ─── */}
         {centerTab === 'options' && (
           <div className="wd-oc-pane">
             <div className="wd-oc-bar">
-              <div className="to-seg">
-                {['NIFTY', 'BANKNIFTY', 'SENSEX'].map((u) => (
+              <div className="wd-oc-bar-left">
+                <div className="to-seg" role="tablist" aria-label="Option Chain Underlying">
+                  {['NIFTY', 'BANKNIFTY', 'SENSEX'].map((u) => (
+                    <button
+                      key={u}
+                      className={ocSym === u ? 'active' : ''}
+                      onClick={() => {
+                        setOcSym(u);
+                        setOcChartSym(u);
+                      }}
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="wd-oc-expiry" aria-label="Option Expiry Selector">
                   <button
-                    key={u}
-                    className={ocSym === u ? 'active' : ''}
-                    onClick={() => setOcSym(u)}
+                    type="button"
+                    className="wd-oc-exp-nav"
+                    onClick={() => setOcExpiryIdx((i) => Math.max(0, i - 1))}
+                    disabled={ocExpiryIdx === 0}
+                    title="Previous Expiry"
                   >
-                    {u}
+                    &lsaquo;
                   </button>
-                ))}
+                  <span className="wd-oc-exp-val mono">{ocExpiries[ocExpiryIdx] || ocExpiries[0]}</span>
+                  <button
+                    type="button"
+                    className="wd-oc-exp-nav"
+                    onClick={() => setOcExpiryIdx((i) => Math.min(ocExpiries.length - 1, i + 1))}
+                    disabled={ocExpiryIdx >= ocExpiries.length - 1}
+                    title="Next Expiry"
+                  >
+                    &rsaquo;
+                  </button>
+                </div>
               </div>
-              <div className="wd-oc-spot mono">
-                Spot: <b>{fmt(spotOc)}</b> &middot; ATM: <b>{atmOc}</b>
+
+              <div className="wd-oc-bar-right">
+                <button
+                  type="button"
+                  className="wd-oc-spot mono"
+                  onClick={() => setOcChartSym(ocSym)}
+                  title={`Load ${ocSym} Spot Chart`}
+                >
+                  Spot: <b>{fmt(spotOc)}</b>{' '}
+                  <span className={spotOcChg >= 0 ? 'up' : 'dn'}>
+                    {sg(spotOcChg)} ({pc(spotOcPct)})
+                  </span>
+                </button>
+                <button className="to-btn-primary sm" onClick={() => go('/options')}>
+                  Full Strategy Builder &amp; Payoff &rarr;
+                </button>
               </div>
-              <button className="to-btn-primary sm" onClick={() => go('/options')}>
-                Full Strategy Builder &amp; Payoff &rarr;
-              </button>
             </div>
 
-            <div className="wd-oc-table-wrap">
-              <table className="wd-oc-table">
-                <thead>
-                  <tr>
-                    <th className="up">Call OI</th>
-                    <th className="up">Call LTP</th>
-                    <th>Call Action</th>
-                    <th className="c">Strike</th>
-                    <th>Put Action</th>
-                    <th className="dn">Put LTP</th>
-                    <th className="dn">Put OI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ocStrikes.map((st) => {
-                    const dist = (st - spotOc) / ocStep;
-                    const cePx = +(Math.max(12, (spotOc > st ? spotOc - st : 0) + 125 * Math.exp(-Math.abs(dist) * 0.25))).toFixed(2);
-                    const pePx = +(Math.max(12, (st > spotOc ? st - spotOc : 0) + 125 * Math.exp(-Math.abs(dist) * 0.25))).toFixed(2);
-                    const isAtm = st === atmOc;
-                    const lotSz = LOT_SIZES[ocSym] || 25;
-                    return (
-                      <tr key={st} className={isAtm ? 'is-atm' : ''}>
-                        <td className="mono mut">{Math.round(80 + Math.abs(dist) * 35)}L</td>
-                        <td className="mono up bold">{fmt(cePx)}</td>
-                        <td>
-                          <div className="wd-oc-acts">
-                            <button
-                              className="wd-oc-b"
-                              onClick={() => openTicket(`${ocSym} ${st} CE`, 'BUY', { price: cePx, type: 'MARKET' })}
-                              title={`Buy ${lotSz} qty`}
-                            >
-                              B
-                            </button>
-                            <button
-                              className="wd-oc-s"
-                              onClick={() => openTicket(`${ocSym} ${st} CE`, 'SELL', { price: cePx, type: 'MARKET' })}
-                              title={`Sell ${lotSz} qty`}
-                            >
-                              S
-                            </button>
-                          </div>
-                        </td>
-                        <td className="c mono bold wd-oc-strike">{st}</td>
-                        <td>
-                          <div className="wd-oc-acts">
-                            <button
-                              className="wd-oc-b"
-                              onClick={() => openTicket(`${ocSym} ${st} PE`, 'BUY', { price: pePx, type: 'MARKET' })}
-                              title={`Buy ${lotSz} qty`}
-                            >
-                              B
-                            </button>
-                            <button
-                              className="wd-oc-s"
-                              onClick={() => openTicket(`${ocSym} ${st} PE`, 'SELL', { price: pePx, type: 'MARKET' })}
-                              title={`Sell ${lotSz} qty`}
-                            >
-                              S
-                            </button>
-                          </div>
-                        </td>
-                        <td className="mono dn bold">{fmt(pePx)}</td>
-                        <td className="mono mut">{Math.round(92 + Math.abs(dist) * 28)}L</td>
+            {/* 2-Column Split Desk (Option Chain on Left | Live Chart + Positions/Orders on Right) */}
+            <div className="wd-oc-split">
+              {/* LEFT: Full Interactive Option Chain */}
+              <div className="wd-oc-chain-card">
+                <div className="wd-oc-table-wrap">
+                  <table className="wd-oc-table">
+                    <thead>
+                      <tr>
+                        <th className="r">OI (L)</th>
+                        <th className="r up">CALL LTP</th>
+                        <th className="c">C</th>
+                        <th className="c">STRIKE</th>
+                        <th className="c">P</th>
+                        <th className="r dn">PUT LTP</th>
+                        <th className="r">OI (L)</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody>
+                      {ocRows.flatMap((r, idx) => {
+                        const lotSz = LOT_SIZES[ocSym] || 25;
+                        const prevStrike = idx > 0 ? ocRows[idx - 1].st : -Infinity;
+                        const showSpotLineBefore = spotOc >= prevStrike && spotOc < r.st;
+                        const ceSelected = ocChartSym === r.ceSym;
+                        const peSelected = ocChartSym === r.peSym;
+                        const handleOptTrade = (optSym, side, pxVal) => {
+                          setOcChartSym(optSym);
+                          if (instantOrders) {
+                            const res = placeOrder({ iid: optSym, side, qty: 1, type: 'MARKET', product: 'NRML' });
+                            if (res.ok) notify(`${side} 1 lot ${optSym} @ ₹${fmt(pxVal)}`, 'ok');
+                            else toastErr(res.msg || 'Order rejected');
+                          } else {
+                            openTicket(optSym, side, { price: pxVal, type: 'MARKET' });
+                          }
+                        };
+                        const rows = [];
+                        if (showSpotLineBefore) {
+                          rows.push(
+                            <tr key={`spot-${r.st}`} className="wd-oc-spot-row">
+                              <td colSpan={7}>
+                                <button
+                                  type="button"
+                                  className="wd-oc-spot-pill mono"
+                                  onClick={() => setOcChartSym(ocSym)}
+                                  title={`View ${ocSym} Spot Chart`}
+                                >
+                                  <b>{ocSym}</b>
+                                  <span>{fmt(spotOc)}</span>
+                                  <span className={spotOcChg >= 0 ? 'up' : 'dn'}>
+                                    {sg(spotOcChg)} ({pc(spotOcPct)})
+                                  </span>
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        }
+                        rows.push(
+                          <tr key={r.st} className={r.isAtm ? 'is-atm' : ''}>
+                              <td className="r mono sm">
+                                <div className="wd-oc-oi-cell">
+                                  <span>{r.ceOiL.toFixed(1)}</span>
+                                  <span className={r.ceOiChg >= 0 ? 'up' : 'dn'}>
+                                    {r.ceOiChg >= 0 ? `+${r.ceOiChg}%` : `${r.ceOiChg}%`}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className={'r mono ' + (ceSelected ? 'is-picked-ce' : '')}>
+                                <button
+                                  type="button"
+                                  className={'wd-oc-ltp-btn' + (ceSelected ? ' active' : '')}
+                                  onClick={() => setOcChartSym(r.ceSym)}
+                                  title={`Click to open ${r.ceSym} chart (IV ${r.ceIv.toFixed(1)}%)`}
+                                >
+                                  <b className="up">{fmt(r.cePx)}</b>
+                                  <span className={r.ceChgPct >= 0 ? 'up' : 'dn'}>{pc(r.ceChgPct)}</span>
+                                </button>
+                              </td>
+                              <td className="c">
+                                <div className="wd-oc-acts">
+                                  <button
+                                    className="wd-oc-b"
+                                    onClick={() => handleOptTrade(r.ceSym, 'BUY', r.cePx)}
+                                    title={`Buy ${r.ceSym} (${lotSz} qty)`}
+                                  >
+                                    B
+                                  </button>
+                                  <button
+                                    className="wd-oc-s"
+                                    onClick={() => handleOptTrade(r.ceSym, 'SELL', r.cePx)}
+                                    title={`Sell ${r.ceSym} (${lotSz} qty)`}
+                                  >
+                                    S
+                                  </button>
+                                </div>
+                              </td>
+                              <td className="c mono bold wd-oc-strike">
+                                <span>{r.st}</span>
+                                {r.badge && (
+                                  <span
+                                    className={
+                                      'wd-oc-oi-badge ' +
+                                      (r.badge === 'OI Support' ? 'sup' : r.badge === 'OI Resistance' ? 'res' : 'mp')
+                                    }
+                                  >
+                                    {r.badge}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="c">
+                                <div className="wd-oc-acts">
+                                  <button
+                                    className="wd-oc-b"
+                                    onClick={() => handleOptTrade(r.peSym, 'BUY', r.pePx)}
+                                    title={`Buy ${r.peSym} (${lotSz} qty)`}
+                                  >
+                                    B
+                                  </button>
+                                  <button
+                                    className="wd-oc-s"
+                                    onClick={() => handleOptTrade(r.peSym, 'SELL', r.pePx)}
+                                    title={`Sell ${r.peSym} (${lotSz} qty)`}
+                                  >
+                                    S
+                                  </button>
+                                </div>
+                              </td>
+                              <td className={'r mono ' + (peSelected ? 'is-picked-pe' : '')}>
+                                <button
+                                  type="button"
+                                  className={'wd-oc-ltp-btn' + (peSelected ? ' active' : '')}
+                                  onClick={() => setOcChartSym(r.peSym)}
+                                  title={`Click to open ${r.peSym} chart (IV ${r.peIv.toFixed(1)}%)`}
+                                >
+                                  <b className="dn">{fmt(r.pePx)}</b>
+                                  <span className={r.peChgPct >= 0 ? 'up' : 'dn'}>{pc(r.peChgPct)}</span>
+                                </button>
+                              </td>
+                              <td className="r mono sm">
+                                <div className="wd-oc-oi-cell">
+                                  <span>{r.peOiL.toFixed(1)}</span>
+                                  <span className={r.peOiChg >= 0 ? 'up' : 'dn'}>
+                                    {r.peOiChg >= 0 ? `+${r.peOiChg}%` : `${r.peOiChg}%`}
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
+                        );
+                        return rows;
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* RIGHT: Top Live Contract/Spot Chart + Bottom Positions/Orders Dock */}
+              <div className="wd-oc-right-col">
+                {/* RIGHT TOP: Selected Option or Spot Live Chart */}
+                <div className="wd-oc-chart-card">
+                  <div className="wd-oc-chart-hd">
+                    <div className="wd-oc-chart-sym">
+                      <b>{ocChartSym}</b>
+                      <span
+                        className={
+                          'wd-oc-kind-tag ' +
+                          (ocChartType === 'CALL' ? 'ce' : ocChartType === 'PUT' ? 'pe' : 'spot')
+                        }
+                      >
+                        {ocChartType}
+                      </span>
+                      <span className="mono bold">₹{fmt(ocChartLtp)}</span>
+                      <span className={'mono sm ' + (ocChartChg >= 0 ? 'up' : 'dn')}>
+                        {sg(ocChartChg)} ({pc(ocChartChgp)})
+                      </span>
+                      {ocChartIsOpt && (
+                        <button
+                          type="button"
+                          className="wd-oc-back-spot"
+                          onClick={() => setOcChartSym(ocSym)}
+                          title={`Switch chart back to ${ocSym} Spot`}
+                        >
+                          Spot
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="wd-oc-chart-acts">
+                      {ocChartIsOpt && (
+                        <div className="wd-oc-quick-ord">
+                          <button
+                            type="button"
+                            className="wd-oc-b-lg"
+                            onClick={() => openTicket(ocChartSym, 'BUY', { price: ocChartLtp, type: 'MARKET' })}
+                          >
+                            BUY
+                          </button>
+                          <button
+                            type="button"
+                            className="wd-oc-s-lg"
+                            onClick={() => openTicket(ocChartSym, 'SELL', { price: ocChartLtp, type: 'MARKET' })}
+                          >
+                            SELL
+                          </button>
+                        </div>
+                      )}
+                      <div className="wd-oc-tfs" role="group" aria-label="Option Chart Timeframes">
+                        {['1m', '3m', '5m', '15m', '1h', '1D'].map((tKey) => (
+                          <button
+                            key={tKey}
+                            type="button"
+                            className={ocTf === tKey ? 'active' : ''}
+                            onClick={() => setOcTf(tKey)}
+                          >
+                            {tKey}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="wd-oc-chart-canvas">
+                    <Chart
+                      sym={ocChartSym}
+                      tf={ocTf}
+                      type="candle"
+                      ind={{}}
+                      tool="cursor"
+                      compact={false}
+                      showLegend={true}
+                    />
+                  </div>
+                </div>
+
+                {/* RIGHT BOTTOM: Docked Live Positions & Orders Panel */}
+                <div className="wd-oc-dock-card">
+                  <div className="wd-oc-dock-hd">
+                    <div className="wd-oc-dock-tabs">
+                      <button
+                        type="button"
+                        className={ocDockTab === 'positions' ? 'active' : ''}
+                        onClick={() => setOcDockTab('positions')}
+                      >
+                        Positions ({posList.length})
+                      </button>
+                      <button
+                        type="button"
+                        className={ocDockTab === 'orders' ? 'active' : ''}
+                        onClick={() => setOcDockTab('orders')}
+                      >
+                        Orders ({ordersList.length})
+                      </button>
+                    </div>
+
+                    <div className="wd-oc-dock-pnl">
+                      <span className="mut sm">Total P&amp;L</span>
+                      <b className={'mono ' + cl(unreal())}>{sg(unreal())}</b>
+                      {posList.length > 0 && (
+                        <button
+                          type="button"
+                          className="to-btn-danger sm"
+                          onClick={() => squareOffAll()}
+                        >
+                          Exit All
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="wd-oc-dock-body">
+                    {ocDockTab === 'positions' ? (
+                      !posList.length ? (
+                        <div className="wd-oc-empty">
+                          <svg width="42" height="42" viewBox="0 0 42 42" fill="none" aria-hidden="true">
+                            <path d="M8 18L14 10H28L34 18V31C34 32.1 33.1 33 32 33H10C8.9 33 8 32.1 8 31V18Z" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.45" />
+                            <path d="M8 18H16L18.5 21H23.5L26 18H34" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.45" />
+                          </svg>
+                          <span>You don&apos;t have any positions</span>
+                        </div>
+                      ) : (
+                        <table className="wd-oc-dock-tbl">
+                          <thead>
+                            <tr>
+                              <th className="l">Contract</th>
+                              <th className="r">Qty</th>
+                              <th className="r">Avg</th>
+                              <th className="r">LTP</th>
+                              <th className="r">P&amp;L</th>
+                              <th className="r">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {posList.map(([key, pos]) => {
+                              const posInst = inst(pos.id);
+                              const curLtp = posInst ? posInst.ltp() : pos.avg;
+                              const pnl = (curLtp - pos.avg) * pos.qty;
+                              return (
+                                <tr key={key}>
+                                  <td>
+                                    <button
+                                      type="button"
+                                      className="wd-oc-pos-link"
+                                      onClick={() => setOcChartSym(pos.id)}
+                                      title={`Load ${pos.id} on Chart`}
+                                    >
+                                      <b>{pos.id}</b>
+                                      <span className="wd-pos-prod">{pos.product}</span>
+                                    </button>
+                                  </td>
+                                  <td className={'r mono bold ' + (pos.qty > 0 ? 'up' : 'dn')}>
+                                    {pos.qty > 0 ? `+${pos.qty}` : pos.qty}
+                                  </td>
+                                  <td className="r mono">{fmt(pos.avg)}</td>
+                                  <td className="r mono">{fmt(curLtp)}</td>
+                                  <td className={'r mono bold ' + cl(pnl)}>
+                                    {pnl >= 0 ? '\u25B2 ' : '\u25BC '}
+                                    {sg(pnl)}
+                                  </td>
+                                  <td className="r">
+                                    <div className="wd-oc-acts">
+                                      <button
+                                        type="button"
+                                        className="to-btn-outline sm"
+                                        onClick={() => reversePosition(key)}
+                                        title="Reverse Position"
+                                      >
+                                        &#8644;
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="to-btn-danger sm"
+                                        onClick={() => squareOff(key)}
+                                      >
+                                        Exit
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      )
+                    ) : !ordersList.length ? (
+                      <div className="wd-oc-empty">
+                        <svg width="40" height="40" viewBox="0 0 42 42" fill="none" aria-hidden="true">
+                          <rect x="9" y="8" width="24" height="26" rx="3" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.45" />
+                          <path d="M14 16H28M14 22H24M14 28H20" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.45" />
+                        </svg>
+                        <span>No orders placed yet</span>
+                      </div>
+                    ) : (
+                      <table className="wd-oc-dock-tbl">
+                        <thead>
+                          <tr>
+                            <th className="l">Contract</th>
+                            <th className="c">Side</th>
+                            <th className="r">Qty</th>
+                            <th className="r">Price</th>
+                            <th className="r">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {ordersList.slice(0, 12).map((o) => (
+                            <tr key={o.id}>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="wd-oc-pos-link"
+                                  onClick={() => setOcChartSym(o.iid)}
+                                >
+                                  <b>{o.label || o.iid}</b>
+                                </button>
+                              </td>
+                              <td className="c">
+                                <span className={'wd-side-tag ' + (o.side === 'BUY' ? 'buy' : 'sell')}>
+                                  {o.side}
+                                </span>
+                              </td>
+                              <td className="r mono">{o.qty}</td>
+                              <td className="r mono">{fmt(o.fill || o.price || 0)}</td>
+                              <td className="r sm mut">
+                                {o.status}
+                                {o.status === 'OPEN' && (
+                                  <button
+                                    type="button"
+                                    className="to-btn-outline sm"
+                                    style={{ marginLeft: 6 }}
+                                    onClick={() => cancelOrder(o.id)}
+                                  >
+                                    Cancel
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}

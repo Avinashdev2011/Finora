@@ -27,10 +27,10 @@ const CHART_INTERACTION_OFF = {
 import {
   M, META, agg, TF, ema, sma, rsi, macd, boll, heikinAshi, vwap, supertrend, atr, stoch,
   wma, hma, keltner, donchian, psar, ichimoku, pivots, adx, cci, willr, mfi, roc, mom, obv,
-  chg, chgp, focusSymbol, seriesState
+  ltp, chg, chgp, focusSymbol, seriesState
 } from '../lib/market.js';
 import { evaluateCustomFormula, DEFAULT_IND_CONFIG } from '../lib/customInd.js';
-import { subscribe, getS, inst, mutate, notify } from '../lib/engine.js';
+import { subscribe, getS, inst, mutate, notify, squareOff, reversePosition } from '../lib/engine.js';
 import { fmt, pc, sg } from '../lib/util.js';
 import { openTicket, openGTT } from '../lib/ui.js';
 import { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from './IndicatorsModal.jsx';
@@ -374,6 +374,9 @@ export default function Chart({
   const savedRangeRef = useRef({ key: '', range: null });
   const liveHeightsRef = useRef(null);
   const lastBoxStrRef = useRef('');
+  const mainPaneHRef = useRef(0);
+  const lastPosSigRef = useRef('');
+  const updatePosBoxesRef = useRef(null);
 
   const propsRef = useRef({
     sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues,
@@ -394,6 +397,7 @@ export default function Chart({
   const [indList, setIndList] = useState({});
   const [paneBoxes, setPaneBoxes] = useState([]);
   const [dragReorder, setDragReorder] = useState(null);
+  const [livePosBoxes, setLivePosBoxes] = useState([]);
   const [chartTheme, setChartTheme] = useState(() => (
     typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
   ));
@@ -466,7 +470,8 @@ export default function Chart({
     const curSym = propsRef.current.sym;
     const bars = barsRef.current;
     const tfSec = TF[propsRef.current.tf] || 5;
-    const curLtp = M[curSym]?.ltp || bars[bars.length - 1]?.close || 0;
+    const curLtp = ltp(curSym) || M[curSym]?.ltp || bars[bars.length - 1]?.close || 0;
+    const mainPaneH = Math.max(80, mainPaneHRef.current || H);
     const env = {
       toX: (t) => timeToContinuousX(ts, bars, t, tfSec),
       toY: (p) => series.priceToCoordinate(p),
@@ -477,6 +482,67 @@ export default function Chart({
       isDark: chartTheme !== 'light' && (getS().theme || 'dark') !== 'light',
       fmtFn: fmt,
     };
+
+    // Live Open Position(s) Up/Down Visual Band & Entry Guide
+    if (!propsRef.current.overrideBars && curLtp > 0) {
+      const livePositions = Object.entries(getS().positions || {}).filter(
+        ([k, p]) => k.startsWith(curSym + '|') && p && p.qty !== 0
+      );
+      if (livePositions.length) {
+        const yLtp = series.priceToCoordinate(curLtp);
+        livePositions.forEach(([, pos]) => {
+          const yEntry = series.priceToCoordinate(pos.avg);
+          const isLong = pos.qty > 0;
+          const pnl = (curLtp - pos.avg) * pos.qty;
+          const inProfit = pnl >= 0;
+          const bandRgb = inProfit ? '8, 153, 129' : '242, 54, 69';
+          if (yEntry != null && yLtp != null) {
+            const clippedTop = Math.max(0, Math.min(yEntry, yLtp));
+            const clippedBot = Math.min(mainPaneH, Math.max(yEntry, yLtp));
+            if (clippedBot > clippedTop) {
+              g.save();
+              const grad = g.createLinearGradient(0, yEntry, 0, yLtp);
+              grad.addColorStop(0, `rgba(${bandRgb}, 0.04)`);
+              grad.addColorStop(1, `rgba(${bandRgb}, 0.16)`);
+              g.fillStyle = grad;
+              g.fillRect(0, clippedTop, W, clippedBot - clippedTop);
+              g.restore();
+            }
+            // Vertical Up/Down Movement Rail near price scale
+            const barX = Math.max(12, W - 76);
+            const yEClamp = Math.max(4, Math.min(mainPaneH - 4, yEntry));
+            const yLClamp = Math.max(4, Math.min(mainPaneH - 4, yLtp));
+            g.save();
+            g.strokeStyle = inProfit ? '#089981' : '#F23645';
+            g.lineWidth = 2.5;
+            g.beginPath();
+            g.moveTo(barX, yEClamp);
+            g.lineTo(barX, yLClamp);
+            g.stroke();
+            g.fillStyle = inProfit ? '#089981' : '#F23645';
+            g.beginPath();
+            g.arc(barX, yLClamp, 3.8, 0, Math.PI * 2);
+            g.fill();
+            g.fillStyle = isLong ? '#089981' : '#F23645';
+            g.beginPath();
+            g.arc(barX, yEClamp, 3, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
+          }
+          if (yEntry != null && yEntry >= 2 && yEntry <= mainPaneH - 2) {
+            g.save();
+            g.strokeStyle = isLong ? 'rgba(8, 153, 129, 0.85)' : 'rgba(242, 54, 69, 0.85)';
+            g.lineWidth = 1.25;
+            g.setLineDash([5, 4]);
+            g.beginPath();
+            g.moveTo(0, yEntry);
+            g.lineTo(W, yEntry);
+            g.stroke();
+            g.restore();
+          }
+        });
+      }
+    }
 
     if (!drawPrefs.hidden) {
       const items = DRAW.get(curSym) || [];
@@ -526,6 +592,67 @@ export default function Chart({
     }
   };
 
+  // Update live floating position tags anchored to entry Y & moving with LTP
+  const updateLivePosBoxes = () => {
+    const series = mainSeriesRef.current;
+    const host = hostRef.current;
+    const curSym = propsRef.current.sym;
+    if (!series || !host || propsRef.current.overrideBars) {
+      if (lastPosSigRef.current !== '') {
+        lastPosSigRef.current = '';
+        setLivePosBoxes([]);
+      }
+      return;
+    }
+    const S = getS();
+    const entries = Object.entries(S.positions || {}).filter(
+      ([k, p]) => k.startsWith(curSym + '|') && p && p.qty !== 0
+    );
+    if (!entries.length) {
+      if (lastPosSigRef.current !== '') {
+        lastPosSigRef.current = '';
+        setLivePosBoxes([]);
+      }
+      return;
+    }
+    const curLtp = ltp(curSym) || barsRef.current[barsRef.current.length - 1]?.close || 0;
+    const mainH = Math.max(120, mainPaneHRef.current || host.clientHeight || 300);
+    const boxes = entries.map(([posKey, pos], idx) => {
+      const isLong = pos.qty > 0;
+      const refPx = curLtp > 0 ? curLtp : pos.avg;
+      const pnl = (refPx - pos.avg) * pos.qty;
+      const pctMove = pos.avg ? (((refPx - pos.avg) / pos.avg) * 100 * (isLong ? 1 : -1)) : 0;
+      const rawY = series.priceToCoordinate(pos.avg);
+      const yLtp = curLtp > 0 ? series.priceToCoordinate(curLtp) : null;
+      const offscreenDir = rawY == null
+        ? (refPx > pos.avg ? 'down' : 'up')
+        : (rawY < 28 ? 'up' : rawY > mainH - 26 ? 'down' : null);
+      const baseY = rawY != null ? rawY : (refPx > pos.avg ? mainH - 34 : 44);
+      const clampedTop = Math.max(40, Math.min(mainH - 34, Math.round(baseY - 14) + idx * 28));
+      return {
+        key: posKey,
+        product: pos.product,
+        qty: pos.qty,
+        avg: pos.avg,
+        ltp: refPx,
+        pnl,
+        pctMove,
+        isLong,
+        inProfit: pnl >= 0,
+        dirUp: refPx >= pos.avg,
+        top: clampedTop,
+        offscreenDir,
+        yLtp: yLtp != null ? Math.max(40, Math.min(mainH - 28, Math.round(yLtp - 12))) : null,
+      };
+    });
+    const sig = JSON.stringify(boxes.map((b) => [b.key, b.qty, b.avg, b.pnl.toFixed(2), b.top, b.yLtp, b.offscreenDir]));
+    if (sig !== lastPosSigRef.current) {
+      lastPosSigRef.current = sig;
+      setLivePosBoxes(boxes);
+    }
+  };
+  updatePosBoxesRef.current = updateLivePosBoxes;
+
   // Update position & open order price lines on the Y-axis
   const syncPriceLines = () => {
     const series = mainSeriesRef.current;
@@ -537,21 +664,21 @@ export default function Chart({
 
     const curSym = propsRef.current.sym;
     const S = getS();
-    const posKey = Object.keys(S.positions || {}).find((k) => k.startsWith(curSym + ':'));
-    const pos = posKey ? S.positions[posKey] : null;
-    if (pos && pos.qty !== 0) {
-      const isLong = pos.qty > 0;
-      const pnl = ((M[curSym]?.ltp || pos.avg) - pos.avg) * pos.qty;
-      const pl = series.createPriceLine({
-        price: pos.avg,
-        color: isLong ? '#089981' : '#F23645',
-        lineWidth: 1,
-        lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: `POS ${isLong ? '+' : ''}${pos.qty} (${sg(pnl)})`,
+    const curLtp = ltp(curSym) || 0;
+    Object.entries(S.positions || {})
+      .filter(([k, p]) => k.startsWith(curSym + '|') && p && p.qty !== 0)
+      .forEach(([, pos]) => {
+        const isLong = pos.qty > 0;
+        const pl = series.createPriceLine({
+          price: pos.avg,
+          color: isLong ? '#089981' : '#F23645',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: '',
+        });
+        priceLinesRef.current.push(pl);
       });
-      priceLinesRef.current.push(pl);
-    }
 
     (S.orders || [])
       .filter((o) => o.status === 'OPEN' && o.iid === curSym && o.price > 0)
@@ -566,6 +693,7 @@ export default function Chart({
         });
         priceLinesRef.current.push(pl);
       });
+    updateLivePosBoxes();
   };
 
   // Build / rebuild chart series when sym, tf, type, ind, or theme changes
@@ -643,7 +771,7 @@ export default function Chart({
             {
               text: sym,
               color: isDark ? 'rgba(148, 163, 184, 0.05)' : 'rgba(15, 23, 42, 0.05)',
-              fontSize: compact ? 36 : 56,
+              fontSize: compact ? 28 : sym.length > 10 ? 30 : 52,
               fontFamily: 'Sora, Inter, sans-serif',
               fontStyle: 'bold',
             },
@@ -899,6 +1027,7 @@ export default function Chart({
           accTop = top + height + 1;
           boxes.push({ idx: i, pid: i === 0 ? 'main' : orderedIds[i - 1], top, height });
         }
+        mainPaneHRef.current = boxes[0]?.height || hostRect.height;
         const sigBox = JSON.stringify(boxes);
         if (sigBox !== lastBoxStrRef.current) {
           lastBoxStrRef.current = sigBox;
@@ -930,12 +1059,12 @@ export default function Chart({
 
       // Only overlay today's live LTP when rendering live real-time data (never in historical Simulator mode)
       if (!isOverride) {
-        const m = M[sym];
-        if (m && m.ltp > 0) {
+        const livePx = ltp(sym) || M[sym]?.ltp || 0;
+        if (livePx > 0) {
           const last = bars[bars.length - 1];
-          last.close = +m.ltp;
-          if (m.ltp > last.high) last.high = +m.ltp;
-          if (m.ltp < last.low) last.low = +m.ltp;
+          last.close = +livePx;
+          if (livePx > last.high) last.high = +livePx;
+          if (livePx < last.low) last.low = +livePx;
         }
       }
 
@@ -1218,11 +1347,13 @@ export default function Chart({
         if (lr) savedRangeRef.current = { key: `${sym}|${tf}|${isOv ? 'OV' : 'LIVE'}`, range: lr };
       } catch (e) {}
       renderOverlay();
+      if (updatePosBoxesRef.current) updatePosBoxesRef.current();
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(saveVisibleRange);
     const ro = new ResizeObserver(() => {
       renderOverlay();
       applyPaneHeights();
+      if (updatePosBoxesRef.current) updatePosBoxesRef.current();
     });
     ro.observe(host);
 
@@ -2040,6 +2171,61 @@ export default function Chart({
         onPointerMove={handleDrawMove}
         onPointerUp={handleDrawUp}
       />
+
+      {/* Live Open Position Up/Down Floating Tags & LTP Tracker Badges */}
+      {livePosBoxes.map((b) => (
+        <div key={b.key}>
+          <div
+            className={'tv-live-pos-tag ' + (b.isLong ? 'long' : 'short') + (b.inProfit ? ' win' : ' loss')}
+            style={{ top: b.top }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            role="status"
+            aria-label={`Live position ${b.isLong ? 'Long' : 'Short'} ${Math.abs(b.qty)} on ${sym}`}
+          >
+            {b.offscreenDir && (
+              <span className="tv-pos-offscreen" title={`Entry price is ${b.offscreenDir === 'up' ? 'above' : 'below'} visible scale`}>
+                {b.offscreenDir === 'up' ? '\u25B2' : '\u25BC'}
+              </span>
+            )}
+            <span className="tv-pos-side">{b.isLong ? 'BUY' : 'SELL'} {b.qty > 0 ? `+${b.qty}` : b.qty}</span>
+            <span className="tv-pos-avg mono">@{fmt(b.avg)}</span>
+            <span className={'tv-pos-pnl mono ' + (b.inProfit ? 'up' : 'dn')}>
+              {b.inProfit ? '\u25B2' : '\u25BC'} {sg(b.pnl)} ({b.pctMove >= 0 ? '+' : ''}{b.pctMove.toFixed(2)}%)
+            </span>
+            <button
+              type="button"
+              className="tv-pos-act rev"
+              onClick={() => reversePosition(b.key)}
+              title="Reverse Position Direction"
+              aria-label={`Reverse ${sym} position`}
+            >
+              &#8644;
+            </button>
+            <button
+              type="button"
+              className="tv-pos-act cls"
+              onClick={() => squareOff(b.key)}
+              title="Close Position (Square Off)"
+              aria-label={`Close ${sym} position`}
+            >
+              <FiX size={11} />
+            </button>
+          </div>
+
+          {b.yLtp != null && Math.abs(b.yLtp - b.top) >= 24 && (
+            <div
+              className={'tv-live-ltp-badge mono ' + (b.inProfit ? 'win' : 'loss')}
+              style={{ top: b.yLtp }}
+              title={`Live Price @ ${fmt(b.ltp)}`}
+            >
+              <span>{b.dirUp ? '\u25B2' : '\u25BC'}</span>
+              <span>{sg(b.pnl)}</span>
+            </div>
+          )}
+        </div>
+      ))}
 
       {/* Empty / Loading Overlay (no boxes) */}
       {!barsRef.current.length && emptyState !== 'ok' && (

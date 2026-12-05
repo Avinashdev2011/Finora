@@ -1,7 +1,7 @@
 // FINORA engine: state, persistence, order matching, margin, charges, GTT, baskets, funds, mutual funds.
 // Orders are paper trades filled at real market prices. Everything is virtual money. No order reaches a broker or exchange.
 import { useSyncExternalStore } from 'react';
-import { M, META, UNIVERSE, marketOpen, isLive, feed, SESSIONS, startFeed, setNotifier } from './market.js';
+import { M, META, UNIVERSE, marketOpen, isLive, feed, SESSIONS, startFeed, setNotifier, ltp as mktLtp } from './market.js';
 import { navNow, fundInfo, loadFund, setMfNotifier } from './mfdata.js';
 import { ymd, dayNum } from './util.js';
 
@@ -220,9 +220,12 @@ export function inst(id) {
       unit: 'lots',
       ex: 'NFO',
       ltp: () => {
+        const pxNow = mktLtp(id);
+        if (pxNow > 0) return pxNow;
         const spot = M[undSym]?.ltp || strike;
         const intrinsic = optType === 'CE' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
-        const timeVal = +(spot * 0.012).toFixed(2);
+        const dist = Math.abs(spot - strike) / Math.max(1, strike);
+        const timeVal = spot * 0.012 * Math.exp(-dist * 18);
         return +Math.max(0.5, intrinsic + timeVal).toFixed(2);
       },
     };
