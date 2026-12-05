@@ -35,7 +35,7 @@ import { fmt, pc, sg } from '../lib/util.js';
 import { openTicket, openGTT } from '../lib/ui.js';
 import { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from './IndicatorsModal.jsx';
 import {
-  POINTER_TOOLS, ONE_CLICK_TOOLS, FREEHAND_TOOLS, MULTI_POINT_COUNTS,
+  POINTER_TOOLS, ONE_CLICK_TOOLS, TEXT_PROMPT_TOOLS, FREEHAND_TOOLS, MULTI_POINT_COUNTS,
   renderDrawingItem, hitTestDrawing, renderSelectionHandles, drawingIntersectsRect, resolvePosPrices
 } from '../lib/chartDraw.js';
 
@@ -1771,8 +1771,8 @@ export default function Chart({
     DRAW.set(sym, list);
 
     if (ONE_CLICK_TOOLS.has(tool)) {
-      if (tool === 'note' || tool === 'callout') {
-        const txt = window.prompt('Chart annotation text:', tool === 'callout' ? 'Breakout' : 'Key Level');
+      if (TEXT_PROMPT_TOOLS[tool]) {
+        const txt = window.prompt('Chart annotation text:', TEXT_PROMPT_TOOLS[tool]);
         if (!txt) return;
         commitDrawing(sym, { k: tool, a: pt, text: txt });
       } else {
@@ -1808,7 +1808,7 @@ export default function Chart({
     } else {
       if (tool !== 'measure') {
         let finalB = pt;
-        if (['long_pos', 'short_pos', 'price_range', 'date_range', 'rc', 'gann_box'].includes(tool) && barsRef.current.length >= 2) {
+        if (['long_pos', 'short_pos', 'price_range', 'date_range', 'date_price_range', 'frvp', 'reg_trend', 'bars_pattern', 'ghost_feed', 'rc', 'rot_rc', 'ellipse', 'gann_box'].includes(tool) && barsRef.current.length >= 2) {
           const tfSec = TF[propsRef.current.tf] || 5;
           const aL = timeToContinuousLogical(barsRef.current, pendDrawRef.current.t, tfSec);
           const bL = timeToContinuousLogical(barsRef.current, pt.t, tfSec);

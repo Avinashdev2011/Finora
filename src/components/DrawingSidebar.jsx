@@ -8,9 +8,22 @@ import {
   clearDrawings, undoDrawing, redoDrawing, canUndo, canRedo, zoomChart,
   getDrawPrefs, setDrawPrefs, subscribeDraw, deleteSelectedDrawings, getSelectedCount, hasDrawings
 } from './Chart.jsx';
+import { TV_TOOL_SVGS } from '../lib/tvToolIcons.js';
 
-// Crisp monochrome TradingView-matched 20x20 vector drafting icons (zero emojis)
+// Crisp monochrome TradingView-matched vector drafting icons (zero emojis)
 export function ToolGlyph({ id }) {
+  const tv = TV_TOOL_SVGS[id];
+  if (tv) {
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox={tv.vb || '0 0 28 28'}
+        width="21"
+        height="21"
+        dangerouslySetInnerHTML={{ __html: tv.inner }}
+      />
+    );
+  }
   const s = {
     width: 19,
     height: 19,
@@ -365,16 +378,29 @@ export const SIDEBAR_GROUPS = [
           { id: 'ray', label: 'Ray' },
           { id: 'info_line', label: 'Info Line' },
           { id: 'ext_line', label: 'Extended Line' },
+          { id: 'trend_angle', label: 'Trend Angle' },
           { id: 'hl', label: 'Horizontal Line', kbd: 'Alt + H' },
           { id: 'hray', label: 'Horizontal Ray', kbd: 'Alt + J' },
           { id: 'vl', label: 'Vertical Line', kbd: 'Alt + V' },
-          { id: 'cross_line', label: 'Cross Line' },
+          { id: 'cross_line', label: 'Cross Line', kbd: 'Alt + C' },
         ],
       },
       {
         title: 'CHANNELS',
         items: [
           { id: 'channel', label: 'Parallel Channel' },
+          { id: 'reg_trend', label: 'Regression Trend' },
+          { id: 'flat_top', label: 'Flat Top/Bottom' },
+          { id: 'disjoint_ch', label: 'Disjoint Channel' },
+        ],
+      },
+      {
+        title: 'PITCHFORKS',
+        items: [
+          { id: 'pitchfork', label: 'Pitchfork' },
+          { id: 'schiff_pf', label: 'Schiff Pitchfork' },
+          { id: 'mod_schiff_pf', label: 'Modified Schiff Pitchfork' },
+          { id: 'inside_pf', label: 'Inside Pitchfork' },
         ],
       },
     ],
@@ -386,7 +412,7 @@ export const SIDEBAR_GROUPS = [
     Icon: FiSliders,
     sections: [
       {
-        title: 'Gann and Fibonacci tools',
+        title: 'FIBONACCI',
         items: [
           { id: 'fib', label: 'Fib Retracement', kbd: 'Alt + F' },
           { id: 'fib_ext', label: 'Trend-Based Fib Extension' },
@@ -414,24 +440,37 @@ export const SIDEBAR_GROUPS = [
   },
   {
     id: 'patterns',
-    label: 'Patterns & Harmonics',
+    label: 'Patterns & Elliott Waves',
     defaultTool: 'xabcd',
     Icon: FiGrid,
     sections: [
       {
         title: 'PATTERNS',
         items: [
-          { id: 'xabcd', label: 'XABCD Pattern (5-Click)' },
-          { id: 'elliott', label: 'Elliott Impulse Wave (6-Click)' },
+          { id: 'xabcd', label: 'XABCD Pattern' },
+          { id: 'cypher', label: 'Cypher Pattern' },
+          { id: 'head_shoulders', label: 'Head and Shoulders' },
+          { id: 'abcd', label: 'ABCD Pattern' },
+          { id: 'tri_pattern', label: 'Triangle Pattern' },
+          { id: 'three_drives', label: 'Three Drives Pattern' },
         ],
       },
       {
-        title: 'GEOMETRIC SHAPES',
+        title: 'ELLIOTT WAVES',
         items: [
-          { id: 'rc', label: 'Rectangle' },
-          { id: 'rot_rc', label: 'Highlight Zone' },
-          { id: 'circle', label: 'Circle' },
-          { id: 'triangle', label: 'Triangle' },
+          { id: 'elliott', label: 'Elliott Impulse Wave (12345)' },
+          { id: 'elliott_abc', label: 'Elliott Correction Wave (ABC)' },
+          { id: 'elliott_abcde', label: 'Elliott Triangle Wave (ABCDE)' },
+          { id: 'elliott_wxy', label: 'Elliott Double Combo Wave (WXY)' },
+          { id: 'elliott_wxyxz', label: 'Elliott Triple Combo Wave (WXYXZ)' },
+        ],
+      },
+      {
+        title: 'CYCLES',
+        items: [
+          { id: 'cyclic_lines', label: 'Cyclic Lines' },
+          { id: 'time_cycles', label: 'Time Cycles' },
+          { id: 'sine_line', label: 'Sine Line' },
         ],
       },
     ],
@@ -447,23 +486,50 @@ export const SIDEBAR_GROUPS = [
         items: [
           { id: 'long_pos', label: 'Long Position' },
           { id: 'short_pos', label: 'Short Position' },
+          { id: 'forecast', label: 'Forecast' },
+          { id: 'bars_pattern', label: 'Bars Pattern' },
+          { id: 'ghost_feed', label: 'Ghost Feed' },
+          { id: 'projection', label: 'Projection' },
+        ],
+      },
+      {
+        title: 'VOLUME-BASED',
+        items: [
+          { id: 'anchored_vwap', label: 'Anchored VWAP' },
+          { id: 'frvp', label: 'Fixed Range Volume Profile' },
+        ],
+      },
+      {
+        title: 'MEASURER',
+        items: [
           { id: 'price_range', label: 'Price Range' },
           { id: 'date_range', label: 'Date Range' },
+          { id: 'date_price_range', label: 'Date and Price Range' },
         ],
       },
     ],
   },
   {
     id: 'brush',
-    label: 'Brush & Highlights',
+    label: 'Brushes & Geometric Shapes',
     defaultTool: 'brush',
     Icon: FiEdit2,
     sections: [
       {
-        title: 'BRUSHES & MARKERS',
+        title: 'BRUSHES & SHAPES',
         items: [
-          { id: 'brush', label: 'Brush' },
+          { id: 'brush', label: 'Brush', kbd: 'Alt + Shift + R' },
           { id: 'hl_brush', label: 'Highlighter' },
+          { id: 'rc', label: 'Rectangle' },
+          { id: 'rot_rc', label: 'Rotated Rectangle' },
+          { id: 'path_tool', label: 'Path' },
+          { id: 'circle', label: 'Circle' },
+          { id: 'ellipse', label: 'Ellipse' },
+          { id: 'polyline', label: 'Polyline' },
+          { id: 'triangle', label: 'Triangle' },
+          { id: 'arc_tool', label: 'Arc' },
+          { id: 'curve', label: 'Curve' },
+          { id: 'double_curve', label: 'Double Curve' },
           { id: 'arrow_mark', label: 'Arrow Marker' },
         ],
       },
@@ -471,16 +537,22 @@ export const SIDEBAR_GROUPS = [
   },
   {
     id: 'text',
-    label: 'Annotation & Text Tools',
+    label: 'Text & Notes',
     defaultTool: 'note',
     Icon: FiType,
     sections: [
       {
-        title: 'TEXT & CALLOUTS',
+        title: 'TEXT & NOTES',
         items: [
-          { id: 'note', label: 'Text Note', kbd: 'Alt + N' },
+          { id: 'text_tool', label: 'Text' },
+          { id: 'anchored_text', label: 'Anchored Text' },
+          { id: 'note', label: 'Note', kbd: 'Alt + N' },
+          { id: 'anchored_note', label: 'Anchored Note' },
           { id: 'callout', label: 'Callout' },
-          { id: 'price_note', label: 'Price Label' },
+          { id: 'comment', label: 'Comment' },
+          { id: 'price_label', label: 'Price Label' },
+          { id: 'price_note', label: 'Price Note' },
+          { id: 'signpost', label: 'Signpost' },
           { id: 'flag', label: 'Flag Mark' },
         ],
       },
@@ -545,9 +617,15 @@ export default function DrawingSidebar({ sym, tool, setTool, compact = false }) 
         setTool('cursor');
         return;
       }
+      if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        setTool('brush');
+        setOpenGroup(null);
+        return;
+      }
       if (e.altKey) {
         const k = e.key.toLowerCase();
-        const map = { t: 'tl', h: 'hl', j: 'hray', v: 'vl', f: 'fib', n: 'note', m: 'measure' };
+        const map = { t: 'tl', h: 'hl', j: 'hray', v: 'vl', c: 'cross_line', f: 'fib', n: 'note', m: 'measure' };
         if (map[k]) {
           e.preventDefault();
           setTool(map[k]);
