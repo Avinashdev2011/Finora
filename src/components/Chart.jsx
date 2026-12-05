@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   createChart,
-  createTextWatermark,
   CandlestickSeries,
   BarSeries,
   LineSeries,
@@ -779,26 +778,6 @@ export default function Chart({
 
     chartRef.current = chart;
     CHART_REG.set(sym, chart);
-
-    // Subtle background watermark in main pane
-    try {
-      const firstPane = chart.panes()[0];
-      if (firstPane) {
-        createTextWatermark(firstPane, {
-          horzAlign: 'center',
-          vertAlign: 'center',
-          lines: [
-            {
-              text: sym,
-              color: isDark ? 'rgba(148, 163, 184, 0.05)' : 'rgba(15, 23, 42, 0.05)',
-              fontSize: compact ? 28 : sym.length > 10 ? 30 : 52,
-              fontFamily: 'Sora, Inter, sans-serif',
-              fontStyle: 'bold',
-            },
-          ],
-        });
-      }
-    } catch (e) {}
 
     // Create Main Price Series
     let mainSeries;
