@@ -65,13 +65,24 @@ const INDICATORS = [
   ['macd', 'MACD (12,26,9)'],
 ];
 
+const WD_LAYOUT_KEY = 'finora.wd.layout.v1';
+const loadSavedLayout = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WD_LAYOUT_KEY) || 'null');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 export default function Home() {
   useLive();
   const S = getS();
+  const [savedLayout] = useState(() => loadSavedLayout());
 
   // Workspace view states
   const [sym, setSym] = useState(() => {
-    try { return localStorage.getItem('finora.wd.sym') || 'RELIANCE'; } catch (e) { return 'RELIANCE'; }
+    try { return localStorage.getItem('finora.wd.sym') || savedLayout.sym || 'RELIANCE'; } catch (e) { return 'RELIANCE'; }
   });
   const [centerTab, setCenterTab] = useState('chart'); // 'chart' | 'overview' | 'options'
   const [wlOpen, setWlOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 960 : true));
@@ -81,19 +92,25 @@ export default function Home() {
   const [rightDock, setRightDock] = useState(null); // null | 'positions' | 'orders' | 'depth' | 'more'
 
   // Chart controls
-  const [tf, setTf] = useState('5m');
-  const [chartType, setChartType] = useState('candle'); // 'candle' | 'heikin' | 'line' | 'area'
+  const [tf, setTf] = useState(() => savedLayout.tf || '5m');
+  const [chartType, setChartType] = useState(() => savedLayout.chartType || 'candle'); // 'candle' | 'heikin' | 'line' | 'area'
   const [tool, setTool] = useState('cursor');
   const [indOpen, setIndOpen] = useState(false);
-  const [ind, setInd] = useState({ vol: true });
+  const [ind, setInd] = useState(() => (savedLayout.ind && typeof savedLayout.ind === 'object' ? savedLayout.ind : { vol: true }));
   const [customIndicators, setCustomIndicators] = useState(() => loadCustomIndicators());
   const [indConfig, setIndConfig] = useState(() => loadIndConfig());
   const [customModal, setCustomModal] = useState({ open: false, mode: 'custom', editCustom: null, editBuiltIn: null });
-  const [paneOrder, setPaneOrder] = useState(() => [
-    ...PANE_INDICATOR_IDS,
-    ...loadCustomIndicators().map((c) => c.id),
-  ]);
-  const [paneHeights, setPaneHeights] = useState(() => Object.fromEntries(PANE_INDICATOR_IDS.map((id) => [id, 115])));
+  const [paneOrder, setPaneOrder] = useState(() => {
+    const base = [...PANE_INDICATOR_IDS, ...loadCustomIndicators().map((c) => c.id)];
+    if (Array.isArray(savedLayout.paneOrder) && savedLayout.paneOrder.length) {
+      return [...savedLayout.paneOrder, ...base.filter((id) => !savedLayout.paneOrder.includes(id))];
+    }
+    return base;
+  });
+  const [paneHeights, setPaneHeights] = useState(() => ({
+    ...Object.fromEntries(PANE_INDICATOR_IDS.map((id) => [id, 115])),
+    ...(savedLayout.paneHeights && typeof savedLayout.paneHeights === 'object' ? savedLayout.paneHeights : {}),
+  }));
   const [indValues, setIndValues] = useState({});
 
   const allCatalog = useMemo(() => {
@@ -937,7 +954,14 @@ export default function Home() {
 
               <button
                 className="wd-tb-btn hide-sm"
-                onClick={() => notify('Chart workspace layout saved', 'ok')}
+                onClick={() => {
+                  try {
+                    localStorage.setItem(WD_LAYOUT_KEY, JSON.stringify({ sym, tf, chartType, ind, paneOrder, paneHeights }));
+                    notify(`Workspace layout saved (${sym} ${tf})`, 'ok');
+                  } catch (e) {
+                    toastErr('Could not save workspace layout.');
+                  }
+                }}
               >
                 <span>Save</span>
               </button>
@@ -946,8 +970,44 @@ export default function Home() {
               </button>
               <button
                 className="wd-tb-btn hide-sm"
-                onClick={() => notify('Chart snapshot ready', 'ok')}
-                title="Snapshot"
+                onClick={() => {
+                  try {
+                    const mount = document.querySelector('.wd-canvas-mount');
+                    const canvases = mount ? Array.from(mount.querySelectorAll('canvas')) : [];
+                    if (!canvases.length) {
+                      toastErr('Chart canvas not ready for snapshot.');
+                      return;
+                    }
+                    const mr = mount.getBoundingClientRect();
+                    const dpr = window.devicePixelRatio || 1;
+                    const out = document.createElement('canvas');
+                    out.width = Math.max(1, Math.round(mr.width * dpr));
+                    out.height = Math.max(1, Math.round(mr.height * dpr));
+                    const ctx = out.getContext('2d');
+                    ctx.fillStyle = document.documentElement.getAttribute('data-theme') === 'light' ? '#ffffff' : '#0d1118';
+                    ctx.fillRect(0, 0, out.width, out.height);
+                    canvases.forEach((cv) => {
+                      const cr = cv.getBoundingClientRect();
+                      if (cr.width > 0 && cr.height > 0 && cv.width > 0 && cv.height > 0) {
+                        ctx.drawImage(
+                          cv,
+                          Math.round((cr.left - mr.left) * dpr),
+                          Math.round((cr.top - mr.top) * dpr),
+                          Math.round(cr.width * dpr),
+                          Math.round(cr.height * dpr),
+                        );
+                      }
+                    });
+                    const link = document.createElement('a');
+                    link.download = `fiona-${sym.replace(/[^a-z0-9]+/gi, '-')}-${tf}-snapshot.png`;
+                    link.href = out.toDataURL('image/png');
+                    link.click();
+                    notify(`Downloaded ${sym} chart snapshot`, 'ok');
+                  } catch (err) {
+                    toastErr('Snapshot capture blocked or failed.');
+                  }
+                }}
+                title="Download Chart Snapshot (PNG)"
               >
                 <FiCamera size={13} />
               </button>

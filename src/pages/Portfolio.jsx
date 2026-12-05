@@ -218,7 +218,7 @@ export default function Portfolio() {
       </Card>
 
       <div className="mut sm" style={{ marginTop: 10 }}>
-        Mutual fund SIP and lump-sum investments are managed under <Link to="/mutual-funds">Mutual Funds</Link>.
+        Completed executions are archived in <Link to="/orders">Order &amp; Trade Book</Link>, and margin allocations are managed under <Link to="/account">Account &amp; Profile</Link>.
       </div>
     </div>
   );

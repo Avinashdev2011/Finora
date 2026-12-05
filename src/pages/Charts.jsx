@@ -126,10 +126,10 @@ export default function Charts() {
     <div className="term">
       {/* Top Chart View Tabs */}
       <div className="ctabs" role="tablist" aria-label="Chart views">
-        <button role="tab" aria-selected="true"><FiActivity /> Terminal Chart</button>
+        <button role="tab" aria-selected={mt === 'chart'} onClick={() => setMt('chart')}><FiActivity /> Terminal Chart</button>
         <button role="tab" aria-selected="false" onClick={() => go('/stock/' + sym)}>Stock Overview</button>
         <button role="tab" aria-selected="false" onClick={() => go('/scalper')}>Scalper Desk</button>
-        <button role="tab" aria-selected="false" onClick={() => go('/markets')}>Markets</button>
+        <button role="tab" aria-selected="false" onClick={() => go('/dashboard?view=overview')}>Markets</button>
         <span className="grow" />
         <span
           className="chip hide-s"

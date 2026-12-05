@@ -229,7 +229,7 @@ export default function IndicatorsModal({
           <input
             ref={inputRef}
             type="text"
-            placeholder="Search 28 indicators (RSI, MACD, Ichimoku, Keltner, ADX, MFI, OBV...)"
+            placeholder={`Search ${INDICATOR_CATALOG.length} indicators (RSI, MACD, Alligator, Squeeze, Ichimoku...)`}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search Indicators"
