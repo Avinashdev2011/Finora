@@ -3,8 +3,9 @@ import {
   FiSearch, FiX, FiCheck, FiActivity, FiRotateCcw, FiTrash2, FiPlus,
   FiCheckSquare, FiSquare, FiSliders, FiCode
 } from 'react-icons/fi';
+import { TV_EXTRA_STUDIES } from '../lib/tvStudies.js';
 
-export const INDICATOR_CATALOG = [
+export const CORE_INDICATOR_CATALOG = [
   // Moving Averages (Overlays)
   { id: 'ema9', name: 'EMA 9', full: 'Exponential Moving Average (9)', cat: 'Moving Averages', tag: 'Overlay' },
   { id: 'ema', name: 'EMA 20', full: 'Exponential Moving Average (20)', cat: 'Moving Averages', tag: 'Overlay' },
@@ -41,6 +42,17 @@ export const INDICATOR_CATALOG = [
   // Volume
   { id: 'vol', name: 'Volume', full: 'Volume Histogram Overlay', cat: 'Volume', tag: 'Histogram' },
   { id: 'obv', name: 'OBV', full: 'On-Balance Volume (OBV)', cat: 'Volume', tag: 'Pane' },
+];
+
+export const INDICATOR_CATALOG = [
+  ...CORE_INDICATOR_CATALOG,
+  ...TV_EXTRA_STUDIES.map((s) => ({
+    id: s.id,
+    name: s.name,
+    full: s.full,
+    cat: s.cat,
+    tag: s.tag,
+  })),
 ];
 
 export const PANE_INDICATOR_IDS = INDICATOR_CATALOG

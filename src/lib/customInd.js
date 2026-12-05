@@ -2,6 +2,7 @@
 // Zero eval / new Function: tokenizes & evaluates Pine-style vectorized expressions over OHLCV bars.
 
 import { ema, sma, rsi, atr, wma, hma, vwap, cci, willr, mfi, roc, mom } from './market.js';
+import { TV_EXTRA_STUDIES } from './tvStudies.js';
 
 const CUSTOM_KEY = 'finora.custom_indicators.v1';
 const CONFIG_KEY = 'finora.ind_config.v1';
@@ -31,6 +32,7 @@ export const DEFAULT_IND_CONFIG = {
   roc: { period: 12, color: '#8B5CF6', width: 1.5 },
   mom: { period: 10, color: '#84CC16', width: 1.5 },
   obv: { color: '#38BDF8', width: 1.6 },
+  ...Object.fromEntries(TV_EXTRA_STUDIES.map((s) => [s.id, { period: s.period || 14, color: s.color || '#38BDF8', width: 1.5 }])),
 };
 
 export const CUSTOM_PRESETS = [

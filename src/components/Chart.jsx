@@ -30,6 +30,7 @@ import {
   ltp, chg, chgp, focusSymbol, seriesState
 } from '../lib/market.js';
 import { evaluateCustomFormula, DEFAULT_IND_CONFIG } from '../lib/customInd.js';
+import { TV_EXTRA_STUDIES, computeTvStudy } from '../lib/tvStudies.js';
 import { subscribe, getS, inst, mutate, notify, squareOff, reversePosition } from '../lib/engine.js';
 import { fmt, pc, sg } from '../lib/util.js';
 import { openTicket, openGTT } from '../lib/ui.js';
@@ -273,7 +274,7 @@ function xToContinuousT(ts, bars, x, tfSec = 300) {
   return null;
 }
 
-function syncChartPaneSizes(chart, host, activeIds, paneHeights) {
+function syncChartPaneSizes(chart, host, activeIds, paneHeights, sigRef = null, force = false) {
   if (!chart || !host || !activeIds || !activeIds.length) return;
   try {
     const panes = chart.panes();
@@ -287,19 +288,24 @@ function syncChartPaneSizes(chart, host, activeIds, paneHeights) {
     const maxSubBudget = Math.max(140, Math.floor(totalH * 0.82));
     const scale = rawSum > maxSubBudget ? maxSubBudget / rawSum : 1;
     const finalSubs = desiredSubs.map((h) => Math.max(52, Math.round(h * scale)));
-    const mainH = Math.max(110, totalH - finalSubs.reduce((a, b) => a + b, 0));
+    const sig = `${totalH}|${activeIds.map((id, i) => `${id}:${finalSubs[i]}`).join(',')}`;
+    if (!force && sigRef && sigRef.current === sig) return;
+    if (sigRef) sigRef.current = sig;
 
     if (typeof panes[0].setStretchFactor === 'function') {
-      panes[0].setStretchFactor(mainH);
+      const mainH = Math.max(110, totalH - finalSubs.reduce((a, b) => a + b, 0));
+      const denom = mainH + finalSubs.reduce((a, b) => a + b, 0) || totalH;
+      panes[0].setStretchFactor(mainH / denom);
       finalSubs.forEach((h, idx) => {
         const p = panes[idx + 1];
-        if (p && typeof p.setStretchFactor === 'function') p.setStretchFactor(h);
+        if (p && typeof p.setStretchFactor === 'function') p.setStretchFactor(h / denom);
       });
     } else {
-      panes[0].setHeight(mainH);
+      const mainH = Math.max(110, totalH - finalSubs.reduce((a, b) => a + b, 0));
+      panes[0].setHeight?.(mainH);
       finalSubs.forEach((h, idx) => {
         const p = panes[idx + 1];
-        if (p) p.setHeight(h);
+        if (p) p.setHeight?.(h);
       });
     }
   } catch (e) {}
@@ -377,6 +383,11 @@ export default function Chart({
   const mainPaneHRef = useRef(0);
   const lastPosSigRef = useRef('');
   const updatePosBoxesRef = useRef(null);
+  const lastPaneSigRef = useRef('');
+  const lastHostHRef = useRef(0);
+  const lastDataSnapRef = useRef('');
+  const lastPriceLinesSigRef = useRef('');
+  const lastHoverTimeRef = useRef(null);
 
   const propsRef = useRef({
     sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues,
@@ -654,20 +665,29 @@ export default function Chart({
   updatePosBoxesRef.current = updateLivePosBoxes;
 
   // Update position & open order price lines on the Y-axis
-  const syncPriceLines = () => {
+  const syncPriceLines = (force = false) => {
     const series = mainSeriesRef.current;
     if (!series) return;
-    priceLinesRef.current.forEach((pl) => {
-      try { series.removePriceLine(pl); } catch (e) {}
-    });
-    priceLinesRef.current = [];
-
     const curSym = propsRef.current.sym;
     const S = getS();
-    const curLtp = ltp(curSym) || 0;
-    Object.entries(S.positions || {})
-      .filter(([k, p]) => k.startsWith(curSym + '|') && p && p.qty !== 0)
-      .forEach(([, pos]) => {
+    const posEntries = Object.entries(S.positions || {}).filter(
+      ([k, p]) => k.startsWith(curSym + '|') && p && p.qty !== 0
+    );
+    const openOrders = (S.orders || []).filter((o) => o.status === 'OPEN' && o.iid === curSym && o.price > 0);
+    const plSig = JSON.stringify([
+      curSym,
+      posEntries.map(([k, p]) => [k, p.qty, p.avg]),
+      openOrders.map((o) => [o.id, o.side, o.qty, o.price]),
+    ]);
+
+    if (force || plSig !== lastPriceLinesSigRef.current) {
+      lastPriceLinesSigRef.current = plSig;
+      priceLinesRef.current.forEach((pl) => {
+        try { series.removePriceLine(pl); } catch (e) {}
+      });
+      priceLinesRef.current = [];
+
+      posEntries.forEach(([, pos]) => {
         const isLong = pos.qty > 0;
         const pl = series.createPriceLine({
           price: pos.avg,
@@ -680,9 +700,7 @@ export default function Chart({
         priceLinesRef.current.push(pl);
       });
 
-    (S.orders || [])
-      .filter((o) => o.status === 'OPEN' && o.iid === curSym && o.price > 0)
-      .forEach((o) => {
+      openOrders.forEach((o) => {
         const pl = series.createPriceLine({
           price: o.price,
           color: o.side === 'BUY' ? '#089981' : '#F23645',
@@ -693,6 +711,7 @@ export default function Chart({
         });
         priceLinesRef.current.push(pl);
       });
+    }
     updateLivePosBoxes();
   };
 
@@ -710,6 +729,7 @@ export default function Chart({
     const chart = createChart(host, {
       autoSize: true,
       layout: {
+        attributionLogo: false,
         background: { type: ColorType.Solid, color: bgCol },
         textColor: textCol,
         fontFamily: "'JetBrains Mono', Inter, system-ui, sans-serif",
@@ -998,6 +1018,29 @@ export default function Chart({
       customSeriesList.push({ ci, series: sObj });
     });
 
+    // Extended TradingView Studies from indicators.txt (89 additional studies)
+    const tvStudyList = [];
+    TV_EXTRA_STUDIES.forEach((stMeta) => {
+      if (!ind[stMeta.id]) return;
+      const c = cfgOf(stMeta.id);
+      const pIdx = paneOf(stMeta.id);
+      const col = c.color || stMeta.color || '#38BDF8';
+      const w = Math.max(1, Math.min(4, Number(c.width) || 1.5));
+      const palette = [col, '#F59E0B', '#22C55E'];
+      const seriesArr = [mkLine({ color: palette[0], lineWidth: w }, pIdx, stMeta.id)];
+      if (['tv_ma_cross', 'tv_ema_cross', 'tv_ma_ema_cross', 'tv_52wk', 'tv_hhll', 'tv_px_chan', 'tv_sr_ch',
+        'tv_prev_day', 'tv_prev_week', 'tv_orb', 'tv_sr_breaks', 'tv_ma_chan', 'tv_envelopes', 'tv_chande_kroll',
+        'tv_stderr_bands', 'tv_att', 'tv_oi_prof', 'tv_vbp_vis', 'tv_vbp_fix', 'tv_dmi', 'tv_vortex', 'tv_aroon',
+        'tv_kst', 'tv_wavetrend', 'tv_fractal'].includes(stMeta.id)) {
+        seriesArr.push(mkLine({ color: palette[1], lineWidth: Math.max(1, w - 0.2) }, pIdx, stMeta.id));
+      }
+      if (['tv_ma_multi', 'tv_gmma', 'tv_alligator', 'tv_cpr'].includes(stMeta.id)) {
+        seriesArr.push(mkLine({ color: palette[1], lineWidth: Math.max(1, w - 0.2) }, pIdx, stMeta.id));
+        seriesArr.push(mkLine({ color: palette[2], lineWidth: Math.max(1, w - 0.2) }, pIdx, stMeta.id));
+      }
+      tvStudyList.push({ meta: stMeta, cfg: c, seriesArr });
+    });
+
     const pMap = new Map();
     const initPanes = chart.panes();
     activePaneIds.forEach((pid, idx) => {
@@ -1037,8 +1080,16 @@ export default function Chart({
     };
     measureBoxesRef.current = measurePaneBoxes;
 
-    const applyPaneHeights = () => {
-      syncChartPaneSizes(chart, host, activePaneIdsRef.current, liveHeightsRef.current || propsRef.current.paneHeights);
+    const applyPaneHeights = (force = false) => {
+      syncChartPaneSizes(
+        chart,
+        host,
+        activePaneIdsRef.current,
+        liveHeightsRef.current || propsRef.current.paneHeights,
+        lastPaneSigRef,
+        force,
+      );
+      lastHostHRef.current = host.clientHeight || 0;
       requestAnimationFrame(measurePaneBoxes);
     };
 
@@ -1077,6 +1128,12 @@ export default function Chart({
 
       const sig = `${sym}|${tf}|${type}|${isOverride ? 'OV' : 'LIVE'}|${bars.length}|${bars[0].time}|${lastBar.time}`;
       const isNewDataset = sig !== lastSigRef.current;
+      const snapKey = `${sig}|${lastBar.close}|${lastBar.high}|${lastBar.low}|${lastBar.volume}`;
+      if (!isNewDataset && snapKey === lastDataSnapRef.current) {
+        syncPriceLines(false);
+        return;
+      }
+      lastDataSnapRef.current = snapKey;
 
       if (isNewDataset) {
         lastSigRef.current = sig;
@@ -1231,6 +1288,20 @@ export default function Chart({
         } catch (e) {}
       });
 
+      // Extended TradingView Studies evaluation & rendering
+      tvStudyList.forEach(({ meta: stMeta, cfg, seriesArr }) => {
+        try {
+          const res = computeTvStudy(stMeta.id, rawLike, cfg);
+          const lines = res?.lines || [];
+          seriesArr.forEach((sObj, sIdx) => {
+            if (lines[sIdx]) updLast(sObj, lines[sIdx]);
+          });
+          if (lines[0] && lines[0][nIdx] != null && Number.isFinite(+lines[0][nIdx])) {
+            indVals[stMeta.id] = Number(lines[0][nIdx]).toFixed(2);
+          }
+        } catch (e) {}
+      });
+
       if (propsRef.current.ind?.long_short_tool) {
         const listD = DRAW.get(sym) || [];
         let posD = listD.find((d) => d.k === 'long_pos' || d.k === 'short_pos');
@@ -1268,7 +1339,7 @@ export default function Chart({
       }
 
       if (isNewDataset) {
-        applyPaneHeights();
+        applyPaneHeights(true);
         if (fit) {
           const rKey = `${sym}|${tf}|${isOverride ? 'OV' : 'LIVE'}`;
           const sr = savedRangeRef.current;
@@ -1278,8 +1349,6 @@ export default function Chart({
             chart.timeScale().fitContent();
           }
         }
-      } else {
-        requestAnimationFrame(measurePaneBoxes);
       }
 
       // Emit legend snapshot if idle
@@ -1307,10 +1376,14 @@ export default function Chart({
     };
 
     lastSigRef.current = '';
+    lastDataSnapRef.current = '';
+    lastPaneSigRef.current = '';
+    lastPriceLinesSigRef.current = '';
+    lastHoverTimeRef.current = null;
     loadDataRef.current = loadAllData;
     loadAllData(true);
 
-    // Crosshair hover OHLC sync
+    // Crosshair hover OHLC sync (deduped by hovered bar timestamp so panning doesn't storm React re-renders)
     chart.subscribeCrosshairMove((param) => {
       const bars = barsRef.current;
       if (!bars.length) return;
@@ -1318,6 +1391,9 @@ export default function Chart({
       if (param && param.time) {
         found = bars.find((b) => b.time === param.time) || null;
       }
+      const hoverKey = found ? found.time : 'LAST';
+      if (hoverKey === lastHoverTimeRef.current) return;
+      lastHoverTimeRef.current = hoverKey;
       const target = found || bars[bars.length - 1];
       if (target) {
         const dec = target.high - target.low < 5 ? 3 : 2;
@@ -1331,7 +1407,11 @@ export default function Chart({
           cup: chg(sym) >= 0,
           v: fmt(target.volume, 0),
         };
-        setLg(snap);
+        const sk = JSON.stringify(snap);
+        if (sk !== lastLegendRef.current) {
+          lastLegendRef.current = sk;
+          setLg(snap);
+        }
         if (propsRef.current.onBarHover) {
           propsRef.current.onBarHover(found);
         }
@@ -1352,7 +1432,12 @@ export default function Chart({
     chart.timeScale().subscribeVisibleLogicalRangeChange(saveVisibleRange);
     const ro = new ResizeObserver(() => {
       renderOverlay();
-      applyPaneHeights();
+      const curH = host.clientHeight || 0;
+      if (Math.abs(curH - lastHostHRef.current) >= 4) {
+        applyPaneHeights(true);
+      } else {
+        requestAnimationFrame(measurePaneBoxes);
+      }
       if (updatePosBoxesRef.current) updatePosBoxesRef.current();
     });
     ro.observe(host);
@@ -1422,7 +1507,8 @@ export default function Chart({
         }
       });
     }
-    syncChartPaneSizes(chart, hostRef.current, activeIds, liveHeightsRef.current || paneHeights);
+    liveHeightsRef.current = null;
+    syncChartPaneSizes(chart, hostRef.current, activeIds, paneHeights, lastPaneSigRef, true);
     if (measureBoxesRef.current) requestAnimationFrame(measureBoxesRef.current);
   }, [paneHeights, (paneOrder || []).join(','), JSON.stringify(ind), JSON.stringify(customIndicators), JSON.stringify(indConfig)]);
 
@@ -1881,10 +1967,9 @@ export default function Chart({
   const commitHeightPatch = (patch, persist = true) => {
     const base = { ...(liveHeightsRef.current || paneHeights || {}), ...patch };
     liveHeightsRef.current = base;
-    syncChartPaneSizes(chartRef.current, hostRef.current, activePaneIdsRef.current, base);
+    syncChartPaneSizes(chartRef.current, hostRef.current, activePaneIdsRef.current, base, lastPaneSigRef, true);
     if (measureBoxesRef.current) requestAnimationFrame(measureBoxesRef.current);
     if (persist) {
-      liveHeightsRef.current = null;
       onPaneHeightsChange?.(base);
     }
   };
@@ -2092,7 +2177,7 @@ export default function Chart({
               <button
                 type="button"
                 className="tv-pane-btn"
-                onClick={() => commitHeightPatch({ [box.pid]: Math.min(420, (paneHeights?.[box.pid] || box.height || 115) + 40) })}
+                onClick={() => commitHeightPatch({ [box.pid]: Math.min(420, (liveHeightsRef.current?.[box.pid] ?? paneHeights?.[box.pid] ?? box.height ?? 115) + 40) })}
                 title="Increase pane size (+40px)"
                 aria-label={`Pane grow ${labelForPid(box.pid)}`}
               >
@@ -2101,7 +2186,7 @@ export default function Chart({
               <button
                 type="button"
                 className="tv-pane-btn"
-                onClick={() => commitHeightPatch({ [box.pid]: Math.max(60, (paneHeights?.[box.pid] || box.height || 115) - 40) })}
+                onClick={() => commitHeightPatch({ [box.pid]: Math.max(60, (liveHeightsRef.current?.[box.pid] ?? paneHeights?.[box.pid] ?? box.height ?? 115) - 40) })}
                 title="Decrease pane size (-40px)"
                 aria-label={`Pane shrink ${labelForPid(box.pid)}`}
               >
