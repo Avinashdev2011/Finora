@@ -107,9 +107,9 @@ const ACTIVE_TRADER_TOOLS = [
   },
   {
     icon: <FiRefreshCw size={20} />,
-    title: 'Instant 1-Click Capital Reset',
-    tag: '₹10,00,000 ON DEMAND',
-    desc: 'Blow up your paper account testing risky strategies? Reset your virtual balance back to ₹10,00,000 instantly with 1 click. Zero penalty.',
+    title: 'Admin-Controlled Virtual Desk',
+    tag: 'CONTROLLED ALLOCATION',
+    desc: 'Virtual capital allocations and sandbox resets are managed centrally with strict permission controls and zero real money risk.',
   },
   {
     icon: <FiCpu size={20} />,
@@ -220,107 +220,107 @@ const THEMATIC_POCKETS = [
 ];
 
 const SUITE_SLIDES = [
-  { id: 0, title: 'Opinion-Led Paper Trading Desk', anchor: 'opinion-desk' },
-  { id: 1, title: 'Pro Active Trading Tools', anchor: 'active-traders' },
-  { id: 2, title: 'Curated Thematic Baskets', anchor: 'investors-edge' },
-  { id: 3, title: 'Smart Platform Ecosystem', anchor: 'features' },
+  { id: 0, title: 'Split Option Trader Desk', anchor: 'opinion-desk' },
+  { id: 1, title: '123+ Indicators & 5Y Simulator', anchor: 'active-traders' },
+  { id: 2, title: '77+ Drawing Tools & Live Positions', anchor: 'investors-edge' },
+  { id: 3, title: 'Admin-Managed Virtual Sandbox', anchor: 'features' },
 ];
 
 const SUITE_SHOWCASE_DATA = [
   {
     id: 0,
     anchor: 'opinion-desk',
-    tag: 'OPINION-LED MARKET DESK',
-    title: 'Turn Market Conviction into Practice Trades.',
-    subtitle: 'Formulate macro hypotheses, analyze catalysts, and practice basket execution on Dalal Street feeds.',
+    tag: 'SPLIT OPTION TRADER',
+    title: 'Option Chain + Live Chart in One Split Desk.',
+    subtitle: 'Analyze Open Interest, Max Pain, and Call/Put prices alongside the live option chart and docked Positions table.',
     points: [
       {
-        title: 'Macro Catalysts & Sentiment',
-        desc: 'Track sector tailwinds, earnings triggers, and consensus sentiment before taking a position.',
+        title: 'OI Support, Max Pain & Resistance',
+        desc: 'Instant visual strike badges plus an inline Spot divider keep key option levels clear at a glance.',
       },
       {
-        title: 'Curated Basket Weightage',
-        desc: 'Practice executing balanced multi-stock thematic portfolios with transparent weight distribution.',
+        title: '1-Click Call & Put Chart Switch',
+        desc: 'Click any CE or PE contract price to load its live candlestick chart without closing the chain.',
       },
       {
-        title: '1-Click Sandbox Execution',
-        desc: 'Deploy simulated capital directly into the paper orderbook with zero financial exposure.',
+        title: 'Docked Positions & Orders Drawer',
+        desc: 'Track real-time option P&L, reverse positions, or square off directly below the chart.',
       },
     ],
-    ctaText: 'Simulate Basket Desk',
-    ctaLink: '/dashboard',
-    badge: 'Pre-loaded ₹10,00,000 Capital',
+    ctaText: 'Open Split Option Desk',
+    ctaLink: '/signup',
+    badge: 'Live NIFTY · BANKNIFTY · SENSEX',
   },
   {
     id: 1,
     anchor: 'active-traders',
-    tag: 'PRO ACTIVE DESK',
-    title: 'Engineered for High-Frequency Precision.',
-    subtitle: 'Master level-2 market depth, real-time option Greeks, and fast bracket order execution.',
+    tag: 'QUANT CHARTS & SIMULATOR',
+    title: '123+ Studies, Custom Formulas & 5Y Replay.',
+    subtitle: 'Build multi-pane chart setups with zero fluctuation, write custom Pine-style formulas, and replay 5 years of history.',
     points: [
       {
-        title: 'Real-Time Option Greeks',
-        desc: 'Live Delta, Gamma, Theta, and Vega calculated every tick alongside payoff visualizers.',
+        title: '123+ Quantitative Indicators',
+        desc: 'Includes Williams Alligator, Squeeze Momentum, Anchored VWAP, Ichimoku, RSI, MACD, Supertrend, and Bollinger Bands.',
       },
       {
-        title: 'Sub-Second Depth & Ladder',
-        desc: 'Direct-feed simulated ladder trading for ultra-fast scalping and spread entries.',
+        title: 'Custom Formula Studio',
+        desc: 'Create, color, configure, and plot your own expression-based oscillators or price overlays live.',
       },
       {
-        title: 'MCX Extended Commodities',
-        desc: 'Practice evening sessions on Crude Oil, Gold, Silver, and Natural Gas until 11:30 PM.',
+        title: '5-Year Historical Bar Replay',
+        desc: 'Select any custom date window across 5 years of market archives and step through candles bar-by-bar.',
       },
     ],
-    ctaText: 'Open Pro Simulator',
-    ctaLink: '/dashboard',
-    badge: 'Zero Commission · Free Forever',
+    ctaText: 'Launch Pro Charts',
+    ctaLink: '/signup',
+    badge: 'Smooth Multi-Pane Layout',
   },
   {
     id: 2,
     anchor: 'investors-edge',
-    tag: "THE INVESTOR'S EDGE",
-    title: 'Diversified Baskets & Marquee Trackers.',
-    subtitle: 'Simulate long-term compounding with institutional thematic baskets and superstar investor portfolios.',
+    tag: '77+ DRAWING TOOLS & POSITIONS',
+    title: 'Institutional Drafting & Live Position Tracking.',
+    subtitle: 'Analyze structures with full vector tools and monitor open trades moving up or down directly on your price chart.',
     points: [
       {
-        title: 'High-Conviction Themes',
-        desc: 'Practice holding curated baskets in Defence, Green Energy, Tech, and Dividend Aristocrats.',
+        title: 'Full Vector Drafting Suite',
+        desc: 'Regression Trend, Andrew Pitchforks, Fixed Range Volume Profile (POC), Anchored VWAP, Harmonics, and Elliott Waves.',
       },
       {
-        title: 'Superstar Investor Portfolios',
-        desc: "Track and test portfolios mirroring India's top marquee value investors with simulated trades.",
+        title: 'Live Chart Position Up/Down Band',
+        desc: 'See Entry Price, favorable/adverse shaded profit zone, live ticking P&L, Reverse, and 1-click Close right on canvas.',
       },
       {
-        title: 'Simulated CAGR Tracking',
-        desc: 'Experience real portfolio rebalancing, dividend accruals, and risk metrics over time.',
+        title: 'Long / Short R:R Position Tool',
+        desc: 'Drag risk-to-reward target & stop zones interactively with candle-anchored precision.',
       },
     ],
-    ctaText: 'Explore Thematic Baskets',
-    ctaLink: '/dashboard',
-    badge: 'Curated Dalal Street Portfolios',
+    ctaText: 'Explore Pro Drafting',
+    ctaLink: '/signup',
+    badge: '77+ Crisp Vector Tools',
   },
   {
     id: 3,
     anchor: 'features',
     tag: 'SAFE PAPER TRADING',
-    title: '₹10,00,000 Virtual Capital. Zero Risk.',
-    subtitle: "Dalal Street's most comprehensive simulation environment for traders, students, and systematic quants.",
+    title: 'Controlled Virtual Capital. Zero Real Exposure.',
+    subtitle: 'Practice Equities, Futures, Options, and MCX Commodities in a disciplined sandbox with strict execution controls.',
     points: [
       {
         title: 'Zero Financial Exposure',
-        desc: 'Experience genuine market volatility without risking real savings or personal funds.',
+        desc: 'Experience genuine intraday and evening MCX volatility without risking personal savings.',
       },
       {
-        title: '₹10 Lakh Pre-Funded Wallet',
-        desc: 'Ready to deploy immediately across Equities, F&O options, MTF intraday, and commodities.',
+        title: 'Admin-Controlled Capital Desk',
+        desc: 'Virtual capital balances and account allocations are centrally managed by authorized administrators.',
       },
       {
-        title: '1-Click Portfolio Reset',
-        desc: 'Test high-risk strategies boldly and reset your virtual balance to ₹10,00,000 whenever you wish.',
+        title: 'Market, Limit, SL & SL-L Tickets',
+        desc: 'Trade via streamlined 1-click Market triggers or precision Limit and Stop-Loss order tickets.',
       },
     ],
-    ctaText: 'Start Free Paper Trading',
-    ctaLink: '/auth',
+    ctaText: 'Create Free Account',
+    ctaLink: '/signup',
     badge: '100% Free · No Demat Required',
   },
 ];
@@ -536,8 +536,8 @@ const FAQS = [
     a: 'Never. You trade with a ₹10,00,000 virtual balance. There are zero real deposits, zero withdrawals, and zero financial risk.',
   },
   {
-    q: 'Can I reset my paper portfolio balance?',
-    a: 'Yes. You can reset your virtual balance back to ₹10,00,000 at any time from your dashboard settings.',
+    q: 'How is virtual paper trading capital managed?',
+    a: 'Fiona uses administrator-controlled virtual capital for practice simulation. Users cannot deposit or withdraw real money, ensuring 100% risk-free learning.',
   },
   {
     q: 'Is this affiliated with a real broker?',
@@ -594,17 +594,7 @@ export default function Landing() {
   const [algoLang, setAlgoLang] = useState('python');
   const [copiedCode, setCopiedCode] = useState(false);
   const [selectedPocket, setSelectedPocket] = useState(0);
-  const [activeSuiteSlide, setActiveSuiteSlide] = useState(0);
-  const [suiteProgress, setSuiteProgress] = useState(0);
-  const suiteRef = useRef(null);
-  const activeSlideRef = useRef(0);
-  const isTransitioningRef = useRef(false);
-  const transitionTimerRef = useRef(null);
-  const wheelAccumulatorRef = useRef(0);
-  const wheelTimerRef = useRef(null);
-  const touchStartXRef = useRef(null);
-  const touchStartYRef = useRef(null);
-  const touchStartTimeRef = useRef(null);
+  const [activeSuiteTab, setActiveSuiteTab] = useState(0);
 
   useEffect(() => {
     document.documentElement.classList.add('lp-mode');
@@ -612,208 +602,6 @@ export default function Landing() {
     return () => {
       document.documentElement.classList.remove('lp-mode');
       document.body.classList.remove('lp-mode');
-    };
-  }, []);
-
-  useEffect(() => {
-    activeSlideRef.current = activeSuiteSlide;
-  }, [activeSuiteSlide]);
-
-  const TOTAL_SUITE_SLIDES = SUITE_SHOWCASE_DATA.length;
-
-  // Jump or transition to a specific slide with transition lock and optional smooth scroll sync
-  const goToSlide = (nextIdx, syncScroll = true) => {
-    const clamped = Math.max(0, Math.min(TOTAL_SUITE_SLIDES - 1, nextIdx));
-    if (clamped === activeSlideRef.current && isTransitioningRef.current) return;
-
-    setActiveSuiteSlide(clamped);
-    activeSlideRef.current = clamped;
-    isTransitioningRef.current = true;
-
-    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-    transitionTimerRef.current = setTimeout(() => {
-      isTransitioningRef.current = false;
-      wheelAccumulatorRef.current = 0;
-    }, 550);
-
-    if (syncScroll && suiteRef.current) {
-      const rect = suiteRef.current.getBoundingClientRect();
-      const suiteTop = rect.top + window.scrollY;
-      const totalDist = suiteRef.current.offsetHeight - window.innerHeight;
-      if (totalDist > 0) {
-        const targetProgress = clamped / (TOTAL_SUITE_SLIDES - 1);
-        const targetY = suiteTop + targetProgress * totalDist;
-        window.scrollTo({ top: targetY, behavior: 'auto' });
-      }
-    }
-  };
-
-  const jumpToSuiteSlide = (idx) => {
-    goToSlide(idx, true);
-  };
-
-  // Touch gesture handling: horizontal and vertical swipes
-  const handleTouchStart = (e) => {
-    touchStartXRef.current = e.touches[0].clientX;
-    touchStartYRef.current = e.touches[0].clientY;
-    touchStartTimeRef.current = Date.now();
-  };
-
-  const handleTouchEnd = (e) => {
-    if (touchStartXRef.current === null || touchStartYRef.current === null) return;
-    const diffX = touchStartXRef.current - e.changedTouches[0].clientX;
-    const diffY = touchStartYRef.current - e.changedTouches[0].clientY;
-
-    const isHorizontalSwipe = Math.abs(diffX) > 40 && Math.abs(diffX) > Math.abs(diffY);
-    const isVerticalSwipe = Math.abs(diffY) > 45 && Math.abs(diffY) > Math.abs(diffX);
-
-    const cur = activeSlideRef.current;
-
-    if (isHorizontalSwipe) {
-      if (diffX > 0 && cur < TOTAL_SUITE_SLIDES - 1) {
-        goToSlide(cur + 1, true);
-      } else if (diffX < 0 && cur > 0) {
-        goToSlide(cur - 1, true);
-      }
-    } else if (isVerticalSwipe) {
-      if (!suiteRef.current) return;
-      const rect = suiteRef.current.getBoundingClientRect();
-      const windowH = window.innerHeight;
-      const isPinned = rect.top <= 10 && rect.bottom >= windowH - 10;
-
-      if (isPinned) {
-        if (diffY > 0 && cur < TOTAL_SUITE_SLIDES - 1) {
-          goToSlide(cur + 1, true);
-        } else if (diffY < 0 && cur > 0) {
-          goToSlide(cur - 1, true);
-        }
-      }
-    }
-
-    touchStartXRef.current = null;
-    touchStartYRef.current = null;
-  };
-
-  // Global Wheel, Scroll, and Keyboard Handlers
-  useEffect(() => {
-    const handleSuiteScroll = () => {
-      if (!suiteRef.current) return;
-      const rect = suiteRef.current.getBoundingClientRect();
-      const windowH = window.innerHeight;
-      const totalDist = suiteRef.current.offsetHeight - windowH;
-      if (totalDist <= 0) return;
-
-      const scrolled = -rect.top;
-      const progress = Math.min(Math.max(scrolled / totalDist, 0), 1);
-      setSuiteProgress(progress);
-
-      // Map native scrollbar drag to active slide when not in active transition
-      if (!isTransitioningRef.current) {
-        const slideIdx = Math.min(
-          Math.floor(progress * TOTAL_SUITE_SLIDES + 0.05),
-          TOTAL_SUITE_SLIDES - 1
-        );
-        if (slideIdx !== activeSlideRef.current && slideIdx >= 0) {
-          setActiveSuiteSlide(slideIdx);
-          activeSlideRef.current = slideIdx;
-        }
-      }
-    };
-
-    const handleWheel = (e) => {
-      if (!suiteRef.current) return;
-      const rect = suiteRef.current.getBoundingClientRect();
-      const windowH = window.innerHeight;
-
-      // Pinned condition: top has reached top (<= 4px) and bottom hasn't scrolled past (>= windowH - 4px)
-      const isPinned = rect.top <= 4 && rect.bottom >= windowH - 4;
-
-      if (!isPinned) {
-        wheelAccumulatorRef.current = 0;
-        return;
-      }
-
-      const cur = activeSlideRef.current;
-
-      // Downward Wheel (Advance)
-      if (e.deltaY > 0) {
-        if (cur < TOTAL_SUITE_SLIDES - 1) {
-          // Inside slides: prevent page scroll and step to next slide
-          e.preventDefault();
-          if (isTransitioningRef.current) return;
-
-          wheelAccumulatorRef.current += e.deltaY;
-          if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
-          wheelTimerRef.current = setTimeout(() => {
-            wheelAccumulatorRef.current = 0;
-          }, 300);
-
-          if (wheelAccumulatorRef.current >= 24) {
-            wheelAccumulatorRef.current = 0;
-            goToSlide(cur + 1, true);
-          }
-        } else {
-          // On the LAST slide: Release pinned section to continue natural page scroll downward!
-          wheelAccumulatorRef.current = 0;
-        }
-      }
-      // Upward Wheel (Reverse)
-      else if (e.deltaY < 0) {
-        if (cur > 0) {
-          // Inside slides: prevent page scroll and step to previous slide
-          e.preventDefault();
-          if (isTransitioningRef.current) return;
-
-          wheelAccumulatorRef.current += e.deltaY;
-          if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
-          wheelTimerRef.current = setTimeout(() => {
-            wheelAccumulatorRef.current = 0;
-          }, 300);
-
-          if (wheelAccumulatorRef.current <= -24) {
-            wheelAccumulatorRef.current = 0;
-            goToSlide(cur - 1, true);
-          }
-        } else {
-          // On the FIRST slide: Release pinned section to continue natural page scroll upward!
-          wheelAccumulatorRef.current = 0;
-        }
-      }
-    };
-
-    // Keyboard navigation (Arrow keys)
-    const handleKeyDown = (e) => {
-      if (!suiteRef.current) return;
-      const rect = suiteRef.current.getBoundingClientRect();
-      const windowH = window.innerHeight;
-      const isInView = rect.top <= windowH * 0.6 && rect.bottom >= windowH * 0.4;
-      if (!isInView) return;
-
-      const cur = activeSlideRef.current;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-        if (cur < TOTAL_SUITE_SLIDES - 1) {
-          e.preventDefault();
-          goToSlide(cur + 1, true);
-        }
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-        if (cur > 0) {
-          e.preventDefault();
-          goToSlide(cur - 1, true);
-        }
-      }
-    };
-
-    window.addEventListener('scroll', handleSuiteScroll, { passive: true });
-    window.addEventListener('wheel', handleWheel, { passive: false });
-    window.addEventListener('keydown', handleKeyDown);
-    handleSuiteScroll();
-
-    return () => {
-      window.removeEventListener('scroll', handleSuiteScroll);
-      window.removeEventListener('wheel', handleWheel);
-      window.removeEventListener('keydown', handleKeyDown);
-      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-      if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
     };
   }, []);
 
@@ -841,7 +629,10 @@ export default function Landing() {
           'features': 3, 'platform': 3, 'trading-suite': 0
         };
         if (suiteMap[targetId] !== undefined) {
-          setTimeout(() => jumpToSuiteSlide(suiteMap[targetId]), 100);
+          setActiveSuiteTab(suiteMap[targetId]);
+          setTimeout(() => {
+            document.getElementById('trading-suite')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
           return;
         }
         if (targetId && document.getElementById(targetId)) {
@@ -884,7 +675,16 @@ export default function Landing() {
       'features': 3, 'platform': 3, 'trading-suite': 0
     };
     if (suiteMap[id] !== undefined) {
-      jumpToSuiteSlide(suiteMap[id]);
+      setActiveSuiteTab(suiteMap[id]);
+      document.getElementById('trading-suite')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (id === 'trending') {
+      document.getElementById('markets')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (id === 'how') {
+      document.getElementById('trading-suite')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -962,10 +762,10 @@ export default function Landing() {
       <section className="lp-stats">
         <div className="lp-wrap lp-stats-row">
           {[
-            { val: '₹10 Lakh', label: 'Virtual capital per account' },
-            { val: 'Live Feeds', label: 'Tick-by-tick NSE · BSE · MCX', live: true },
-            { val: '1,200+', label: 'NSE, BSE & MCX Instruments' },
-            { val: '100% Free', label: 'No fees, zero brokerage' },
+            { val: '123+ Studies', label: 'Built-in indicators & Custom Formulas' },
+            { val: '77+ Tools', label: 'Vector drafting, AVWAP & FRVP' },
+            { val: 'Split Options', label: 'Live Chain, Greeks & Charting', live: true },
+            { val: '100% Free', label: 'NSE · BSE · MCX Simulator' },
           ].map((s) => (
             <div key={s.label} className="lp-stat">
               <div className="lp-stat-val">
@@ -978,183 +778,89 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ── MODERN STATIC TRADING SUITE SHOWCASE (NO SCROLL-HIJACK SLIDER) ── */}
+      <section className="lp-section lp-alt" id="trading-suite">
+        <div className="lp-wrap">
+          <div className="lp-sec-hd">
+            <span className="lp-sec-pill">UNIFIED WORKSTATION</span>
+            <h2 className="lp-sec-title">
+              Everything Pro Traders Use. <span className="lp-accent">Built Inside Fiona</span>.
+            </h2>
+            <p className="lp-sec-sub">
+              Explore our Split Option Trader, 123+ chart indicators, 77+ TradingView drawing tools, and live on-chart position tracking with smooth natural scrolling.
+            </p>
+          </div>
 
-      {/* ── ADVANCED SCROLL-DRIVEN PINNED FULL-SCREEN TRADING SUITE ── */}
-      <div className="lp-suite-outer" ref={suiteRef} id="trading-suite">
-        <div className="lp-suite-sticky">
+          <div className="lp-tabs-container" id="features">
+            <div className="lp-tabs-bar" role="tablist" aria-label="Platform Capabilities">
+              {SUITE_SLIDES.map((s, idx) => (
+                <button
+                  key={s.id}
+                  id={s.anchor}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSuiteTab === idx}
+                  className={'lp-tab ' + (activeSuiteTab === idx ? 'active' : '')}
+                  onClick={() => setActiveSuiteTab(idx)}
+                >
+                  {s.title}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          {/* Sticky Header with Unified Command Pill & Top Indicators */}
-          <div className="lp-wrap lp-suite-hd">
-            <div className="lp-suite-hd-bar">
-              <div className="lp-suite-hd-left">
-                <span className="lp-suite-tag">TRADING SUITE</span>
-                <span className="lp-suite-tag-sep">/</span>
-              </div>
+          {(() => {
+            const slide = SUITE_SHOWCASE_DATA[activeSuiteTab] || SUITE_SHOWCASE_DATA[0];
+            return (
+              <div className="lp-showcase-card lp-suite-panel" id={slide.anchor}>
+                <div className="lp-showcase-info">
+                  <div className="lp-showcase-header">
+                    <span className="lp-sec-pill">{slide.tag}</span>
+                    <h2 className="lp-showcase-h2">{slide.title}</h2>
+                    <p className="lp-showcase-sub">{slide.subtitle}</p>
+                  </div>
 
-              <div className="lp-suite-center-pill">
-                <span className="lp-suite-pill-dot" />
-                <span className="lp-suite-active-title" key={activeSuiteSlide}>
-                  {SUITE_SLIDES[activeSuiteSlide].title}
-                </span>
-              </div>
+                  <div className="lp-showcase-footer">
+                    <button className="lp-btn-primary" onClick={goAction(slide.ctaLink)}>
+                      {slide.ctaText} &rarr;
+                    </button>
+                    <span className="lp-showcase-badge">
+                      <span className="lp-pulse-dot" /> {slide.badge}
+                    </span>
+                  </div>
+                </div>
 
-              <div className="lp-suite-hd-right">
-                <div className="lp-suite-stepper" aria-label="Suite slide progression">
-                  {SUITE_SLIDES.map((s, idx) => (
-                    <button
-                      key={s.id}
-                      id={s.anchor}
-                      className={'lp-suite-step-bar ' + (activeSuiteSlide === idx ? 'active' : activeSuiteSlide > idx ? 'passed' : '')}
-                      onClick={() => goToSlide(idx, true)}
-                      aria-label={s.title}
-                      title={s.title}
-                    />
+                <div className="lp-showcase-points">
+                  {slide.points.map((pt, pIdx) => (
+                    <div key={pt.title} className="lp-showcase-point">
+                      <div className="lp-showcase-step-num">0{pIdx + 1}</div>
+                      <div className="lp-showcase-pt-body">
+                        <strong className="lp-showcase-pt-title">{pt.title}</strong>
+                        <span className="lp-showcase-pt-desc">{pt.desc}</span>
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
-            </div>
+            );
+          })()}
+
+          <div className="lp-suite-overview-grid" id="platform">
+            {SUITE_SHOWCASE_DATA.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                className={'lp-suite-mini-card' + (activeSuiteTab === idx ? ' active' : '')}
+                onClick={() => setActiveSuiteTab(idx)}
+              >
+                <span className="lp-suite-mini-tag">{item.tag}</span>
+                <strong>{SUITE_SLIDES[idx].title}</strong>
+                <span>{item.badge}</span>
+              </button>
+            ))}
           </div>
-
-          {/* Slide Stage Track with Smooth Horizontal Translation & Touch Gestures */}
-          <div
-            className="lp-suite-stage"
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-          >
-            <div
-              className="lp-suite-track"
-              style={{ transform: `translateX(-${activeSuiteSlide * 100}%)` }}
-            >
-              {SUITE_SHOWCASE_DATA.map((slide, idx) => {
-                const isActive = activeSuiteSlide === idx;
-                const isPrev = activeSuiteSlide > idx;
-                const isNext = activeSuiteSlide < idx;
-                return (
-                  <div
-                    key={slide.id}
-                    className={`lp-suite-slide ${isActive ? 'is-active' : isPrev ? 'is-prev' : 'is-next'}`}
-                    id={slide.anchor}
-                    aria-hidden={!isActive}
-                  >
-                    <div className="lp-wrap">
-                      <div className="lp-showcase-card">
-                        {/* Left Side: Category, Headline, Narrative & Primary Action */}
-                        <div className="lp-showcase-info">
-                          <div className="lp-showcase-header">
-                            <span className="lp-sec-pill">{slide.tag}</span>
-                            <h2 className="lp-showcase-h2">{slide.title}</h2>
-                            <p className="lp-showcase-sub">{slide.subtitle}</p>
-                          </div>
-
-                          <div className="lp-showcase-footer">
-                            <button className="lp-btn-primary" onClick={goAction(slide.ctaLink)}>
-                              {slide.ctaText} &rarr;
-                            </button>
-                            <span className="lp-showcase-badge">
-                              <span className="lp-pulse-dot" /> {slide.badge}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Right Side: Structured Feature Points Cards (Clean Number Badges, Zero SVG) */}
-                        <div className="lp-showcase-points">
-                          {slide.points.map((pt, pIdx) => (
-                            <div
-                              key={pt.title}
-                              className={`lp-showcase-point pt-stagger-${pIdx + 1}`}
-                            >
-                              <div className="lp-showcase-step-num">0{pIdx + 1}</div>
-                              <div className="lp-showcase-pt-body">
-                                <strong className="lp-showcase-pt-title">{pt.title}</strong>
-                                <span className="lp-showcase-pt-desc">{pt.desc}</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Sticky Bottom Nav Controls with Dedicated Animated Progress Bar */}
-          <div className="lp-wrap lp-suite-bottom-nav">
-            {/* Full-width Animated Bottom Progress Bar */}
-            <div
-              className="lp-suite-bottom-progress-track"
-              role="progressbar"
-              aria-valuenow={activeSuiteSlide + 1}
-              aria-valuemin={1}
-              aria-valuemax={SUITE_SHOWCASE_DATA.length}
-              aria-label="Trading Suite Slide Progress"
-            >
-              <div
-                className="lp-suite-bottom-progress-fill"
-                style={{ width: `${((activeSuiteSlide + 1) / SUITE_SHOWCASE_DATA.length) * 100}%` }}
-              />
-            </div>
-
-            <div className="lp-suite-bottom-row">
-              {/* Active Slide Counter */}
-              <div className="lp-suite-counter">
-                <span className="lp-suite-counter-num">0{activeSuiteSlide + 1}</span>
-                <span className="lp-suite-counter-sep">/</span>
-                <span className="lp-suite-counter-total">0{SUITE_SHOWCASE_DATA.length}</span>
-              </div>
-
-              {/* Step Navigation Dots */}
-              <div className="lp-suite-dots" role="tablist" aria-label="Slide Selector">
-                {SUITE_SLIDES.map((s, idx) => (
-                  <button
-                    key={s.id}
-                    role="tab"
-                    aria-selected={activeSuiteSlide === idx}
-                    className={'lp-suite-dot ' + (activeSuiteSlide === idx ? 'active' : '')}
-                    onClick={() => goToSlide(idx, true)}
-                    aria-label={`Jump to ${s.title}`}
-                    title={s.title}
-                  />
-                ))}
-              </div>
-
-              {/* Storytelling Status Hint & Prev/Next Arrows */}
-              <div className="lp-suite-controls-right">
-                <div className="lp-suite-hint">
-                  {activeSuiteSlide === 0 ? (
-                    <span>Scroll down or press &darr; for next slide</span>
-                  ) : activeSuiteSlide === SUITE_SHOWCASE_DATA.length - 1 ? (
-                    <span>Scroll down to continue to Markets &darr;</span>
-                  ) : (
-                    <span>Scroll or use arrow keys &uarr; &darr;</span>
-                  )}
-                </div>
-
-                <div className="lp-suite-arrows">
-                  <button
-                    className="lp-suite-arrow-btn"
-                    disabled={activeSuiteSlide === 0}
-                    onClick={() => goToSlide(activeSuiteSlide - 1, true)}
-                    aria-label="Previous slide"
-                  >
-                    &larr; Prev
-                  </button>
-                  <button
-                    className="lp-suite-arrow-btn"
-                    disabled={activeSuiteSlide === SUITE_SHOWCASE_DATA.length - 1}
-                    onClick={() => goToSlide(activeSuiteSlide + 1, true)}
-                    aria-label="Next slide"
-                  >
-                    Next &rarr;
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
         </div>
-      </div>
+      </section>
 
 
       <section className="lp-section" id="markets">
@@ -1326,15 +1032,18 @@ export default function Landing() {
                   <span>Simulated Monthly Trades:</span>
                   <strong>{tradeCount} Trades / Month</strong>
                 </div>
-                <input
-                  type="range"
-                  min="10"
-                  max="200"
-                  step="5"
-                  value={tradeCount}
-                  onChange={(e) => setTradeCount(Number(e.target.value))}
-                  className="lp-slider"
-                />
+                <div className="lp-trade-pills" role="group" aria-label="Monthly Trade Volume Presets">
+                  {[25, 50, 100, 150, 200].map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      className={'lp-trade-pill' + (tradeCount === cnt ? ' active' : '')}
+                      onClick={() => setTradeCount(cnt)}
+                    >
+                      {cnt} / mo
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1533,7 +1242,7 @@ export default function Landing() {
               <div className="lp-footer-col-title">Platform</div>
               <button className="lp-footer-link" onClick={scrollTo('pricing')}>₹0 Fee Guarantee</button>
               <button className="lp-footer-link" onClick={goAction('/dashboard')}>Virtual ₹10 Lakh Wallet</button>
-              <button className="lp-footer-link" onClick={goAction('/dashboard')}>Reset Virtual Balance</button>
+              <button className="lp-footer-link" onClick={goAction('/dashboard')}>Admin-Controlled Wallet</button>
               <button className="lp-footer-link" onClick={scrollTo('trending')}>Live Ticker Tape</button>
               <Link to="/signup" className="lp-footer-link">Instant Registration</Link>
               <Link to="/login" className="lp-footer-link">Trader Sign In</Link>
