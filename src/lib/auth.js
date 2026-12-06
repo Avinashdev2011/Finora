@@ -506,12 +506,14 @@ export async function updateAccountContact({ channel, target, code }) {
       return { ok: false, msg: res.error || 'Could not update verified contact.' };
     }
     if (res.user) {
+      if (!getAuth()) return { ok: false, msg: 'Signed out before update completed.' };
       const nextSession = { ...curSession, ...res.user, sessionToken: res.sessionToken || curSession.sessionToken, ts: Date.now() };
       set(nextSession);
       return { ok: true, user: nextSession };
     }
   }
 
+  if (!getAuth()) return { ok: false, msg: 'Signed out before update completed.' };
   // Local fallback if session lacked a backend token (e.g. Firebase-only restored session)
   const nextSession = {
     ...(curSession || {}),
@@ -524,10 +526,10 @@ export async function updateAccountContact({ channel, target, code }) {
 
 // ── 9. Sign Out ───────────────────────────────────────────────────
 export async function logout() {
+  set(null);
   try {
     await fbSignOut(auth);
   } catch (e) {
     console.warn('Firebase signout note:', e);
   }
-  set(null);
 }
