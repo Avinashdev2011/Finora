@@ -20,7 +20,7 @@ import {
 } from '../lib/customInd.js';
 import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
 import { openTicket } from '../lib/ui.js';
-import { go } from '../lib/router.jsx';
+import { go, getQuery } from '../lib/router.jsx';
 import Chart, {
   clearDrawings, undoDrawing, redoDrawing, canUndo, canRedo, subscribeDraw, zoomChart
 } from '../components/Chart.jsx';
@@ -268,17 +268,9 @@ export default function Home() {
 
   // Parse URL query params (?sym=, ?view=, ?dock=)
   useEffect(() => {
-    const syncFromHash = () => {
+    const syncFromUrl = () => {
       try {
-        const hash = window.location.hash || '';
-        const qIdx = hash.indexOf('?');
-        if (qIdx === -1) {
-          if (hash === '#/tradeone' || hash === '#tradeone') {
-            setCenterTab('chart');
-          }
-          return;
-        }
-        const sp = new URLSearchParams(hash.slice(qIdx));
+        const sp = getQuery();
         const qSym = sp.get('sym');
         if (qSym && M[qSym]) {
           setSym(qSym);
@@ -287,6 +279,8 @@ export default function Home() {
         const qView = sp.get('view');
         if (qView === 'overview' || qView === 'chart' || qView === 'options') {
           setCenterTab(qView);
+        } else if (!sp.toString()) {
+          setCenterTab('chart');
         }
         const qDock = sp.get('dock');
         if (qDock === 'order' || qDock === 'positions' || qDock === 'orders' || qDock === 'depth') {
@@ -294,9 +288,15 @@ export default function Home() {
         }
       } catch (e) {}
     };
-    syncFromHash();
-    window.addEventListener('hashchange', syncFromHash);
-    return () => window.removeEventListener('hashchange', syncFromHash);
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    window.addEventListener('hashchange', syncFromUrl);
+    window.addEventListener('finora:navigate', syncFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl);
+      window.removeEventListener('hashchange', syncFromUrl);
+      window.removeEventListener('finora:navigate', syncFromUrl);
+    };
   }, []);
 
   // Persist active symbol & reset hovered bar

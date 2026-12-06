@@ -35,8 +35,8 @@ function copyStatic() {
   if (fs.existsSync(path.join(out, 'app.js'))) {
     const js = fs.readFileSync(path.join(out, 'app.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
     const single = html
-      .replace('<link rel="stylesheet" href="app.css">', `<style>${css}</style>`)
-      .replace('<script src="app.js" defer></script>', () => `<script>${js}</script>`)
+      .replace(/<link rel="stylesheet" href="\/?app\.css">/, `<style>${css}</style>`)
+      .replace(/<script src="\/?app\.js" defer><\/script>/, () => `<script>${js}</script>`)
       .replace(/<link rel="manifest"[^>]*>/, '');
     fs.writeFileSync(path.join(out, 'single.html'), single);
   }

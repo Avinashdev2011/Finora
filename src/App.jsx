@@ -1,6 +1,6 @@
 import { Component, useEffect } from 'react';
 import Shell from './components/Shell.jsx';
-import { useRoute, go } from './lib/router.jsx';
+import { useRoute, go, getQuery } from './lib/router.jsx';
 import { useAuth } from './lib/auth.js';
 import { syncServerWallet } from './lib/engine.js';
 import Landing from './pages/Landing.jsx';
@@ -41,6 +41,13 @@ const ROUTES = {
   '/admin': ['Administrator Console', Admin],
 };
 
+function Redirect({ to }) {
+  useEffect(() => {
+    go(to, { replace: true });
+  }, [to]);
+  return null;
+}
+
 class Boundary extends Component {
   state = { e: null };
   static getDerivedStateFromError(e) { return { e }; }
@@ -51,7 +58,7 @@ class Boundary extends Component {
         <div className="card">
           <h2>Something went wrong</h2>
           <p className="mut">{String(this.state.e.message || this.state.e)}</p>
-          <button className="btn pri" onClick={() => { location.hash = '/dashboard'; this.setState({ e: null }); }}>
+          <button className="btn pri" onClick={() => { go('/dashboard'); this.setState({ e: null }); }}>
             Back to Dashboard
           </button>
         </div>
@@ -61,7 +68,7 @@ class Boundary extends Component {
 }
 
 export default function App() {
-  const { path, parts } = useRoute();
+  const { path, parts, query } = useRoute();
   const user = useAuth();
 
   useEffect(() => {
@@ -72,15 +79,11 @@ export default function App() {
     if (user?.email) syncServerWallet(user.email);
   }, [user?.email]);
 
-  // Stock overview route redirects seamlessly into Trading Terminal with symbol selected
+  // Stock overview route redirects seamlessly into Multi-Chart Terminal with symbol selected
   if (parts[0] === 'stock' && parts[1]) {
     const sym = decodeURIComponent(parts[1]);
-    if (!user) {
-      go('/login');
-      return <AuthPage mode="login" />;
-    }
-    go('/charts?sym=' + encodeURIComponent(sym));
-    return null;
+    if (!user) return <Redirect to="/login" />;
+    return <Redirect to={'/charts?sym=' + encodeURIComponent(sym)} />;
   }
 
   // Root route '/' and all landing sections ALWAYS render the Welcome / Landing page
@@ -112,17 +115,11 @@ export default function App() {
 
   // Dedicated Login & Sign Up Pages
   if (path === '/login') {
-    if (user) {
-      go('/dashboard');
-      return null;
-    }
+    if (user) return <Redirect to="/dashboard" />;
     return <AuthPage mode="login" />;
   }
   if (path === '/signup' || path === '/register') {
-    if (user) {
-      go('/dashboard');
-      return null;
-    }
+    if (user) return <Redirect to="/dashboard" />;
     return <AuthPage mode="signup" />;
   }
 
@@ -149,18 +146,16 @@ export default function App() {
   }
 
   // Forward deep-linked chart params on /dashboard?sym=... or ?view= or ?dock= to TradeOne
-  if (path === '/dashboard' && typeof location !== 'undefined' && /(?:\?|&)(?:sym|view|dock)=/.test(location.hash || '')) {
-    const q = (location.hash || '').split('?')[1] || '';
-    if (user && user.phoneVerified) {
-      go('/tradeone?' + q);
-      return null;
+  if (path === '/dashboard' && (query.get('sym') || query.get('view') || query.get('dock'))) {
+    const q = query.toString();
+    if (user && user.phoneVerified && q) {
+      return <Redirect to={'/tradeone?' + q} />;
     }
   }
 
   // Protected Trading Desk Routes: Require active session and mandatory verified mobile number
   if (!user || !user.phoneVerified) {
-    go('/login');
-    return <AuthPage mode="login" />;
+    return <Redirect to="/login" />;
   }
 
   const [title, Page, fill] = ROUTES[path];

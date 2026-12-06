@@ -19,7 +19,7 @@ import MultiChartLayoutMenu, { LAYOUT_META, LayoutIcon } from '../components/Mul
 import { loadCustomIndicators, saveCustomIndicators, loadIndConfig } from '../lib/customInd.js';
 import Ticket from '../components/Ticket.jsx';
 import { SymbolPicker } from '../components/ui.jsx';
-import { go } from '../lib/router.jsx';
+import { go, getQuery } from '../lib/router.jsx';
 import { openTicket } from '../lib/ui.js';
 
 const WL_TABS = [
@@ -137,16 +137,12 @@ export default function Charts() {
 
   useEffect(() => {
     try {
-      const hash = window.location.hash || '';
-      const qIdx = hash.indexOf('?');
-      if (qIdx !== -1) {
-        const sp = new URLSearchParams(hash.slice(qIdx));
-        const s = sp.get('sym');
-        if (s) setPanes((prev) => prev.map((p, idx) => (idx === 0 || sync.symbol ? { ...p, sym: s } : p)));
-        const lay = sp.get('layout');
-        const mappedLay = lay === '1' ? 's' : lay === '3' ? '3s' : lay;
-        if (mappedLay && LAYOUT_META[mappedLay]) setLayout(mappedLay);
-      }
+      const sp = getQuery();
+      const s = sp.get('sym');
+      if (s) setPanes((prev) => prev.map((p, idx) => (idx === 0 || sync.symbol ? { ...p, sym: s } : p)));
+      const lay = sp.get('layout');
+      const mappedLay = lay === '1' ? 's' : lay === '3' ? '3s' : lay;
+      if (mappedLay && LAYOUT_META[mappedLay]) setLayout(mappedLay);
     } catch (e) {}
   }, []);
 

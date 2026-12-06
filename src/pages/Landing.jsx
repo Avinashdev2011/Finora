@@ -698,15 +698,13 @@ export default function Landing() {
     } catch (e) { }
   };
 
-  // Handle incoming hash anchor from other pages (e.g. #trending, #markets)
+  // Handle incoming section path (/pricing, /markets) or hash anchor (#trending, #markets)
   useEffect(() => {
-    const handleHash = () => {
+    const handleSectionNav = () => {
       try {
-        let h = location.hash || '';
-        while (h.startsWith('#')) h = h.slice(1);
-        if (h.startsWith('/#')) h = h.slice(2);
-        if (h.startsWith('/')) h = h.slice(1);
-        const targetId = h.split('?')[0].toLowerCase().trim();
+        let raw = (location.hash || '').replace(/^#+/, '') || location.pathname || '';
+        if (raw.startsWith('/')) raw = raw.slice(1);
+        const targetId = raw.split('?')[0].toLowerCase().trim();
         const suiteMap = {
           'opinion-desk': 0, 'opinions': 0,
           'active-traders': 1, 'traders': 1,
@@ -728,9 +726,15 @@ export default function Landing() {
       } catch (e) { }
     };
 
-    handleHash();
-    window.addEventListener('hashchange', handleHash);
-    return () => window.removeEventListener('hashchange', handleHash);
+    handleSectionNav();
+    window.addEventListener('popstate', handleSectionNav);
+    window.addEventListener('hashchange', handleSectionNav);
+    window.addEventListener('finora:navigate', handleSectionNav);
+    return () => {
+      window.removeEventListener('popstate', handleSectionNav);
+      window.removeEventListener('hashchange', handleSectionNav);
+      window.removeEventListener('finora:navigate', handleSectionNav);
+    };
   }, []);
 
   const handleConvSubmit = (e) => {

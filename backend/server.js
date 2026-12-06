@@ -802,10 +802,10 @@ function parseRssItems(xmlText) {
   return items;
 }
 const FALLBACK_NEWS = [
-  { title: 'NIFTY 50 & BankNifty Option Chain Activity Highlights Weekly Strike Concentration', source: 'Fiona Market Desk', pubDate: new Date().toUTCString(), link: '#/options' },
-  { title: 'NSE Sectoral Pulse: Banking, IT and Auto Futures Lead Institutional Open Interest', source: 'Fiona Research', pubDate: new Date().toUTCString(), link: '#/dashboard' },
-  { title: 'MCX Evening Session: Crude Oil, Gold & Silver Liquidity Extends Until 11:30 PM IST', source: 'Fiona Commodities', pubDate: new Date().toUTCString(), link: '#/charts?sym=CRUDEOIL' },
-  { title: 'Global Forex Watch: USD/INR, EUR/USD and GBP/USD Track Central Bank Yield Expectations', source: 'Fiona FX Desk', pubDate: new Date().toUTCString(), link: '#/charts?sym=USDINR' },
+  { title: 'NIFTY 50 & BankNifty Option Chain Activity Highlights Weekly Strike Concentration', source: 'Fiona Market Desk', pubDate: new Date().toUTCString(), link: '/options' },
+  { title: 'NSE Sectoral Pulse: Banking, IT and Auto Futures Lead Institutional Open Interest', source: 'Fiona Research', pubDate: new Date().toUTCString(), link: '/dashboard' },
+  { title: 'MCX Evening Session: Crude Oil, Gold & Silver Liquidity Extends Until 11:30 PM IST', source: 'Fiona Commodities', pubDate: new Date().toUTCString(), link: '/charts?sym=CRUDEOIL' },
+  { title: 'Global Forex Watch: USD/INR, EUR/USD and GBP/USD Track Central Bank Yield Expectations', source: 'Fiona FX Desk', pubDate: new Date().toUTCString(), link: '/charts?sym=USDINR' },
 ];
 
 /* ---------- http ---------- */

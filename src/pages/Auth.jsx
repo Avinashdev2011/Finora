@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, go } from '../lib/router.jsx';
+import { Link, go, getQuery } from '../lib/router.jsx';
 import {
   useAuth,
   login,
@@ -100,18 +100,15 @@ export default function AuthPage({ mode = 'login' }) {
   // Read phone or email from query if passed from landing hero or CTA
   useEffect(() => {
     try {
-      const q = location.hash.split('?')[1];
-      if (q) {
-        const params = new URLSearchParams(q);
-        const p = params.get('phone');
-        if (p) {
-          const cleanP = p.replace(/\D/g, '').slice(-10);
-          setPhone(cleanP);
-          setLoginPhone(cleanP);
-        }
-        const m = params.get('email');
-        if (m) setEmail(m);
+      const params = getQuery();
+      const p = params.get('phone');
+      if (p) {
+        const cleanP = p.replace(/\D/g, '').slice(-10);
+        setPhone(cleanP);
+        setLoginPhone(cleanP);
       }
+      const m = params.get('email');
+      if (m) setEmail(m);
     } catch (e) {}
   }, []);
 

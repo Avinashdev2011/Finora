@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { FiRefreshCw, FiBookOpen, FiGlobe, FiExternalLink, FiCheckCircle, FiBarChart2 } from 'react-icons/fi';
 import { getApiBase } from '../lib/market.js';
 import { notify } from '../lib/engine.js';
-import { go } from '../lib/router.jsx';
+import { go, useRoute } from '../lib/router.jsx';
 import { Card, Pills } from '../components/ui.jsx';
 
 const ACADEMY_CONTENT = {
@@ -126,7 +126,8 @@ const ACADEMY_CONTENT = {
 };
 
 export default function AcademyNews() {
-  const initialTab = typeof location !== 'undefined' && location.hash.includes('/learn') ? 'learn' : 'news';
+  const { rawPath } = useRoute();
+  const initialTab = rawPath === '/learn' ? 'learn' : 'news';
   const [tab, setTab] = useState(initialTab);
   const [lang, setLang] = useState('en');
   const [news, setNews] = useState([]);

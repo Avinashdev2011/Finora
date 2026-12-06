@@ -153,7 +153,7 @@ export default function Shell({ children, fill }) {
   const S = getS();
   const ui = useUI();
   const user = useAuth() || {};
-  const { path } = useRoute();
+  const { path, query } = useRoute();
 
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -331,13 +331,13 @@ export default function Shell({ children, fill }) {
             </Link>
             <Link
               to="/tradeone?view=overview"
-              className={'to-nav-link ' + ((typeof location !== 'undefined' && location.hash.includes('view=overview')) ? 'active' : '')}
+              className={'to-nav-link ' + (isActive(path, '/tradeone') && query.get('view') === 'overview' ? 'active' : '')}
             >
               Markets
             </Link>
             <Link
               to="/tradeone"
-              className={'to-nav-link ' + (isActive(path, '/tradeone') && !(typeof location !== 'undefined' && (location.hash.includes('view=overview') || location.hash.includes('dock=positions'))) ? 'active' : '')}
+              className={'to-nav-link ' + (isActive(path, '/tradeone') && query.get('view') !== 'overview' && query.get('dock') !== 'positions' ? 'active' : '')}
             >
               TradeOne
             </Link>
@@ -355,7 +355,7 @@ export default function Shell({ children, fill }) {
             </Link>
             <Link
               to="/tradeone?dock=positions"
-              className={'to-nav-link ' + ((typeof location !== 'undefined' && location.hash.includes('dock=positions')) ? 'active' : '')}
+              className={'to-nav-link ' + (isActive(path, '/tradeone') && query.get('dock') === 'positions' ? 'active' : '')}
             >
               Positions{posCount > 0 ? ` (${posCount})` : ''}
             </Link>
