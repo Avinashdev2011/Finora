@@ -66,10 +66,8 @@ export default function AuthPage({ mode = 'login' }) {
   const [loginPhoneOtp, setLoginPhoneOtp] = useState('');
   const [loginOtpSent, setLoginOtpSent] = useState(false);
 
-  // Free OTP Virtual Inbox previews (only set when free provider / devCode is active)
-  const [loginOtpMeta, setLoginOtpMeta] = useState(null);
+  // Free Email OTP preview (when free/console email provider is active)
   const [emailOtpMeta, setEmailOtpMeta] = useState(null);
-  const [phoneOtpMeta, setPhoneOtpMeta] = useState(null);
 
   // Timers & cooldowns
   const [emailResendTimer, setEmailResendTimer] = useState(0);
@@ -178,8 +176,7 @@ export default function AuthPage({ mode = 'login' }) {
       if (r.ok) {
         setLoginOtpSent(true);
         setPhoneResendTimer(30);
-        setLoginOtpMeta(r.devCode ? { code: r.devCode, provider: r.provider, target: '+91 ' + loginPhone } : null);
-        setInfo(r.msg || `Verification code sent to +91 ${loginPhone}.`);
+        setInfo(r.msg || `SMS verification code sent to +91 ${loginPhone}.`);
       } else {
         setErr(r.msg || 'Could not send SMS code.');
       }
@@ -310,21 +307,10 @@ export default function AuthPage({ mode = 'login' }) {
       if (r.ok) {
         setEmailVerified(true);
         if (r.emailToken) setEmailToken(r.emailToken);
-        // Sequential redirect: Email is verified -> Immediately redirect to Mobile verification!
+        // Advance directly to Mobile SMS verification after Email OTP is confirmed
         setStage(3);
         setEmailOtpMeta(null);
-        setInfo('Email verified successfully! Now complete mandatory mobile verification.');
-        // Auto-dispatch SMS if phone number was prefilled
-        if (phone && phone.length === 10) {
-          sendPhoneOtp(phone, 'recaptcha-container').then((pRes) => {
-            if (pRes.ok) {
-              setPhoneOtpSent(true);
-              setPhoneResendTimer(30);
-              setPhoneOtpMeta(pRes.devCode ? { code: pRes.devCode, provider: pRes.provider, target: '+91 ' + phone } : null);
-              if (pRes.msg) setInfo(pRes.msg);
-            }
-          });
-        }
+        setInfo('Email verified successfully. Enter your mobile number to receive a Firebase SMS OTP.');
       } else {
         setErr(r.msg || 'Invalid email verification code.');
       }
@@ -370,7 +356,6 @@ export default function AuthPage({ mode = 'login' }) {
       if (r.ok) {
         setPhoneOtpSent(true);
         setPhoneResendTimer(30);
-        setPhoneOtpMeta(r.devCode ? { code: r.devCode, provider: r.provider, target: '+91 ' + phone } : null);
         setInfo(r.msg || `SMS verification code sent to +91 ${phone}.`);
       } else {
         setErr(r.msg || 'Could not send SMS code.');
@@ -428,8 +413,8 @@ export default function AuthPage({ mode = 'login' }) {
       {/* Full Website Navigation Bar */}
       <LandingHeader />
 
-      {/* Hidden reCAPTCHA container for Firebase Phone Auth */}
-      <div id="recaptcha-container" style={{ position: 'fixed', bottom: 0, right: 0, opacity: 0, pointerEvents: 'none', zIndex: -1 }} />
+      {/* reCAPTCHA container for Firebase Phone Auth */}
+      <div id="recaptcha-container" style={{ position: 'fixed', bottom: 8, right: 8, zIndex: 50 }} />
 
       <div className="auth-center-container">
         {/* Left Side Panel */}
@@ -455,7 +440,7 @@ export default function AuthPage({ mode = 'login' }) {
             </div>
             <div className="auth-perk-item">
               <FiCheckCircle className="auth-perk-icon" />
-              <span>Mandatory mobile phone verification security</span>
+              <span>Firebase mobile &amp; email verification security</span>
             </div>
             <div className="auth-perk-item">
               <FiCheckCircle className="auth-perk-icon" />
@@ -500,8 +485,8 @@ export default function AuthPage({ mode = 'login' }) {
                 : stage === 1
                 ? 'Create Free Account'
                 : stage === 2
-                ? 'Verify Email Address'
-                : 'Mandatory Mobile Verification'}
+                ? 'Sign Up'
+                : 'Verify Mobile Number'}
             </h2>
             <p className="mut sm" style={{ margin: 0, fontSize: 12.5 }}>
               {tab === 'login'
@@ -510,7 +495,7 @@ export default function AuthPage({ mode = 'login' }) {
                 ? '₹10,00,000 virtual balance · Zero financial risk'
                 : stage === 2
                 ? 'Enter the 6-digit verification code sent to your email'
-                : 'Mobile number verification is mandatory before trading'}
+                : 'Enter the verification code sent via SMS to your mobile'}
             </p>
           </div>
 
@@ -598,14 +583,6 @@ export default function AuthPage({ mode = 'login' }) {
                     </form>
                   ) : (
                     <form onSubmit={handleVerifyLoginPhoneOtp}>
-                      {loginOtpMeta && (
-                        <FreeOtpCard
-                          channel="phone"
-                          target={loginOtpMeta.target}
-                          code={loginOtpMeta.code}
-                          onAutoFill={(c) => { setLoginPhoneOtp(c); setErr(''); }}
-                        />
-                      )}
                       <div className="field" style={{ marginBottom: 12 }}>
                         <div className="row between" style={{ marginBottom: 4 }}>
                           <label className="sm" style={{ fontWeight: 600, color: '#334155', fontSize: 13 }}>
@@ -639,7 +616,7 @@ export default function AuthPage({ mode = 'login' }) {
                           <button
                             type="button"
                             style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 11.5, cursor: 'pointer' }}
-                            onClick={() => { setLoginOtpSent(false); setLoginPhoneOtp(''); setLoginOtpMeta(null); }}
+                            onClick={() => { setLoginOtpSent(false); setLoginPhoneOtp(''); }}
                           >
                             Change Number
                           </button>
@@ -734,26 +711,8 @@ export default function AuthPage({ mode = 'login' }) {
               ═══════════════════════════════════════════════════════════ */}
           {tab === 'signup' && (
             <div className="auth-form-body">
-              {/* Sequential Wizard Flow Indicator */}
-              <div className="auth-step-wizard">
-                <div className={'auth-wizard-node ' + (stage === 1 ? 'active' : stage > 1 ? 'done' : '')}>
-                  {stage > 1 ? <FiCheck size={12} /> : <span>1</span>}
-                  <span>Email</span>
-                </div>
-                <span className="auth-wizard-sep">&rarr;</span>
-                <div className={'auth-wizard-node ' + (stage === 2 ? 'active' : stage > 2 ? 'done' : '')}>
-                  {stage > 2 ? <FiCheck size={12} /> : <span>2</span>}
-                  <span>Verify Email</span>
-                </div>
-                <span className="auth-wizard-sep">&rarr;</span>
-                <div className={'auth-wizard-node ' + (stage === 3 ? 'active' : '')}>
-                  <span>3</span>
-                  <span>Mobile OTP</span>
-                </div>
-              </div>
-
               {/* ──────────────────────────────────────────────────────
-                  STAGE 1: IN FRONT SHOW EMAIL & BASIC DETAILS
+                  STAGE 1: SIGN UP DETAILS
                   ────────────────────────────────────────────────────── */}
               {stage === 1 && (
                 <div>
@@ -855,10 +814,10 @@ export default function AuthPage({ mode = 'login' }) {
                       {loading ? (
                         <span className="auth-btn-loading-wrap">
                           <FiRefreshCw className="spin" size={14} style={{ marginRight: 6 }} />
-                          <span>Dispatching Email OTP...</span>
+                          <span>Signing Up...</span>
                         </span>
                       ) : (
-                        <>Verify Email Address <FiArrowRight size={14} /></>
+                        <>Sign Up <FiArrowRight size={14} /></>
                       )}
                     </button>
                   </form>
@@ -870,10 +829,7 @@ export default function AuthPage({ mode = 'login' }) {
                   ────────────────────────────────────────────────────── */}
               {stage === 2 && (
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <div className="auth-step-pill">
-                      <span>Step 1: Email Verification</span>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 8 }}>
                     <button
                       type="button"
                       style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
@@ -1010,15 +966,11 @@ export default function AuthPage({ mode = 'login' }) {
                     <span className="auth-status-badge verified">Verified</span>
                   </div>
 
-                  <div className="auth-step-pill" style={{ marginBottom: 10 }}>
-                    <span>Step 2: Mandatory Mobile Verification</span>
-                  </div>
-
                   {!phoneOtpSent ? (
                     <form onSubmit={handleSendMobileOtp}>
                       <div className="field" style={{ marginBottom: 12 }}>
                         <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
-                          Mobile Number <span style={{ color: '#dc2626' }}>*</span> (Mandatory SMS OTP)
+                          Mobile Number <span style={{ color: '#dc2626' }}>*</span>
                         </label>
                         <div className="auth-input-wrapper auth-phone-wrapper">
                           <span className="input-prefix-tag">+91</span>
@@ -1034,7 +986,7 @@ export default function AuthPage({ mode = 'login' }) {
                           />
                         </div>
                         <span className="mut sm" style={{ display: 'block', marginTop: 4, fontSize: 11.5 }}>
-                          A 6-digit SMS verification code will be sent to your mobile.
+                          A 6-digit SMS verification code will be sent to your mobile via Firebase.
                         </span>
                       </div>
 
@@ -1049,14 +1001,6 @@ export default function AuthPage({ mode = 'login' }) {
                     </form>
                   ) : (
                     <form onSubmit={handleVerifyMobileAndComplete}>
-                      {phoneOtpMeta && (
-                        <FreeOtpCard
-                          channel="phone"
-                          target={phoneOtpMeta.target}
-                          code={phoneOtpMeta.code}
-                          onAutoFill={(c) => { setPhoneOtp(c); setErr(''); }}
-                        />
-                      )}
                       <div className="field" style={{ marginBottom: 12 }}>
                         <div className="row between" style={{ marginBottom: 4 }}>
                           <label className="sm" style={{ fontWeight: 600, color: '#334155', fontSize: 13 }}>
@@ -1090,7 +1034,7 @@ export default function AuthPage({ mode = 'login' }) {
                           <button
                             type="button"
                             style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 11.5, cursor: 'pointer' }}
-                            onClick={() => { setPhoneOtpSent(false); setPhoneOtp(''); setPhoneOtpMeta(null); }}
+                            onClick={() => { setPhoneOtpSent(false); setPhoneOtp(''); }}
                           >
                             Change Number
                           </button>
@@ -1126,7 +1070,7 @@ export default function AuthPage({ mode = 'login' }) {
           {/* Footer Security Badge */}
           <div className="auth-card-footer-badge">
             <FiShield className="up" />
-            <span>100% Risk-Free Simulation · Free Email &amp; Mobile OTP</span>
+            <span>100% Risk-Free Simulation · Firebase Phone Auth</span>
           </div>
         </div>
       </div>

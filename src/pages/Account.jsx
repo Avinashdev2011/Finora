@@ -56,15 +56,15 @@ export default function Account() {
     try {
       const res = otpChannel === 'email'
         ? await sendEmailOtp(otpTarget)
-        : await sendPhoneOtp(otpTarget);
+        : await sendPhoneOtp(otpTarget, 'account-recaptcha-container');
       if (res.ok) {
         setOtpSentMeta({
           sent: true,
-          code: res.devCode || '',
-          previewUrl: res.previewUrl || '',
+          code: otpChannel === 'email' ? (res.devCode || '') : '',
+          previewUrl: otpChannel === 'email' ? (res.previewUrl || '') : '',
           target: otpChannel === 'email' ? otpTarget.trim().toLowerCase() : '+91 ' + otpTarget.replace(/\D/g, '').slice(-10)
         });
-        notify(res.msg || 'Free OTP sent', 'ok');
+        notify(res.msg || 'Verification code sent', 'ok');
       } else {
         setOtpErr(res.msg || 'Could not dispatch OTP.');
       }
@@ -141,6 +141,7 @@ export default function Account() {
 
   return (
     <div className="acct-page">
+      <div id="account-recaptcha-container" style={{ position: 'fixed', bottom: 8, right: 8, zIndex: 50 }} />
       {/* Top Action Header */}
       <div className="acct-top-bar">
         <div className="acct-top-left">
@@ -244,9 +245,9 @@ export default function Account() {
               <div className="acct-otp-inline">
                 <div className="acct-otp-inline-hd">
                   <strong>
-                    {otpChannel === 'email' ? 'Free Email OTP Verification' : 'Free Mobile SMS OTP Verification'}
+                    {otpChannel === 'email' ? 'Email OTP Verification' : 'Mobile SMS Verification'}
                   </strong>
-                  <span className="free-otp-cost-pill">FREE · ₹0</span>
+                  <span className="free-otp-cost-pill">{otpChannel === 'email' ? 'FREE · ₹0' : 'Firebase SMS'}</span>
                 </div>
                 {otpErr && <div className="acct-otp-err">{otpErr}</div>}
 
@@ -261,14 +262,14 @@ export default function Account() {
                       onChange={(e) => setOtpTarget(otpChannel === 'phone' ? e.target.value.replace(/\D/g, '') : e.target.value)}
                     />
                     <button type="submit" className="to-btn-primary sm" disabled={otpBusy}>
-                      {otpBusy ? 'Sending...' : 'Send Free OTP'}
+                      {otpBusy ? 'Sending...' : otpChannel === 'email' ? 'Send OTP' : 'Send SMS OTP'}
                     </button>
                   </form>
                 ) : (
                   <form className="acct-otp-verify-wrap" onSubmit={handleConfirmAccountOtp}>
-                    {otpSentMeta.code && (
+                    {otpChannel === 'email' && otpSentMeta.code && (
                       <FreeOtpCard
-                        channel={otpChannel}
+                        channel="email"
                         target={otpSentMeta.target}
                         code={otpSentMeta.code}
                         previewUrl={otpSentMeta.previewUrl}

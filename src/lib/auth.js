@@ -17,6 +17,7 @@ import {
 import {
   sendOtp,
   checkOtp,
+  getVerifyHealth,
   registerAccount,
   loginAccount,
   loginWithPhoneAccount,
@@ -132,40 +133,43 @@ export async function loginWithGoogle() {
   }
 }
 
-// ── 2. Free / Backend Mobile OTP Dispatch (with Firebase fallback only if backend offline) ──
+function mapFirebasePhoneError(fbErr) {
+  const code = String(fbErr?.code || '');
+  const msg = String(fbErr?.message || '');
+  if (code === 'auth/operation-not-allowed' || /OPERATION_NOT_ALLOWED/i.test(msg)) {
+    return 'Firebase Phone Authentication (India +91 SMS) is not enabled in Firebase Console yet. Enable Authentication -> Sign-in method -> Phone and allow India (+91) under SMS Region Policy.';
+  }
+  if (code === 'auth/billing-not-enabled' || /BILLING_NOT_ENABLED/i.test(msg)) {
+    return 'Firebase requires Blaze billing enabled on project fiona-7432f to deliver live SMS OTPs.';
+  }
+  if (code === 'auth/captcha-check-failed' || code === 'auth/invalid-app-credential') {
+    return 'Firebase reCAPTCHA check failed. Ensure this domain is listed in Firebase Authorized Domains and try again.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Too many SMS OTP attempts. Please wait a bit before trying again.';
+  }
+  if (code === 'auth/invalid-phone-number') {
+    return 'Please enter a valid 10-digit Indian mobile number.';
+  }
+  return msg || 'Could not send SMS verification code via Firebase.';
+}
+
+// ── 2. Firebase Phone Number OTP Dispatch (Direct SMS to Mobile) ───
 export async function sendPhoneOtp(phone, containerId = 'recaptcha-container') {
   const formatted = normPhone(phone);
   if (!formatted) {
     return { ok: false, msg: 'Please enter a valid 10-digit Indian mobile number.' };
   }
 
-  const rawDigits = formatted.replace('+91', '');
-
-  // Try free/configured backend SMS OTP gateway first (instant, ₹0 cost in free_code mode)
-  try {
-    const backendRes = await sendOtp('phone', rawDigits);
-    if (backendRes.ok) {
-      activePhoneConfirmation = { backend: true, phone: rawDigits };
-      return {
-        ok: true,
-        provider: backendRes.provider || 'free_sms',
-        isFree: !!backendRes.isFree,
-        devCode: backendRes.devCode || '',
-        msg: backendRes.hint || `Verification code sent to ${formatted}.`
-      };
-    }
-    if (!backendRes.unreachable) {
-      return { ok: false, msg: backendRes.error || 'Failed to send SMS code. Please try again.' };
-    }
-  } catch (serverErr) {
-    // Only fall back to Firebase if backend server is unreachable
-  }
-
-  // Fallback to Firebase Phone Auth ONLY when verification backend is offline
+  let fbFailure = null;
   try {
     if (typeof window !== 'undefined') {
       const container = document.getElementById(containerId);
       if (container) {
+        if (activeRecaptchaVerifier && container.childElementCount === 0) {
+          try { activeRecaptchaVerifier.clear(); } catch (e) {}
+          activeRecaptchaVerifier = null;
+        }
         const fbPromise = (async () => {
           if (!activeRecaptchaVerifier) {
             container.innerHTML = '';
@@ -177,35 +181,56 @@ export async function sendPhoneOtp(phone, containerId = 'recaptcha-container') {
                 activeRecaptchaVerifier = null;
               }
             });
-            await activeRecaptchaVerifier.render();
+            await Promise.race([
+              activeRecaptchaVerifier.render(),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('reCAPTCHA load timed out.')), 12000))
+            ]);
           }
 
-          const confirmationResult = await signInWithPhoneNumber(auth, formatted, activeRecaptchaVerifier);
+          const confirmationResult = await Promise.race([
+            signInWithPhoneNumber(auth, formatted, activeRecaptchaVerifier),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Firebase SMS request timed out.')), 60000))
+          ]);
           activePhoneConfirmation = confirmationResult;
           return {
             ok: true,
             provider: 'firebase',
-            isFree: true,
-            msg: `SMS verification code sent to ${formatted} via Firebase.`
+            msg: `6-digit SMS verification code sent to ${formatted} via Firebase.`
           };
         })();
 
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Firebase SMS timeout')), 12000)
-        );
-
-        return await Promise.race([fbPromise, timeoutPromise]);
+        return await fbPromise;
       }
     }
   } catch (fbErr) {
-    console.warn('Firebase SMS fallback failed:', fbErr.message);
+    fbFailure = fbErr;
+    console.warn('Firebase Phone Auth note:', fbErr?.code || fbErr?.message);
     if (activeRecaptchaVerifier) {
       try { activeRecaptchaVerifier.clear(); } catch (e) {}
       activeRecaptchaVerifier = null;
     }
   }
 
-  return { ok: false, msg: 'Could not reach verification server. Ensure the backend is running on port 8787.' };
+  // Only fall back to backend SMS gateway if a real carrier gateway (Fast2SMS/Twilio/MSG91) is configured
+  try {
+    const health = await getVerifyHealth();
+    const realCarrier = health.ok && ['fast2sms', 'twilio', 'msg91'].includes(String(health.sms || ''));
+    if (realCarrier) {
+      const rawDigits = formatted.replace('+91', '');
+      const backendRes = await sendOtp('phone', rawDigits);
+      if (backendRes.ok) {
+        activePhoneConfirmation = { backend: true, phone: rawDigits };
+        return {
+          ok: true,
+          provider: backendRes.provider,
+          msg: `6-digit SMS verification code sent to ${formatted}.`
+        };
+      }
+      return { ok: false, msg: backendRes.error || 'Failed to send SMS code.' };
+    }
+  } catch (e) { /* ignore carrier check error */ }
+
+  return { ok: false, msg: mapFirebasePhoneError(fbFailure) };
 }
 
 // ── 3. Phone OTP Verification ──────────────────────────────────────
@@ -474,7 +499,7 @@ export async function login(email, password) {
   return { ok: false, msg: res.error || 'Invalid email or password.' };
 }
 
-// ── 8. Update / Re-verify Account Email or Phone via Free OTP ─────
+// ── 8. Update / Re-verify Account Email or Phone ──────────────────
 export async function updateAccountContact({ channel, target, code }) {
   const ch = channel === 'email' ? 'email' : 'phone';
   const cleanCode = String(code || '').trim();
@@ -488,10 +513,18 @@ export async function updateAccountContact({ channel, target, code }) {
     return { ok: false, msg: ch === 'email' ? 'Enter a valid email address.' : 'Enter a valid 10-digit Indian mobile number.' };
   }
 
-  const otpTarget = ch === 'email' ? normalizedTarget : normalizedTarget.replace('+91', '');
-  const ver = await checkOtp(ch, otpTarget, cleanCode);
-  if (!ver.ok || !ver.token) {
-    return { ok: false, msg: ver.error || 'Invalid or expired verification code.' };
+  let proofPayload = {};
+  if (ch === 'phone') {
+    const pv = await verifyPhoneOtp(cleanCode, normalizedTarget);
+    if (!pv.ok) return { ok: false, msg: pv.msg || 'Invalid or expired SMS code.' };
+    if (pv.firebasePhoneIdToken) proofPayload.firebasePhoneIdToken = pv.firebasePhoneIdToken;
+    if (pv.phoneToken) proofPayload.token = pv.phoneToken;
+  } else {
+    const ver = await checkOtp('email', normalizedTarget, cleanCode);
+    if (!ver.ok || !ver.token) {
+      return { ok: false, msg: ver.error || 'Invalid or expired verification code.' };
+    }
+    proofPayload.token = ver.token;
   }
 
   const curSession = getAuth();
@@ -500,7 +533,7 @@ export async function updateAccountContact({ channel, target, code }) {
       sessionToken: curSession.sessionToken,
       channel: ch,
       target: normalizedTarget,
-      token: ver.token
+      ...proofPayload
     });
     if (!res.ok) {
       return { ok: false, msg: res.error || 'Could not update verified contact.' };

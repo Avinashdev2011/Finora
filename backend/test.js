@@ -1,5 +1,5 @@
 // Run: node backend/test.js  (starts the server in dev mode with DEV_ECHO and checks the flow)
-process.env.DEV_ECHO = '1'; process.env.PORT = '0';
+process.env.DEV_ECHO = '1'; process.env.PORT = '0'; process.env.SMS_PROVIDER = 'free_code';
 const { server } = require('./server.js'); const assert = require('assert');
 const fs = require('fs'); const path = require('path');
 server.listen(0, async () => {

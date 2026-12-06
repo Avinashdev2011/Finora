@@ -49,7 +49,7 @@ const emailProv =
   ((env.SMTP_USER && env.SMTP_PASS) ? 'smtp' : env.BREVO_API_KEY ? 'brevo' : 'free');
 const smsProv =
   env.SMS_PROVIDER ||
-  (env.FAST2SMS_API_KEY ? 'fast2sms' : env.TWILIO_SID ? 'twilio' : env.MSG91_AUTHKEY ? 'msg91' : 'free_code');
+  (env.FAST2SMS_API_KEY ? 'fast2sms' : env.TWILIO_SID ? 'twilio' : env.MSG91_AUTHKEY ? 'msg91' : 'firebase');
 
 const CFG = {
   port: +env.PORT || 8787,
@@ -296,6 +296,9 @@ const senders = {
     console: async (to, code) => {
       console.log(`[Mobile SMS Code -> ${to}] ${code}`);
       return { delivered: true, free: true, provider: 'console', devCode: code };
+    },
+    firebase: async () => {
+      throw new Error('Mobile SMS OTP is handled directly via Firebase Phone Authentication.');
     },
     fast2sms: async (to, code) => {
       const num = to.replace('+91', '').replace(/^91/, '').trim();
@@ -656,7 +659,7 @@ async function handleAuthGoogle(req, res, body) {
   });
 }
 
-function handleAuthUpdateContact(req, res, body) {
+async function handleAuthUpdateContact(req, res, body) {
   const sess = parseSessionToken(body.sessionToken);
   if (!sess) return bad(res, 401, 'Session expired. Please sign in again.');
 
@@ -669,8 +672,17 @@ function handleAuthUpdateContact(req, res, body) {
     return bad(res, 400, ch === 'email' ? 'Enter a valid email address.' : 'Enter a valid 10-digit Indian mobile number.');
   }
 
-  const proof = parseVerifyToken(body.token, ch, target);
-  if (!proof) return bad(res, 400, 'OTP verification proof is invalid or expired.');
+  let proof = parseVerifyToken(body.token, ch, target);
+  let verifiedViaFirebase = false;
+  if (!proof && ch === 'phone' && body.firebasePhoneIdToken) {
+    const fbPhoneUser = await lookupFirebaseToken(body.firebasePhoneIdToken);
+    if (fbPhoneUser && normPhone(fbPhoneUser.phoneNumber || '') === target) {
+      verifiedViaFirebase = true;
+    }
+  }
+  if (!proof && !verifiedViaFirebase) {
+    return bad(res, 400, 'OTP verification proof is invalid or expired.');
+  }
 
   const users = readUsers();
   const currentEmail = normEmail(sess.email);
@@ -681,7 +693,7 @@ function handleAuthUpdateContact(req, res, body) {
     if (target !== currentEmail && users[target]) {
       return bad(res, 409, 'This email address is already linked to another account.');
     }
-    usedJti.add(proof.j);
+    if (proof) usedJti.add(proof.j);
     if (target !== currentEmail) delete users[currentEmail];
     userRec.email = target;
     userRec.emailVerified = true;
@@ -691,7 +703,7 @@ function handleAuthUpdateContact(req, res, body) {
     if (phoneOwner) {
       return bad(res, 409, 'This mobile number is already registered to another account.');
     }
-    usedJti.add(proof.j);
+    if (proof) usedJti.add(proof.j);
     userRec.phone = target;
     userRec.phoneVerified = true;
     users[normEmail(userRec.email)] = userRec;
@@ -934,7 +946,7 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/auth/login') return handleAuthLogin(req, res, body);
     if (reqPath === '/api/auth/login-phone') return await handleAuthLoginPhone(req, res, body);
     if (reqPath === '/api/auth/google') return await handleAuthGoogle(req, res, body);
-    if (reqPath === '/api/auth/update-contact') return handleAuthUpdateContact(req, res, body);
+    if (reqPath === '/api/auth/update-contact') return await handleAuthUpdateContact(req, res, body);
     if (reqPath === '/api/phone/confirm') return await phoneConfirm(req, res, body);
     if (reqPath === '/api/admin/auth') {
       if (!requireAdmin(req, res, body)) return;
