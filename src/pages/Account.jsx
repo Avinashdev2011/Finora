@@ -31,6 +31,7 @@ export default function Account() {
   const user = useAuth();
 
   const [tab, setTab] = useState('profile');
+  const [navCollapsed, setNavCollapsed] = useState(false);
   const [billing, setBilling] = useState('monthly');
 
   // Contact OTP update state
@@ -192,83 +193,76 @@ export default function Account() {
   };
 
   return (
-    <div className="acc-shell">
-      <div className="acc-layout">
-
-        {/* Left SaaS Sidebar */}
-        <aside className="acc-sidebar">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', marginBottom: 18 }}>
-              <div style={{
-                width: 34, height: 34, borderRadius: 10, background: '#6E52FA', color: '#fff',
-                display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 14, flexShrink: 0,
-              }}>F</div>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.2 }}>Fiona Desk</div>
-                <div style={{ fontSize: 11, color: '#94A3B8' }}>
-                  {planInfo.isTrialActive ? `Pro Trial · ${planInfo.trialDaysLeft}d left` : planInfo.displayPlan.name}
-                </div>
-              </div>
+    <div className="kx-shell">
+      {/* Left Korsat_X_Parmaga Curved Sidebar */}
+      <aside className={'kx-nav' + (navCollapsed ? ' collapsed' : '')}>
+        <ul>
+          <li className="brand">
+            <div className="kx-brand-row">
+              <span className="kx-icon"><strong>F</strong></span>
+              <span className="kx-title">Fiona Desk</span>
             </div>
-
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B', letterSpacing: '0.08em', padding: '0 10px 8px' }}>
-              ACCOUNT SETTINGS
-            </div>
-            <nav style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {TABS.map(({ id, label, Icon }) => {
-                const active = tab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setTab(id)}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
-                      padding: '9px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
-                      background: active ? '#1A1E2B' : 'transparent',
-                      color: active ? '#FFFFFF' : '#94A3B8',
-                      fontSize: 13.5, fontWeight: active ? 600 : 500, whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <Icon size={15} style={{ color: active ? '#6E52FA' : 'currentColor', flexShrink: 0 }} />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B', letterSpacing: '0.08em', padding: '18px 10px 8px' }}>
-              SHORTCUTS
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <button type="button" className="btn ghost sm" style={{ justifyContent: 'flex-start', border: 'none' }} onClick={() => go('/dashboard')}>
-                <FiArrowLeft size={14} /> Back to Workstation
+          </li>
+          {TABS.map(({ id, label, Icon }) => (
+            <li key={id} className={tab === id ? 'active' : ''}>
+              <button type="button" onClick={() => setTab(id)}>
+                <span className="kx-icon"><Icon size={17} /></span>
+                <span className="kx-title">{label}</span>
               </button>
-              <button type="button" className="btn ghost sm" style={{ justifyContent: 'flex-start', border: 'none' }} onClick={() => go('/')}>
-                <FiGlobe size={14} /> Public Website
-              </button>
-            </div>
-          </div>
-
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-              <div style={{
-                width: 32, height: 32, borderRadius: 9999, background: '#6E52FA', color: '#fff',
-                display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 12, flexShrink: 0,
-              }}>{initials}</div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
-                <div style={{ fontSize: 11, color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email || ''}</div>
-              </div>
-            </div>
-            <button type="button" className="btn ghost sm" title="Sign Out" style={{ color: '#f87171', padding: '6px 8px' }} onClick={() => { logout(); go('/welcome'); }}>
-              <FiLogOut size={14} />
+            </li>
+          ))}
+          <li>
+            <button type="button" onClick={() => go('/dashboard')}>
+              <span className="kx-icon"><FiArrowLeft size={17} /></span>
+              <span className="kx-title">Workstation</span>
             </button>
-          </div>
-        </aside>
+          </li>
+          <li>
+            <button type="button" onClick={() => { logout(); go('/welcome'); }}>
+              <span className="kx-icon"><FiLogOut size={17} /></span>
+              <span className="kx-title">Sign Out</span>
+            </button>
+          </li>
+        </ul>
+      </aside>
 
-        {/* Main Full-Width Content Area */}
-        <main className="acc-main">
+      {/* Main Content */}
+      <main className="kx-main">
+        <div className="kx-topbar">
+          <button type="button" className="kx-toggle" onClick={() => setNavCollapsed((v) => !v)} aria-label="Toggle sidebar">
+            <FiSliders size={16} />
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="btn pri sm" onClick={openTopupCheckout}>
+              + Increase Capital (+₹5,00,000 · ₹{TOPUP_COST_INR})
+            </button>
+            <div style={{
+              width: 38, height: 38, borderRadius: '50%', background: '#6E52FA', color: '#fff',
+              display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13,
+            }}>{initials}</div>
+          </div>
+        </div>
+
+        {/* 4-Card KPI Strip */}
+        <div className="kx-cardBox">
+          {[
+            [inr(eq), 'Net Account Equity', FiDollarSign],
+            [inr(avail), 'Available Margin', FiCheckCircle],
+            [sg(day), "Day's P&L", FiActivity],
+            [planInfo.isTrialActive ? `${planInfo.trialDaysLeft}d Trial` : planInfo.displayPlan.name, 'Active Plan', FiLayers],
+          ].map(([val, lbl, Icon]) => (
+            <div key={lbl} className="kx-kpi">
+              <div>
+                <div className="kx-kpi-num mono">{val}</div>
+                <div className="kx-kpi-lbl">{lbl}</div>
+              </div>
+              <Icon size={22} style={{ opacity: 0.75, flexShrink: 0 }} />
+            </div>
+          ))}
+        </div>
+
+        <div className="kx-details">
+          <div className="kx-panel">
 
         {/* TAB 1: PROFILE */}
         {tab === 'profile' && (
@@ -584,8 +578,38 @@ export default function Account() {
             </div>
           </div>
         )}
-        </main>
+        </div>
+
+        {/* Right Identity & Summary Panel */}
+        <div className="kx-panel">
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 14px' }}>Trader Identity</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <div style={{
+              width: 44, height: 44, borderRadius: '50%', background: '#6E52FA', color: '#fff',
+              display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 15, flexShrink: 0,
+            }}>{initials}</div>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>{name}</div>
+              <div style={{ fontSize: 12, color: '#94A3B8' }}>{user.email || 'Verified Trader'}</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #1F1F23' }}>
+              <span style={{ color: '#94A3B8' }}>Plan</span>
+              <strong>{planInfo.displayPlan.name}</strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #1F1F23' }}>
+              <span style={{ color: '#94A3B8' }}>Charts Limit</span>
+              <strong>{planInfo.limits.maxCharts}x Split</strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
+              <span style={{ color: '#94A3B8' }}>Watchlist</span>
+              <strong>{(S.watchlist || []).length} / {Number.isFinite(planInfo.limits.maxWatchlist) ? planInfo.limits.maxWatchlist : '∞'}</strong>
+            </div>
+          </div>
+        </div>
       </div>
+      </main>
 
       {/* Secure Payment Checkout Modal */}
       {payModal && (
