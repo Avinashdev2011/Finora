@@ -620,16 +620,8 @@ const HERO_TICKER_ITEMS = [
 
 export default function Landing() {
   const [activeTab, setActiveTab] = useState('stocks');
-  const [trendingTab, setTrendingTab] = useState('gainers');
-  const [tradeCount, setTradeCount] = useState(50);
   const [openFaq, setOpenFaq] = useState(null);
   const [modal, setModal] = useState(null);
-  const [selectedAlpha, setSelectedAlpha] = useState('All');
-  const [convInput, setConvInput] = useState('');
-  const [opinionIdx, setOpinionIdx] = useState(0);
-  const [algoLang, setAlgoLang] = useState('python');
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [selectedPocket, setSelectedPocket] = useState(0);
   const [activeSuiteTab, setActiveSuiteTab] = useState(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [statCounts, setStatCounts] = useState({ studies: 123, tools: 77, free: 100 });
@@ -694,11 +686,10 @@ export default function Landing() {
     window.addEventListener('resize', onScroll, { passive: true });
 
     const revealGroups = [
-      { sel: '.lp-sec-hd, .lp-tabs-container, .lp-tab-content, .lp-calc-box, .lp-cmp-card', cls: 'lp-reveal' },
-      { sel: '.lp-stat, .lp-suite-mini-card, .lp-academy-card, .lp-price-card, .lp-faq-item', cls: 'lp-reveal', stagger: 65 },
+      { sel: '.lp-sec-hd, .lp-tabs-container, .lp-tab-content, .lp-cmp-card', cls: 'lp-reveal' },
+      { sel: '.lp-stat, .lp-academy-card, .lp-faq-item', cls: 'lp-reveal', stagger: 75 },
       { sel: '.lp-market-analytics-visual, .lp-academy-banner-text, .lp-pricing-banner-text, .lp-faq-side, .lp-cta-text', cls: 'lp-reveal-left' },
       { sel: '.lp-market-analytics-text, .lp-academy-banner-visual, .lp-pricing-banner-visual, .lp-cta-visual', cls: 'lp-reveal-right' },
-      { sel: '.lp-footer-conv-card', cls: 'lp-reveal-zoom' },
       { sel: '.lp-footer-wordmark-wrap', cls: 'lp-wm-observe' },
     ];
 
@@ -797,14 +788,6 @@ export default function Landing() {
     card.style.setProperty('--sy', `${Math.round(e.clientY - r.top)}px`);
   };
 
-  const handleCopyCode = () => {
-    try {
-      navigator.clipboard?.writeText(ALGO_CODE[algoLang]);
-      setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 2000);
-    } catch (e) { }
-  };
-
   // Handle incoming section path (/pricing, /markets) or hash anchor (#trending, #markets)
   useEffect(() => {
     const handleSectionNav = () => {
@@ -844,22 +827,6 @@ export default function Landing() {
     };
   }, []);
 
-  const handleConvSubmit = (e) => {
-    e.preventDefault();
-    const val = convInput.trim();
-    if (!val) {
-      go('/signup');
-      return;
-    }
-    if (/^\+?\d{10,13}$/.test(val.replace(/[\s-]/g, ''))) {
-      go('/signup?phone=' + encodeURIComponent(val.replace(/[\s-]/g, '')));
-    } else if (val.includes('@')) {
-      go('/signup?email=' + encodeURIComponent(val));
-    } else {
-      go('/signup');
-    }
-  };
-
   const selectedMarket = MARKET_TABS.find((t) => t.id === activeTab) || MARKET_TABS[0];
 
   const goAction = (path) => () => go('/signup');
@@ -885,10 +852,6 @@ export default function Landing() {
     }
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-
-  // Calculations for savings simulator
-  const calculatedBrokerFee = tradeCount * 40; // ₹20 buy + ₹20 sell
-  const annualSavings = calculatedBrokerFee * 12;
 
   return (
     <div className="lp" ref={lpRootRef}>
@@ -997,27 +960,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Scroll-Scrubbed Kinetic Capability Ribbon ─────── */}
-      <div className="lp-scroll-ribbon" aria-hidden="true">
-        <div className="lp-scroll-ribbon-track lp-ribbon-left">
-          {['REAL-TIME NSE & BSE', 'MULTI-CHART 8x WORKSPACE', '123+ QUANT INDICATORS', 'OPTIONS CHAIN & GREEKS', 'ZERO REAL EXPOSURE', '5-YEAR BAR REPLAY', '77+ DRAFTING TOOLS', 'INSTANT ORDER EXECUTION', 'REAL-TIME NSE & BSE', 'MULTI-CHART 8x WORKSPACE', '123+ QUANT INDICATORS', 'OPTIONS CHAIN & GREEKS'].map((txt, idx) => (
-            <span key={idx} className="lp-ribbon-item">
-              <span className="lp-ribbon-dot" />
-              {txt}
-            </span>
-          ))}
-        </div>
-        <div className="lp-scroll-ribbon-track lp-ribbon-right">
-          {['BRACKET & COVER ORDERS', 'TRADINGVIEW PINE FORMULAS', '₹10,00,000 VIRTUAL CASH', 'MCX EVENING SESSION', 'AUTOMATED JOURNAL P&L', 'NO DEMAT OR KYC NEEDED', 'STRATEGY PAYOFF ENGINE', 'FREE FOREVER SIMULATOR', 'BRACKET & COVER ORDERS', 'TRADINGVIEW PINE FORMULAS', '₹10,00,000 VIRTUAL CASH', 'MCX EVENING SESSION'].map((txt, idx) => (
-            <span key={idx} className="lp-ribbon-item">
-              <span className="lp-ribbon-dot" />
-              {txt}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* ── MODERN STATIC TRADING SUITE SHOWCASE (NO SCROLL-HIJACK SLIDER) ── */}
+      {/* ── Flagship Unified Trading Suite (Endfield HUD Chamfer + Live Telemetry) ── */}
       <section className="lp-section lp-alt" id="trading-suite">
         <div className="lp-wrap">
           <div className="lp-sec-hd">
@@ -1082,6 +1025,8 @@ export default function Landing() {
                 </div>
 
                 <div className="lp-showcase-visual">
+                  <span className="lp-hud-corner lp-hud-tl" aria-hidden="true" />
+                  <span className="lp-hud-corner lp-hud-br" aria-hidden="true" />
                   <img
                     src={slide.svg}
                     alt={slide.svgAlt}
@@ -1092,21 +1037,6 @@ export default function Landing() {
               </div>
             );
           })()}
-
-          <div className="lp-suite-overview-grid" id="platform">
-            {SUITE_SHOWCASE_DATA.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                className={'lp-suite-mini-card' + (activeSuiteTab === idx ? ' active' : '')}
-                onClick={() => setActiveSuiteTab(idx)}
-              >
-                <span className="lp-suite-mini-tag">{item.tag}</span>
-                <strong>{SUITE_SLIDES[idx].title}</strong>
-                <span>{item.badge}</span>
-              </button>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -1156,7 +1086,12 @@ export default function Landing() {
               </div>
 
               <div className="lp-tab-card-right">
-                <div className="lp-tab-sample-head">Live Market Watch Preview</div>
+                <div className="lp-tab-sample-head">
+                  <span>Live Market Watch Preview</span>
+                  <span className="lp-eq-bars" aria-hidden="true">
+                    <span /><span /><span /><span />
+                  </span>
+                </div>
                 <div className="lp-tab-sample-list">
                   {selectedMarket.samples.map((s) => (
                     <div key={s.name} className="lp-sample-row">
@@ -1288,62 +1223,6 @@ export default function Landing() {
             </div>
           </div>
 
-          {/* Interactive Brokerage Savings Calculator */}
-          <div className="lp-calc-box">
-            <div className="lp-calc-left">
-              <span className="lp-sec-pill">SAVINGS SIMULATOR</span>
-              <h3 className="lp-calc-h3">See How Much You Save Practicing Here.</h3>
-              <p className="lp-calc-p">
-                Traditional discount brokers charge ₹20 per executed order. See how much money you keep in your pocket while mastering your trading setups:
-              </p>
-              <div className="lp-slider-group">
-                <div className="lp-slider-hd">
-                  <span>Simulated Monthly Trades:</span>
-                  <strong>{tradeCount} Trades / Month</strong>
-                </div>
-                <div className="lp-trade-pills" role="group" aria-label="Monthly Trade Volume Presets">
-                  {[25, 50, 100, 150, 200].map((cnt) => (
-                    <button
-                      key={cnt}
-                      type="button"
-                      className={'lp-trade-pill' + (tradeCount === cnt ? ' active' : '')}
-                      onClick={() => setTradeCount(cnt)}
-                    >
-                      {cnt} / mo
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="lp-calc-right">
-              <div className="lp-calc-result-card">
-                <div className="lp-calc-card-lbl">Real Broker Charges You'd Pay</div>
-                <div className="lp-calc-fee-val">₹{calculatedBrokerFee.toLocaleString('en-IN')}<small>/month</small></div>
-                <div className="lp-calc-fiona-row">
-                  <span>Fiona Simulator Cost:</span>
-                  <strong className="lp-calc-free">₹0 (Free Forever)</strong>
-                </div>
-                <div className="lp-calc-divider" />
-                <div className="lp-calc-annual-box">
-                  <div className="lp-calc-annual-lbl">YOUR ANNUAL PRACTICE SAVINGS</div>
-                  <div className="lp-calc-annual-val">+₹{annualSavings.toLocaleString('en-IN')}</div>
-                  <p className="lp-calc-annual-sub">100% risk-free learning without spending a dime on brokerage.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="lp-price-grid">
-            {PRICING.map((p) => (
-              <div key={p.label} className="lp-price-card lp-spotlight" onPointerMove={handleSpotlightMove}>
-                <div className="lp-price-label">{p.label}</div>
-                <div className="lp-price-val">{p.price}</div>
-                <div className="lp-price-note">{p.note}</div>
-              </div>
-            ))}
-          </div>
-
           <div className="lp-cmp-card">
             <div className="lp-cmp-hd">
               <div>
@@ -1443,49 +1322,9 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Comprehensive Pocketful-Style Footer ──────────────── */}
+      {/* ── Streamlined Institutional Footer ──────────────── */}
       <footer className="lp-footer">
         <div className="lp-wrap">
-
-          {/* ── Pocketful Signature Conversion Box ─────────────── */}
-          <div className="lp-footer-conv-card">
-            <div className="lp-footer-conv-glow" />
-            <div className="lp-footer-conv-content">
-              <div className="lp-footer-conv-badge">
-                <span className="lp-conv-dot" />
-                <span>100% FREE PAPER TRADING · ZERO FINANCIAL RISK</span>
-              </div>
-              <h2 className="lp-footer-conv-title">
-                Open Your <span className="lp-text-purple">Free</span> Paper Trading Account Now!
-              </h2>
-              <p className="lp-footer-conv-sub">
-                Step into a world of zero fees, ₹10 Lakh virtual funds, and real-time simulator trading.
-              </p>
-
-              <form className="lp-footer-conv-form" onSubmit={handleConvSubmit}>
-                <input
-                  type="text"
-                  className="lp-footer-conv-input"
-                  placeholder="Enter your phone or email here"
-                  value={convInput}
-                  onChange={(e) => setConvInput(e.target.value)}
-                />
-                <button type="submit" className="lp-footer-conv-btn">
-                  <span>Get Started</span>
-                  <FiArrowRight size={16} />
-                </button>
-              </form>
-
-              <div className="lp-footer-conv-perks">
-                <span className="lp-footer-conv-perk"><FiZap size={13} style={{ marginRight: 6, color: '#6E52FA' }} /> Instant 60-Second Setup</span>
-                <span className="lp-footer-conv-perk"><FiShield size={13} style={{ marginRight: 6, color: '#6E52FA' }} /> ₹0 Brokerage &amp; 100% Free</span>
-                <span className="lp-footer-conv-perk"><FiDollarSign size={13} style={{ marginRight: 6, color: '#6E52FA' }} /> ₹10,00,000 Virtual Capital</span>
-                <span className="lp-footer-conv-perk"><FiTrendingUp size={13} style={{ marginRight: 6, color: '#6E52FA' }} /> Real-Time NSE / BSE Quotes</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="lp-footer-divider" />
 
           {/* Top Row: Brand & Quick Action Bar */}
           <div className="lp-footer-top-row">
@@ -1577,37 +1416,7 @@ export default function Landing() {
 
           <div className="lp-footer-divider" />
 
-          {/* Alphabetical Stock Directory Bar (Pocketful Feature) */}
-          <div className="lp-footer-alpha-bar">
-            <span className="lp-footer-alpha-lbl">Stocks Directory:</span>
-            <div className="lp-footer-alpha-list">
-              {STOCK_ALPHABETS.map((letter) => (
-                <button
-                  key={letter}
-                  className={'lp-footer-alpha-btn ' + (selectedAlpha === letter ? 'active' : '')}
-                  onClick={() => setSelectedAlpha(letter)}
-                >
-                  {letter}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Popular Market Tags Cloud (Pocketful Feature) */}
-          <div className="lp-footer-tags-bar">
-            <span className="lp-footer-tags-lbl">Popular Assets:</span>
-            <div className="lp-footer-tags-cloud">
-              {POPULAR_TAGS.map((tag) => (
-                <span key={tag} className="lp-footer-tag-pill" onClick={goAction('/dashboard')}>
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="lp-footer-divider" />
-
-          {/* Regulatory & Educational Compliance Notice (Pocketful Style) */}
+          {/* Regulatory & Educational Compliance Notice */}
           <div className="lp-footer-disclaimer-box">
             <p className="lp-footer-disclaimer-title">IMPORTANT REGULATORY &amp; EDUCATIONAL DISCLOSURE:</p>
             <p className="lp-footer-disclaimer-text">

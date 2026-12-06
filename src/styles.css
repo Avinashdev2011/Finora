@@ -17499,24 +17499,24 @@ textarea:focus {
 
 .lp-anim-target {
   opacity: 0;
-  filter: blur(5px);
+  filter: blur(6px);
   transition:
-    opacity 0.78s cubic-bezier(0.22, 1, 0.36, 1),
-    translate 0.78s cubic-bezier(0.22, 1, 0.36, 1),
-    scale 0.78s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.72s cubic-bezier(0.22, 1, 0.36, 1),
-    clip-path 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    translate 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.78s cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 0.85s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
   will-change: opacity, translate, scale, filter;
 }
 
 .lp-reveal {
-  translate: 0 44px;
-  scale: 0.96;
+  translate: 0 64px;
+  scale: 0.92;
 }
 
 .lp-sec-hd.lp-reveal {
-  clip-path: inset(0 0 22% 0);
+  clip-path: inset(0 0 28% 0);
 }
 
 .lp-sec-hd.lp-reveal.is-visible {
@@ -17524,11 +17524,13 @@ textarea:focus {
 }
 
 .lp-reveal-left {
-  translate: -40px 16px;
+  translate: -64px 0;
+  scale: 0.95;
 }
 
 .lp-reveal-right {
-  translate: 40px 16px;
+  translate: 64px 0;
+  scale: 0.95;
 }
 
 .lp-reveal-zoom {
@@ -17997,6 +17999,11 @@ textarea:focus {
   .lp-faq-visual::after {
     display: none !important;
   }
+  .lp-hud-corner,
+  .lp-eq-bars span,
+  .lp-cta-svg {
+    animation: none !important;
+  }
   .lp-btn-ghost::before,
   .lp-nav-btn::after {
     transition: none !important;
@@ -18030,23 +18037,97 @@ textarea:focus {
   right: 0;
   top: 0;
   height: 36%;
-  background: linear-gradient(180deg, transparent 0%, rgba(110, 82, 250, 0.1) 50%, transparent 100%);
+  background: linear-gradient(180deg, transparent 0%, rgba(110, 82, 250, 0.11) 50%, transparent 100%);
   transform: translateY(-110%);
   pointer-events: none;
-  opacity: 0;
   z-index: 2;
 }
 
-.lp-showcase-visual:hover::after,
+/* Continuous Visible Endfield Telemetry Scan + Brackets on Suite Visual */
+.lp-showcase-visual::after {
+  opacity: 0.85;
+  animation: lpHudScanSweep 4.6s cubic-bezier(0.25, 1, 0.5, 1) infinite;
+}
+
 .lp-academy-banner-visual:hover::after,
 .lp-faq-visual:hover::after {
   opacity: 1;
   animation: lpHudScanSweep 0.9s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
+.lp-hud-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  z-index: 3;
+  animation: lpHudBracketBreath 2.8s ease-in-out infinite alternate;
+}
+
+.lp-hud-tl {
+  top: 10px;
+  left: 10px;
+  border-top: 2px solid #6E52FA;
+  border-left: 2px solid #6E52FA;
+}
+
+.lp-hud-br {
+  bottom: 10px;
+  right: 10px;
+  border-bottom: 2px solid #6E52FA;
+  border-right: 2px solid #6E52FA;
+}
+
+@keyframes lpHudBracketBreath {
+  0% { opacity: 0.45; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1.06); }
+}
+
 @keyframes lpHudScanSweep {
   0% { transform: translateY(-110%); }
+  55% { transform: translateY(310%); }
   100% { transform: translateY(310%); }
+}
+
+/* Live Market Equalizer Wave Bars (#markets) */
+.lp-tab-sample-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lp-eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 14px;
+}
+
+.lp-eq-bars span {
+  width: 3px;
+  border-radius: 2px;
+  background: #6E52FA;
+  animation: lpEqWave 1s ease-in-out infinite;
+}
+
+.lp-eq-bars span:nth-child(1) { height: 6px; animation-delay: 0s; }
+.lp-eq-bars span:nth-child(2) { height: 13px; animation-delay: 0.18s; }
+.lp-eq-bars span:nth-child(3) { height: 9px; animation-delay: 0.36s; }
+.lp-eq-bars span:nth-child(4) { height: 12px; animation-delay: 0.54s; }
+
+@keyframes lpEqWave {
+  0%, 100% { transform: scaleY(0.45); opacity: 0.6; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+/* Gentle Floating CTA Artwork */
+.lp-cta-svg {
+  animation: lpCtaFloat 5.5s ease-in-out infinite;
+}
+
+@keyframes lpCtaFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
 }
 
 /* H&M & Bugatti Weighted Showcase Image Zoom */
