@@ -6749,8 +6749,9 @@ canvas.cv {
 /* ── Light Footer (Pocketful Neutral & Rich Directory) ─────── */
 .lp-footer {
   border-top: 1px solid #E8E8EE;
-  padding: 60px 0 36px;
+  padding: 60px 0 0;
   background-color: #F9F9FB;
+  overflow-x: clip;
 }
 
 .lp-footer-top-row {
@@ -17864,5 +17865,79 @@ textarea:focus {
     bottom: 16px;
     width: 42px;
     height: 42px;
+  }
+}
+
+/* ── Oversized Bottom Footer Wordmark (Kinetic Stroke-to-Fill, Single-Hue) ── */
+.lp-footer-wordmark-wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin: 28px auto 0;
+  padding: 12px 16px 0;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.lp-footer-wordmark {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  font-size: clamp(72px, 19vw, 240px);
+  font-weight: 900;
+  line-height: 0.84;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.lp-wm-char {
+  display: inline-block;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(110, 82, 250, 0.36);
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(58px) rotate(4deg);
+  transition:
+    opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.78s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.85s ease,
+    -webkit-text-stroke-color 0.85s ease;
+  transition-delay: calc(var(--ci, 0) * 80ms);
+  cursor: default;
+  will-change: transform, opacity, filter;
+}
+
+.lp-footer-wordmark-wrap.is-visible .lp-wm-char {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0) rotate(0deg);
+  color: #EAE6FF;
+  -webkit-text-stroke: 1.5px rgba(110, 82, 250, 0.24);
+}
+
+.lp-footer-wordmark-wrap.is-visible .lp-wm-char:hover {
+  color: #6E52FA;
+  -webkit-text-stroke: 1.5px #6E52FA;
+  transform: translateY(-14px) scale(1.04);
+  transition-delay: 0ms;
+}
+
+@media (max-width: 640px) {
+  .lp-footer-wordmark {
+    font-size: clamp(64px, 21vw, 118px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-wm-char {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    color: #EAE6FF !important;
+    -webkit-text-stroke: 1.5px rgba(110, 82, 250, 0.24) !important;
+    transition: none !important;
   }
 }

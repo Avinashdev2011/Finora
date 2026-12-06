@@ -699,13 +699,16 @@ export default function Landing() {
       { sel: '.lp-market-analytics-visual, .lp-academy-banner-text, .lp-pricing-banner-text, .lp-faq-side, .lp-cta-text', cls: 'lp-reveal-left' },
       { sel: '.lp-market-analytics-text, .lp-academy-banner-visual, .lp-pricing-banner-visual, .lp-cta-visual', cls: 'lp-reveal-right' },
       { sel: '.lp-footer-conv-card', cls: 'lp-reveal-zoom' },
+      { sel: '.lp-footer-wordmark-wrap', cls: 'lp-wm-observe' },
     ];
 
     const allTargets = [];
     revealGroups.forEach(({ sel, cls, stagger }) => {
       const nodes = root.querySelectorAll(sel);
       nodes.forEach((el, idx) => {
-        el.classList.add('lp-anim-target', cls);
+        if (cls !== 'lp-wm-observe') {
+          el.classList.add('lp-anim-target', cls);
+        }
         if (stagger) {
           el.style.setProperty('--reveal-delay', `${Math.min((idx % 4) * stagger, 240)}ms`);
         }
@@ -1628,6 +1631,17 @@ export default function Landing() {
             </div>
           </div>
 
+        </div>
+
+        {/* ── Giant Bottom Brand Wordmark (Scroll Kinetic Stroke-to-Fill) ── */}
+        <div className="lp-footer-wordmark-wrap" aria-label="FIONA">
+          <div className="lp-footer-wordmark" role="presentation">
+            {'FIONA'.split('').map((ch, idx) => (
+              <span key={ch} className="lp-wm-char" style={{ '--ci': idx }}>
+                {ch}
+              </span>
+            ))}
+          </div>
         </div>
       </footer>
 
