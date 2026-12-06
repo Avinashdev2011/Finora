@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, go, getQuery } from '../lib/router.jsx';
+import { PLANS } from '../lib/plans.js';
+import { mutate } from '../lib/engine.js';
 import {
   useAuth,
   login,
@@ -63,6 +65,14 @@ export default function AuthPage({ mode = 'login' }) {
   const [firebaseEmailIdToken, setFirebaseEmailIdToken] = useState('');
   const [firebaseGoogleIdToken, setFirebaseGoogleIdToken] = useState('');
   const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState(() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get('plan');
+      return PLANS[p] ? p : 'pro';
+    } catch {
+      return 'pro';
+    }
+  });
 
   // Login Phone OTP state
   const [loginPhone, setLoginPhone] = useState('');
@@ -399,6 +409,13 @@ export default function AuthPage({ mode = 'login' }) {
           firebaseGoogleIdToken
         });
         if (r.ok) {
+          mutate((st) => {
+            st.planId = selectedPlan;
+            st.trialStartedAt = Date.now();
+            if (PLANS[selectedPlan]?.baseCapital) {
+              st.cash = PLANS[selectedPlan].baseCapital;
+            }
+          });
           go('/dashboard');
         } else {
           setErr(r.msg || 'Could not finalize account registration.');
@@ -815,6 +832,38 @@ export default function AuthPage({ mode = 'login' }) {
                         >
                           {showPw ? <FiEyeOff size={16} /> : <FiEye size={16} />}
                         </button>
+                      </div>
+                    </div>
+
+                    <div className="field" style={{ marginBottom: 12 }}>
+                      <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 6, color: '#334155', fontSize: 13 }}>
+                        Select Your Plan <span style={{ color: '#6E52FA', fontWeight: 700 }}>(2-Week Free Trial Included)</span>
+                      </label>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                        {[
+                          ['free', 'Starter Free', '₹0'],
+                          ['pro', 'Pro Trader', '₹299/mo'],
+                          ['quant', 'Quant Desk', '₹499/mo'],
+                        ].map(([pid, pname, pprice]) => (
+                          <button
+                            key={pid}
+                            type="button"
+                            onClick={() => setSelectedPlan(pid)}
+                            style={{
+                              padding: '8px 6px',
+                              borderRadius: 10,
+                              border: selectedPlan === pid ? '1.5px solid #6E52FA' : '1px solid #E2E8F0',
+                              background: selectedPlan === pid ? '#F5F3FF' : '#FFFFFF',
+                              color: '#0F172A',
+                              cursor: 'pointer',
+                              textAlign: 'center',
+                              fontFamily: 'inherit',
+                            }}
+                          >
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: selectedPlan === pid ? '#6E52FA' : '#0F172A' }}>{pname}</div>
+                            <div style={{ fontSize: 10.5, color: '#64748B', marginTop: 2 }}>{pprice}</div>
+                          </button>
+                        ))}
                       </div>
                     </div>
 

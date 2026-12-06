@@ -1301,7 +1301,7 @@ export default function Landing() {
                 <li><FiCheck size={14} /> 3 bar replays / month (90-day archive)</li>
                 <li><FiCheck size={14} /> 30-day trade journal &amp; leaderboard</li>
               </ul>
-              <Link to="/signup" className="lp-btn-ghost lp-plan-btn">
+              <Link to="/signup?plan=free" className="lp-btn-ghost lp-plan-btn">
                 Start 2-Week Free Trial
               </Link>
             </div>
@@ -1331,7 +1331,7 @@ export default function Landing() {
                 <li><FiCheck size={14} /> Unlimited 5-Year Replay &amp; Strategy Backtester</li>
                 <li><FiCheck size={14} /> Auto trade journal, Skill Score &amp; CSV export</li>
               </ul>
-              <Link to="/signup" className="lp-btn-primary lp-plan-btn">
+              <Link to="/signup?plan=pro" className="lp-btn-primary lp-plan-btn">
                 Claim 2 Weeks Free Pro <FiArrowRight size={14} />
               </Link>
             </div>
@@ -1356,7 +1356,7 @@ export default function Landing() {
                 <li><FiCheck size={14} /> Unlimited watchlists, price alerts &amp; templates</li>
                 <li><FiCheck size={14} /> Host private Trading Battles (up to 50 traders)</li>
               </ul>
-              <Link to="/signup" className="lp-btn-primary lp-plan-btn">
+              <Link to="/signup?plan=quant" className="lp-btn-primary lp-plan-btn">
                 Start 2-Week Quant Trial <FiArrowRight size={14} />
               </Link>
             </div>
