@@ -58,7 +58,6 @@ export default function LandingHeader({ onScrollTo }) {
           <button className="lp-nav-btn" onClick={handleNav('markets')}>Markets</button>
           <button className="lp-nav-btn" onClick={handleNav('features')}>Features</button>
           <button className="lp-nav-btn" onClick={handleNav('trading-suite')}>Platform</button>
-          <button className="lp-nav-btn" onClick={handleNav('academy')}>Academy</button>
           <button className="lp-nav-btn" onClick={handleNav('pricing')}>Pricing</button>
           <button className="lp-nav-btn" onClick={handleNav('faq')}>FAQ</button>
         </nav>
@@ -102,12 +101,8 @@ export default function LandingHeader({ onScrollTo }) {
               <span>Trading Suite</span>
               <FiArrowRight size={14} />
             </button>
-            <button className="lp-mob-link" onClick={handleNav('academy')}>
-              <span>Knowledge Academy</span>
-              <FiArrowRight size={14} />
-            </button>
             <button className="lp-mob-link" onClick={handleNav('pricing')}>
-              <span>Simulator &amp; Pricing</span>
+              <span>2-Week Trial &amp; Plans</span>
               <FiArrowRight size={14} />
             </button>
             <button className="lp-mob-link" onClick={handleNav('faq')}>

@@ -519,50 +519,39 @@ const STEPS = [
   },
 ];
 
-const PRICING = [
-  { label: 'Account Opening', price: '₹0', note: '100% Free Forever' },
-  { label: 'Virtual Paper Capital', price: '₹10,00,000', note: 'Pre-funded wallet' },
-  { label: 'Brokerage & Platform', price: '₹0', note: 'Zero commissions' },
-  { label: 'All Exchanges (NSE · BSE · MCX)', price: '₹0', note: 'Free live tick feeds' },
-];
-
-const COMPARE_FEATURES = [
-  ['Virtual Trading Capital', '₹50 K – ₹10 L (Capped)', '₹10,00,000 + Admin Desk'],
-  ['Subscription / Brokerage Fee', '₹99 – ₹499/mo or ₹2,999/yr', '₹0 Forever'],
-  ['Daily Trades Limit', '15/day on Free tiers', 'Unlimited'],
-  ['NSE, BSE, MCX & World Forex', 'Paid Pro tiers only', 'Included Free'],
-  ['4-Chart Split + 1m / 2m / 3m + Hollow & Vol Candles', 'Paid Pro tiers only', 'Included Free'],
-  ['Option Chain + Live Greeks + Payoff Builder', 'Paid Pro tiers only', 'Included Free'],
-  ['5-Year Replay & Strategy Backtesting Engine', '2yr Limit / Paid Only', 'Full 5Y + Backtester Free'],
-  ['Auto Trade Journal, Skill Score & Pre-Trade Rules', 'Paid / Limited 30d', 'Unlimited Free'],
-  ['Leaderboard, Trading Battles & CSV Export', 'Paid Pro tiers only', 'Included Free'],
-  ['Price Alerts, Market News & Learn (EN · हिं · ಕನ್ನಡ)', 'Paid Add-ons', 'Included Free'],
+const PLAN_COMPARISON = [
+  ['Virtual Trading Capital', '₹10,00,000', '₹25,00,000', '₹50,00,000'],
+  ['Daily Trades & Alerts', 'Unlimited Trades · 5 Alerts', 'Unlimited Trades · 50 Alerts', 'Unlimited Everything'],
+  ['Multi-Chart Workspaces', '1 Chart · 3 Indicators', '4-Chart Split · 123+ Studies', '8-Chart Matrix · Custom Formulas'],
+  ['Option Chain & Live Greeks', 'LTP, OI & Volume', 'Live Delta/Gamma/Theta/Vega', 'Live Greeks + Payoff Simulator'],
+  ['Historical Bar Replay', '3 Replays / mo (90 Days)', 'Unlimited (5 Years)', 'Unlimited (Full Archive + Engine)'],
+  ['Backtesting & Trade CSV Export', '30-Day Journal Stats', 'Strategy Backtester + CSV Export', 'Full Lifetime Suite + Priority'],
 ];
 
 const FAQS = [
   {
-    q: 'Is Fiona really 100% free to use?',
-    a: 'Yes, completely free forever. Fiona is strictly an educational paper trading simulator. There are no subscription fees, no brokerage commissions, no account opening charges, and no hidden costs.',
+    q: 'How does the 2-week (14-day) free trial work?',
+    a: 'Every new account unlocks all Pro features completely free for 14 days—with no credit card required. After 2 weeks, you can stay on Starter Free (₹0 forever) or upgrade anytime.',
   },
   {
-    q: 'Do I need a Demat account or KYC?',
-    a: 'No. Fiona uses simulated virtual money only. You do not need a Demat account, PAN card, Aadhaar, or any KYC documents.',
+    q: 'Do I need a Demat account, KYC, or credit card?',
+    a: 'No. Fiona is strictly an educational paper trading simulator with virtual capital. No PAN, Aadhaar, Demat, or card is needed to sign up or use the 2-week free trial.',
   },
   {
-    q: 'Are the prices real-time?',
-    a: 'Yes. Fiona receives live tick-by-tick feeds from NSE, BSE, and MCX. Only your capital and P&L are virtual.',
+    q: 'Are NSE, BSE & MCX prices real-time?',
+    a: 'Yes. Fiona streams live market quotes across Indian Equities, Futures & Options, and MCX Commodities while keeping every order 100% virtual and risk-free.',
+  },
+  {
+    q: 'What is included in Pro vs Lifetime plans?',
+    a: 'Pro (₹299/mo or ₹1,999/yr) gives ₹25L virtual cash, 4-chart splits, 123+ studies, option Greeks, 5Y bar replay, and strategy backtesting. Lifetime (₹2,999 one-time) boosts virtual cash to ₹50L, 8-chart splits, and never expires.',
   },
   {
     q: 'Can I lose any real money?',
-    a: 'Never. You trade with a ₹10,00,000 virtual balance. There are zero real deposits, zero withdrawals, and zero financial risk.',
+    a: 'Never. All trades execute against your virtual paper balance with zero real deposits, zero withdrawals, and zero financial risk.',
   },
   {
-    q: 'How is virtual paper trading capital managed?',
-    a: 'Fiona uses administrator-controlled virtual capital for practice simulation. Users cannot deposit or withdraw real money, ensuring 100% risk-free learning.',
-  },
-  {
-    q: 'Is this affiliated with a real broker?',
-    a: 'No. Fiona is an independent educational simulator. No real trades or orders are placed with brokers or exchanges.',
+    q: 'Is Fiona affiliated with a real stock broker?',
+    a: 'No. Fiona is an independent educational simulation platform. No real exchange orders are ever placed.',
   },
 ];
 
@@ -624,6 +613,7 @@ export default function Landing() {
   const [modal, setModal] = useState(null);
   const [activeSuiteTab, setActiveSuiteTab] = useState(0);
   const [activeJourneyStep, setActiveJourneyStep] = useState(0);
+  const [billingCycle, setBillingCycle] = useState('monthly');
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [statCounts, setStatCounts] = useState({ studies: 123, tools: 77, free: 100 });
   const heroWrapRef = useRef(null);
@@ -687,9 +677,9 @@ export default function Landing() {
     window.addEventListener('resize', onScroll, { passive: true });
 
     const revealGroups = [
-      { sel: '.lp-sec-hd, .lp-tabs-container, .lp-scrolly-grid, .lp-pricing-elite', cls: 'lp-reveal' },
-      { sel: '.lp-stat, .lp-vault-card, .lp-faq-item', cls: 'lp-reveal', stagger: 80 },
-      { sel: '.lp-cta-text', cls: 'lp-reveal-left' },
+      { sel: '.lp-sec-hd, .lp-tabs-container, .lp-scrolly-grid, .lp-trial-banner, .lp-cmp-card', cls: 'lp-reveal' },
+      { sel: '.lp-stat, .lp-plan-card, .lp-faq-item', cls: 'lp-reveal', stagger: 85 },
+      { sel: '.lp-faq-side, .lp-cta-text', cls: 'lp-reveal-left' },
       { sel: '.lp-cta-visual', cls: 'lp-reveal-right' },
       { sel: '.lp-footer-wordmark-wrap', cls: 'lp-wm-observe' },
     ];
@@ -1204,121 +1194,202 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── 3. Bento Vault: Multilingual Academy + Clarity Backtester ── */}
-      <section className="lp-section lp-alt" id="academy">
-        <div className="lp-wrap">
-          <div className="lp-sec-hd">
-            <span className="lp-sec-pill">LEARN &amp; CLARITY</span>
-            <h2 className="lp-sec-title">
-              Built for Growth. <span className="lp-accent">Backed by Clarity</span>.
-            </h2>
-            <p className="lp-sec-sub">
-              Interactive curriculum in English, Hindi &amp; Kannada plus transparent answers before you execute your first virtual trade.
-            </p>
+      {/* ── 3. Strategy Backtest Clarity & FAQ ─────────────────── */}
+      <section className="lp-section lp-alt" id="faq">
+        <div className="lp-wrap lp-faq-layout">
+          <div className="lp-faq-side">
+            <div className="lp-sec-hd lp-faq-hd">
+              <span className="lp-sec-pill">BACKTEST &amp; CLARITY</span>
+              <h2 className="lp-sec-title">Zero Hidden Rules. <span className="lp-accent">Pure Strategy Clarity</span>.</h2>
+              <p className="lp-sec-sub">Backtest setups against real exchange ticks, start with 2 weeks full Pro access free, and never risk a single rupee.</p>
+            </div>
+            <div className="lp-faq-visual">
+              <img
+                src="/assets/backtest-curve.svg"
+                alt="Historical Strategy Backtest Curve and Paper Trading Safety Metrics"
+                className="lp-faq-svg"
+                loading="lazy"
+              />
+            </div>
           </div>
 
-          <div className="lp-vault-grid">
-            {/* Academy Bento Card */}
-            <div className="lp-vault-card lp-spotlight" onPointerMove={handleSpotlightMove}>
-              <div className="lp-academy-banner-visual">
-                <img
-                  src="/assets/academy-multilang.svg"
-                  alt="Fiona Academy Multilingual Learning in English, Hindi and Kannada"
-                  className="lp-academy-svg"
-                  loading="lazy"
-                />
-              </div>
-              <div className="lp-vault-body">
-                <span className="lp-sec-pill">MULTILINGUAL ACADEMY</span>
-                <h3 className="lp-vault-h3">Learn Market Mechanics in EN, हिं &amp; ಕನ್ನಡ</h3>
-                <p className="lp-vault-p">
-                  Bite-sized interactive drills paired straight with simulator exercises across Option Greeks, Order Flow, Risk Sizing, and MCX Bullion.
-                </p>
-                <div className="lp-vault-chips">
-                  {ACADEMY_TRACKS.map((t) => (
-                    <span key={t.title} className="lp-vault-chip">{t.title}</span>
-                  ))}
-                </div>
-                <button className="lp-academy-link" onClick={goAction('/academy')}>
-                  Open Knowledge Academy <FiArrowRight size={13} />
+          <div className="lp-faq-list">
+            {FAQS.map((f, i) => (
+              <div key={i} className={'lp-faq-item ' + (openFaq === i ? 'open' : '')}>
+                <button
+                  className="lp-faq-q"
+                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                >
+                  <span>{f.q}</span>
+                  <span className="lp-faq-icon-wrap">
+                    <FiChevronDown size={16} className="lp-faq-icon" />
+                  </span>
                 </button>
+                {openFaq === i && <p className="lp-faq-a">{f.a}</p>}
               </div>
-            </div>
-
-            {/* Clarity & FAQ Bento Card */}
-            <div className="lp-vault-card lp-spotlight" id="faq" onPointerMove={handleSpotlightMove}>
-              <div className="lp-faq-visual">
-                <img
-                  src="/assets/backtest-curve.svg"
-                  alt="Historical Strategy Backtest Curve and Paper Trading Safety Metrics"
-                  className="lp-faq-svg"
-                  loading="lazy"
-                />
-              </div>
-              <div className="lp-vault-body">
-                <span className="lp-sec-pill">ZERO-RISK GUARANTEE</span>
-                <h3 className="lp-vault-h3">Clear Answers. Zero Hidden Rules.</h3>
-                <div className="lp-faq-list lp-faq-compact">
-                  {FAQS.slice(0, 4).map((f, i) => (
-                    <div key={i} className={'lp-faq-item ' + (openFaq === i ? 'open' : '')}>
-                      <button
-                        className="lp-faq-q"
-                        onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                      >
-                        <span>{f.q}</span>
-                        <span className="lp-faq-icon-wrap">
-                          <FiChevronDown size={15} className="lp-faq-icon" />
-                        </span>
-                      </button>
-                      {openFaq === i && <p className="lp-faq-a">{f.a}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ── 4. Zero-Cost Advantage + Instant Launch CTA ────── */}
+      {/* ── 4. 2-Week Free Trial + Plans & Pricing ────────────── */}
       <section className="lp-section" id="pricing">
         <div className="lp-wrap">
-          <div className="lp-pricing-elite">
-            <div className="lp-pricing-elite-left">
-              <span className="lp-pricing-badge">GUARANTEED FREE FOREVER</span>
-              <h2 className="lp-pricing-elite-h2">
-                Full Pro Toolkit. <span className="lp-accent">₹0 Cost</span>.
-              </h2>
-              <p className="lp-pricing-banner-p">
-                Every indicator, 4-chart layout, option Greek payoff, and 5-year bar replay stays 100% unlocked—no paywalls, no KYC, no brokerage.
+          <div className="lp-sec-hd">
+            <span className="lp-sec-pill">TRANSPARENT PLANS</span>
+            <h2 className="lp-sec-title">
+              Try Everything <span className="lp-accent">Free for 2 Weeks</span>.
+            </h2>
+            <p className="lp-sec-sub">
+              Unlock 14 days of full Pro simulation free—zero credit card needed. Continue free forever or pick Starter, Pro, or Lifetime.
+            </p>
+          </div>
+
+          {/* 14-Day Free Trial Highlight Banner */}
+          <div className="lp-trial-banner lp-spotlight" onPointerMove={handleSpotlightMove}>
+            <div className="lp-trial-banner-text">
+              <span className="lp-pricing-badge">14-DAY FREE TRIAL · NO CARD NEEDED</span>
+              <h3 className="lp-trial-h3">2 Weeks Full Pro Access on Every New Sign-Up.</h3>
+              <p className="lp-trial-p">
+                Test 4-chart &amp; 8-chart splits, live Option Greeks, 5-year bar replay, and automated strategy backtesting risk-free for 14 days before paying ₹0.
               </p>
-              <div className="lp-pricing-banner-visual">
-                <img src="/assets/free-pricing.svg" alt="100% Free Paper Trading" className="lp-pricing-svg" loading="lazy" />
+              <div className="lp-billing-toggle" role="group" aria-label="Select Pro Billing Period">
+                <button
+                  type="button"
+                  className={'lp-billing-btn ' + (billingCycle === 'monthly' ? 'active' : '')}
+                  onClick={() => setBillingCycle('monthly')}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  className={'lp-billing-btn ' + (billingCycle === 'annual' ? 'active' : '')}
+                  onClick={() => setBillingCycle('annual')}
+                >
+                  Annual <span className="lp-save-pill">Save 44%</span>
+                </button>
               </div>
             </div>
+            <div className="lp-trial-banner-visual">
+              <img src="/assets/free-pricing.svg" alt="14-Day Free Trial and Transparent Pricing" className="lp-pricing-svg" loading="lazy" />
+            </div>
+          </div>
 
-            <div className="lp-pricing-elite-right">
-              <div className="lp-elite-cmp-head">
-                <span>FIONA VS TYPICAL PAID SIMULATORS</span>
-                <span className="lp-elite-pill">ALL PRO TOOLS UNLOCKED</span>
+          {/* 3-Tier Plan Cards */}
+          <div className="lp-plans-3grid">
+            {/* Tier 1: Starter Free */}
+            <div className="lp-plan-card lp-spotlight" onPointerMove={handleSpotlightMove}>
+              <div className="lp-plan-top">
+                <span className="lp-plan-badge">STARTER FREE</span>
+                <h3 className="lp-plan-name">Free Forever</h3>
+                <p className="lp-plan-tagline">Start practicing NSE &amp; BSE price action at ₹0 forever.</p>
+                <div className="lp-plan-price-row">
+                  <span className="lp-plan-price">₹0</span>
+                  <span className="lp-plan-period">/ forever</span>
+                </div>
+                <div className="lp-plan-cap">₹10,00,000 Virtual Capital</div>
               </div>
-              <div className="lp-elite-cmp-rows">
-                {COMPARE_FEATURES.slice(0, 6).map(([feat, other, fiona]) => (
-                  <div key={feat} className="lp-elite-cmp-row">
-                    <div className="lp-elite-cmp-feat">{feat}</div>
-                    <div className="lp-elite-cmp-vals">
-                      <span className="lp-elite-other">{other}</span>
-                      <span className="lp-elite-fiona"><FiCheck size={13} /> {fiona}</span>
-                    </div>
-                  </div>
-                ))}
+              <ul className="lp-plan-list">
+                <li><FiCheck size={14} /> 14-day full Pro trial included on signup</li>
+                <li><FiCheck size={14} /> Unlimited NSE &amp; BSE Market/Limit orders</li>
+                <li><FiCheck size={14} /> 1 chart layout with 3 technical indicators</li>
+                <li><FiCheck size={14} /> Watchlist of 25 symbols · 5 price alerts</li>
+                <li><FiCheck size={14} /> 3 bar replays / month (90-day archive)</li>
+                <li><FiCheck size={14} /> 30-day trade journal &amp; leaderboard</li>
+              </ul>
+              <Link to="/signup" className="lp-btn-ghost lp-plan-btn">
+                Start 2-Week Free Trial
+              </Link>
+            </div>
+
+            {/* Tier 2: Pro Plan (Highlighted + Billing Switch Animation) */}
+            <div className="lp-plan-card lp-plan-featured lp-spotlight" onPointerMove={handleSpotlightMove}>
+              <div className="lp-plan-featured-ribbon">MOST POPULAR · 2 WEEKS FREE</div>
+              <div className="lp-plan-top">
+                <span className="lp-plan-badge featured">{billingCycle === 'annual' ? 'PRO ANNUAL' : 'PRO MONTHLY'}</span>
+                <h3 className="lp-plan-name">Pro Trader</h3>
+                <p className="lp-plan-tagline">
+                  {billingCycle === 'annual'
+                    ? 'Twelve months for the price of seven. Cancel anytime.'
+                    : 'Full F&O Greeks, 4-chart split & backtester. Cancel anytime.'}
+                </p>
+                <div key={billingCycle} className="lp-plan-price-row lp-price-pop">
+                  <span className="lp-plan-price">{billingCycle === 'annual' ? '₹1,999' : '₹299'}</span>
+                  <span className="lp-plan-period">{billingCycle === 'annual' ? '/ year (₹167/mo)' : '/ month'}</span>
+                </div>
+                <div className="lp-plan-cap">₹25,00,000 Virtual Capital</div>
               </div>
-              <div className="lp-elite-cmp-foot">
-                <Link to="/signup" className="lp-btn-primary">
-                  Start Trading Free Now <FiArrowRight size={14} />
-                </Link>
-                <span>* Purely educational simulation · ₹10L virtual balance</span>
+              <ul className="lp-plan-list">
+                <li><FiCheck size={14} /> <strong>First 14 days free</strong> — zero charge upfront</li>
+                <li><FiCheck size={14} /> Everything in Starter Free + MCX Commodities</li>
+                <li><FiCheck size={14} /> 4-Chart split with 123+ indicators &amp; 77+ tools</li>
+                <li><FiCheck size={14} /> Option Chain + live Greeks &amp; Payoff Simulator</li>
+                <li><FiCheck size={14} /> Unlimited 5-Year Replay &amp; Strategy Backtester</li>
+                <li><FiCheck size={14} /> Auto trade journal, Skill Score &amp; CSV export</li>
+              </ul>
+              <Link to="/signup" className="lp-btn-primary lp-plan-btn">
+                Claim 2 Weeks Free Pro <FiArrowRight size={14} />
+              </Link>
+            </div>
+
+            {/* Tier 3: Lifetime Obsidian Plan */}
+            <div className="lp-plan-card lp-plan-lifetime lp-spotlight" onPointerMove={handleSpotlightMove}>
+              <div className="lp-plan-top">
+                <span className="lp-plan-badge lifetime">LIFETIME PASS</span>
+                <h3 className="lp-plan-name">Lifetime Elite</h3>
+                <p className="lp-plan-tagline">Pay once, unlock every workstation feature permanently.</p>
+                <div className="lp-plan-price-row">
+                  <span className="lp-plan-price">₹2,999</span>
+                  <span className="lp-plan-period">one-time</span>
+                </div>
+                <div className="lp-plan-cap">₹50,00,000 Virtual Capital · Never Expires</div>
               </div>
+              <ul className="lp-plan-list">
+                <li><FiCheck size={14} /> Lifetime access — zero recurring renewals</li>
+                <li><FiCheck size={14} /> Everything in Pro unlocked permanently</li>
+                <li><FiCheck size={14} /> 8-Chart multi-screen workspace terminal</li>
+                <li><FiCheck size={14} /> Unlimited watchlists, price alerts &amp; templates</li>
+                <li><FiCheck size={14} /> Custom Formula Studio &amp; bracket automation</li>
+                <li><FiCheck size={14} /> Priority platform upgrades &amp; SimLab 24/7</li>
+              </ul>
+              <Link to="/signup" className="lp-btn-primary lp-plan-btn">
+                Unlock Lifetime Pass <FiArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+
+          {/* 3-Plan Comparison Matrix */}
+          <div className="lp-cmp-card">
+            <div className="lp-cmp-hd">
+              <div>
+                <span className="lp-sec-pill">SIDE-BY-SIDE PLAN BREAKDOWN</span>
+                <h3>Compare Free, Pro &amp; Lifetime Plans</h3>
+              </div>
+              <Link to="/signup" className="lp-btn-primary">
+                Start 14-Day Free Trial <FiArrowRight size={14} />
+              </Link>
+            </div>
+            <div className="lp-cmp-table-wrap">
+              <table className="lp-cmp-table lp-cmp-4col">
+                <thead>
+                  <tr>
+                    <th>Feature</th>
+                    <th>Starter Free (₹0)</th>
+                    <th className="fiona-col">Pro ({billingCycle === 'annual' ? '₹1,999/yr' : '₹299/mo'})</th>
+                    <th>Lifetime (₹2,999)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {PLAN_COMPARISON.map(([feat, freeVal, proVal, lifeVal]) => (
+                    <tr key={feat}>
+                      <td>{feat}</td>
+                      <td className="mut">{freeVal}</td>
+                      <td className="fiona-col"><FiCheck size={13} /> {proVal}</td>
+                      <td><strong>{lifeVal}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -1328,17 +1399,17 @@ export default function Landing() {
       <section className="lp-cta">
         <div className="lp-wrap lp-cta-grid">
           <div className="lp-cta-text">
-            <span className="lp-cta-badge">ZERO RISK · 100% FREE FOREVER</span>
+            <span className="lp-cta-badge">2 WEEKS PRO FREE · NO CARD REQUIRED</span>
             <h2 className="lp-cta-h2">Start paper trading in 30 seconds.</h2>
-            <p className="lp-cta-sub">No money. No KYC. No credit cards. Just real markets, live feeds, and real learning.</p>
+            <p className="lp-cta-sub">Get 14 days full Pro simulation free on every new account—real markets, live feeds, zero real money risk.</p>
             <div className="lp-cta-btns">
-              <Link to="/signup" className="lp-btn-primary lp-btn-lg">Create Free Account <FiArrowRight size={16} /></Link>
+              <Link to="/signup" className="lp-btn-primary lp-btn-lg">Start 14-Day Free Trial <FiArrowRight size={16} /></Link>
               <Link to="/login" className="lp-btn-ghost lp-btn-lg">Log In</Link>
             </div>
             <div className="lp-cta-checks">
-              <span><FiCheck size={14} /> ₹10,00,000 Virtual Capital</span>
-              <span><FiCheck size={14} /> No PAN or Aadhaar needed</span>
-              <span><FiCheck size={14} /> Instant activation</span>
+              <span><FiCheck size={14} /> 14-Day Free Pro Trial</span>
+              <span><FiCheck size={14} /> ₹10L–₹50L Virtual Capital</span>
+              <span><FiCheck size={14} /> No Card / Demat Required</span>
             </div>
           </div>
           <div className="lp-cta-visual">
@@ -1404,14 +1475,14 @@ export default function Landing() {
               <button className="lp-footer-link" onClick={goAction('/dashboard')}>Portfolio P&amp;L Tradebook</button>
             </div>
 
-            {/* Col 3: Knowledge Academy */}
+            {/* Col 3: Plans & Learning */}
             <div className="lp-footer-col">
-              <div className="lp-footer-col-title">Trading Academy</div>
-              <button className="lp-footer-link" onClick={scrollTo('academy')}>Option Chain Masterclass</button>
-              <button className="lp-footer-link" onClick={scrollTo('academy')}>1% Capital Preservation Rule</button>
-              <button className="lp-footer-link" onClick={scrollTo('academy')}>Price Action &amp; Scalping</button>
-              <button className="lp-footer-link" onClick={scrollTo('academy')}>MCX Evening Market Hours</button>
-              <button className="lp-footer-link" onClick={scrollTo('how')}>3-Step Simulator Onboarding</button>
+              <div className="lp-footer-col-title">Plans &amp; Guides</div>
+              <button className="lp-footer-link" onClick={scrollTo('pricing')}>2-Week Free Trial</button>
+              <button className="lp-footer-link" onClick={scrollTo('pricing')}>Pro Monthly &amp; Annual</button>
+              <button className="lp-footer-link" onClick={scrollTo('pricing')}>Lifetime Pass</button>
+              <button className="lp-footer-link" onClick={scrollTo('markets')}>Strategy &amp; Backtester</button>
+              <button className="lp-footer-link" onClick={scrollTo('how')}>3-Step Onboarding</button>
               <button className="lp-footer-link" onClick={scrollTo('faq')}>Simulator FAQs</button>
             </div>
 

@@ -17617,8 +17617,8 @@ textarea:focus {
 
 @supports (animation-timeline: view()) {
   .lp-showcase-with-art,
-  .lp-vault-card,
-  .lp-pricing-elite,
+  .lp-trial-banner,
+  .lp-faq-layout,
   .lp-cta-grid {
     animation: lpViewUnfold linear both;
     animation-timeline: view();
@@ -18674,5 +18674,321 @@ textarea:focus {
   .lp-elite-cmp-row {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+/* ── 2-Week Free Trial Banner & 3-Tier Plan Cards (Single-Hue, Zero Mix Coloring) ── */
+.lp-trial-banner {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 28px;
+  align-items: center;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 28px 32px;
+  margin-bottom: 32px;
+}
+
+.lp-trial-banner-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.lp-trial-h3 {
+  font-size: 26px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
+  margin: 0;
+}
+
+.lp-trial-p {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #475569;
+  margin: 0 0 6px;
+}
+
+.lp-trial-banner-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.lp-billing-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+
+.lp-billing-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.22s ease, color 0.22s ease, transform 0.18s ease;
+}
+
+.lp-billing-btn.active {
+  background: #6E52FA;
+  color: #FFFFFF;
+}
+
+.lp-save-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #EDE9FE;
+  color: #6E52FA;
+}
+
+.lp-billing-btn.active .lp-save-pill {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+}
+
+.lp-plans-3grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  align-items: stretch;
+  margin-bottom: 32px;
+}
+
+.lp-plan-card {
+  position: relative;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 28px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.3s ease;
+}
+
+.lp-plan-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(110, 82, 250, 0.4);
+  box-shadow: 0 22px 44px -10px rgba(110, 82, 250, 0.14);
+}
+
+.lp-plan-featured {
+  border: 2px solid #6E52FA;
+  box-shadow: 0 24px 52px -12px rgba(110, 82, 250, 0.22);
+  transform: translateY(-6px);
+}
+
+.lp-plan-featured:hover {
+  transform: translateY(-10px);
+}
+
+.lp-plan-featured-ribbon {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #6E52FA;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(110, 82, 250, 0.35);
+}
+
+.lp-plan-lifetime {
+  background: #0F172A;
+  border-color: #1E293B;
+  color: #F8FAFC;
+}
+
+.lp-plan-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.lp-plan-lifetime .lp-plan-top {
+  border-bottom-color: #1E293B;
+}
+
+.lp-plan-badge {
+  align-self: flex-start;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: #F1F5F9;
+  color: #475569;
+}
+
+.lp-plan-badge.featured {
+  background: #EDE9FE;
+  color: #6E52FA;
+}
+
+.lp-plan-badge.lifetime {
+  background: #1E293B;
+  color: #A78BFA;
+}
+
+.lp-plan-name {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.lp-plan-lifetime .lp-plan-name {
+  color: #FFFFFF;
+}
+
+.lp-plan-tagline {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #64748B;
+  margin: 0;
+  min-height: 40px;
+}
+
+.lp-plan-lifetime .lp-plan-tagline {
+  color: #94A3B8;
+}
+
+.lp-plan-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.lp-plan-price {
+  font-size: 36px;
+  font-weight: 900;
+  color: #0F172A;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-plan-featured .lp-plan-price {
+  color: #6E52FA;
+}
+
+.lp-plan-lifetime .lp-plan-price {
+  color: #FFFFFF;
+}
+
+.lp-plan-period {
+  font-size: 13.5px;
+  color: #64748B;
+  font-weight: 600;
+}
+
+.lp-plan-lifetime .lp-plan-period {
+  color: #94A3B8;
+}
+
+.lp-plan-cap {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6E52FA;
+  background: #F5F3FF;
+  padding: 6px 10px;
+  border-radius: 8px;
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.lp-plan-lifetime .lp-plan-cap {
+  background: #1E293B;
+  color: #FFFFFF;
+}
+
+.lp-plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13.5px;
+  color: #334155;
+  flex: 1;
+}
+
+.lp-plan-lifetime .lp-plan-list {
+  color: #E2E8F0;
+}
+
+.lp-plan-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.45;
+}
+
+.lp-plan-list svg {
+  color: #6E52FA;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.lp-plan-btn {
+  width: 100%;
+  justify-content: center;
+  margin-top: 4px;
+  box-sizing: border-box;
+}
+
+@keyframes lpPricePop {
+  0% { opacity: 0.3; transform: translateY(8px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.lp-price-pop {
+  animation: lpPricePop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 960px) {
+  .lp-trial-banner,
+  .lp-plans-3grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .lp-plan-featured {
+    transform: none;
+  }
+
+  .lp-trial-banner {
+    padding: 22px 20px;
   }
 }
