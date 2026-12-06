@@ -19553,21 +19553,27 @@ textarea:focus-visible {
   }
 }
 
-/* ── True #000000 Black Dashboard & Terminal Surface Override ── */
+/* ── Layered Dark Dashboard & Terminal Surface Hierarchy ── */
 :root:not([data-theme="light"]) .to-shell,
-:root:not([data-theme="light"]) .to-hdr,
 :root:not([data-theme="light"]) .dh-wrap,
+:root:not([data-theme="light"]) .scalper-body {
+  background: #000000 !important;
+}
+
+:root:not([data-theme="light"]) .to-hdr {
+  background: #0A0C10 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
 :root:not([data-theme="light"]) .dh-hero-card,
 :root:not([data-theme="light"]) .dh-card,
 :root:not([data-theme="light"]) .dh-tile,
 :root:not([data-theme="light"]) .card,
 :root:not([data-theme="light"]) .desk-card,
-:root:not([data-theme="light"]) .scalper-body,
 :root:not([data-theme="light"]) .scalper-desk,
-:root:not([data-theme="light"]) .scalper-chart,
 :root:not([data-theme="light"]) .scalper-bottom {
-  background: #000000 !important;
-  background-color: #000000 !important;
+  background: #111318 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
 }
 .acc-shell {
   --acc-bg: #000000;
