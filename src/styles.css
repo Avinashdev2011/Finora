@@ -19209,14 +19209,29 @@ textarea:focus-visible {
 
 .acct-grid {
   display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
   align-items: start;
 }
 
 .acct-profile-card {
-  position: sticky;
-  top: 20px;
+  position: static;
+  min-width: 0;
+}
+
+.acct-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.acct-table-wrap,
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .acct-funds-card .acct-kpi:first-child {
@@ -19233,10 +19248,6 @@ textarea:focus-visible {
 @media (max-width: 960px) {
   .acct-grid {
     grid-template-columns: 1fr;
-  }
-
-  .acct-profile-card {
-    position: static;
   }
 
   .acct-funds-card .acct-kpi:first-child {
