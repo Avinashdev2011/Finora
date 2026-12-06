@@ -93,7 +93,7 @@ export default function Charts() {
   const [wlOpen, setWlOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 1050 : true));
   const [wlTab, setWlTab] = useState('NIFTY 50');
   const [wlQuery, setWlQuery] = useState('');
-  const [rightDock, setRightDock] = useState('order'); // Always show Right Sidebar drawer by default ('order' | 'positions' | 'orders' | 'depth' | 'info' | 'more' | null)
+  const [rightDock, setRightDock] = useState(() => (typeof window !== 'undefined' && window.innerWidth >= 1024 ? 'order' : null)); // Show Right Sidebar drawer on desktop/tablet by default; slide-over toggle on mobile
   const [scalperMode, setScalperMode] = useState(false);
   const [quickQty, setQuickQty] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);

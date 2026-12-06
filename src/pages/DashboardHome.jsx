@@ -448,34 +448,36 @@ export default function DashboardHome() {
                     ))}
                   </div>
                 </div>
-                <table className="dh-tbl">
-                  <thead>
-                    <tr>
-                      <th className="l">Strike (CE)</th>
-                      <th className="r">LTP</th>
-                      <th className="r">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {idxContracts.map((c) => (
-                      <tr key={c.optId}>
-                        <td className="l">
-                          <div className="dh-opt-lbl">
-                            <b>{idxFoSym} {c.strike} CE</b>
-                            <span className="dh-moneyness">{c.label} · {c.expStr}</span>
-                          </div>
-                        </td>
-                        <td className="r mono up">{inr(c.ltpVal)}</td>
-                        <td className="r">
-                          <div className="dh-row-acts">
-                            <button type="button" className="wd-oc-b" onClick={() => openTicket(c.optId, 'BUY', { price: c.ltpVal, type: 'MARKET' })}>B</button>
-                            <button type="button" className="wd-oc-s" onClick={() => openTicket(c.optId, 'SELL', { price: c.ltpVal, type: 'MARKET' })}>S</button>
-                          </div>
-                        </td>
+                <div className="dh-tbl-wrap">
+                  <table className="dh-tbl">
+                    <thead>
+                      <tr>
+                        <th className="l">Strike (CE)</th>
+                        <th className="r">LTP</th>
+                        <th className="r">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {idxContracts.map((c) => (
+                        <tr key={c.optId}>
+                          <td className="l">
+                            <div className="dh-opt-lbl">
+                              <b>{idxFoSym} {c.strike} CE</b>
+                              <span className="dh-moneyness">{c.label} · {c.expStr}</span>
+                            </div>
+                          </td>
+                          <td className="r mono up">{inr(c.ltpVal)}</td>
+                          <td className="r">
+                            <div className="dh-row-acts">
+                              <button type="button" className="wd-oc-b" onClick={() => openTicket(c.optId, 'BUY', { price: c.ltpVal, type: 'MARKET' })}>B</button>
+                              <button type="button" className="wd-oc-s" onClick={() => openTicket(c.optId, 'SELL', { price: c.ltpVal, type: 'MARKET' })}>S</button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               <div className="dh-card">
@@ -485,32 +487,34 @@ export default function DashboardHome() {
                     View MCX &rarr;
                   </button>
                 </div>
-                <table className="dh-tbl">
-                  <tbody>
-                    {['GOLD', 'CRUDEOIL', 'SILVER', 'NATURALGAS'].map((id) => {
-                      const d = M[id] || {};
-                      const pct = chgp(id);
-                      return (
-                        <tr key={id}>
-                          <td className="l">
-                            <button type="button" className="dh-sym-link" onClick={() => go('/tradeone?sym=' + id)}>
-                              <b>{id}</b>
-                              <small>{d.tsym || META.get(id)?.name}</small>
-                            </button>
-                          </td>
-                          <td className="r mono">{d.ltp > 0 ? inr(d.ltp) : '—'}</td>
-                          <td className={'r mono ' + cl(pct)}>{d.ltp > 0 ? pc(pct) : 'Syncing'}</td>
-                          <td className="r">
-                            <div className="dh-row-acts">
-                              <button type="button" className="wd-oc-b" onClick={() => quickTrade(id, 'BUY')}>B</button>
-                              <button type="button" className="wd-oc-s" onClick={() => quickTrade(id, 'SELL')}>S</button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <div className="dh-tbl-wrap">
+                  <table className="dh-tbl">
+                    <tbody>
+                      {['GOLD', 'CRUDEOIL', 'SILVER', 'NATURALGAS'].map((id) => {
+                        const d = M[id] || {};
+                        const pct = chgp(id);
+                        return (
+                          <tr key={id}>
+                            <td className="l">
+                              <button type="button" className="dh-sym-link" onClick={() => go('/tradeone?sym=' + id)}>
+                                <b>{id}</b>
+                                <small>{d.tsym || META.get(id)?.name}</small>
+                              </button>
+                            </td>
+                            <td className="r mono">{d.ltp > 0 ? inr(d.ltp) : '—'}</td>
+                            <td className={'r mono ' + cl(pct)}>{d.ltp > 0 ? pc(pct) : 'Syncing'}</td>
+                            <td className="r">
+                              <div className="dh-row-acts">
+                                <button type="button" className="wd-oc-b" onClick={() => quickTrade(id, 'BUY')}>B</button>
+                                <button type="button" className="wd-oc-s" onClick={() => quickTrade(id, 'SELL')}>S</button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
@@ -587,40 +591,42 @@ export default function DashboardHome() {
                   ))}
                 </div>
               </div>
-              <table className="dh-tbl">
-                <thead>
-                  <tr>
-                    <th className="l">Symbol</th>
-                    <th className="r">LTP</th>
-                    <th className="r">Change (%)</th>
-                    <th className="r">Trade</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shownMovers.map((u) => {
-                    const d = M[u.id] || {};
-                    const pct = chgp(u.id);
-                    return (
-                      <tr key={u.id}>
-                        <td className="l">
-                          <button type="button" className="dh-sym-link" onClick={() => go('/tradeone?sym=' + u.id)}>
-                            <b>{u.id}</b>
-                            <small>{u.name}</small>
-                          </button>
-                        </td>
-                        <td className="r mono">{d.ltp > 0 ? inr(d.ltp) : '—'}</td>
-                        <td className={'r mono ' + cl(pct)}>{d.ltp > 0 ? pc(pct) : '—'}</td>
-                        <td className="r">
-                          <div className="dh-row-acts">
-                            <button type="button" className="wd-oc-b" onClick={() => quickTrade(u.id, 'BUY')}>B</button>
-                            <button type="button" className="wd-oc-s" onClick={() => quickTrade(u.id, 'SELL')}>S</button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="dh-tbl-wrap">
+                <table className="dh-tbl">
+                  <thead>
+                    <tr>
+                      <th className="l">Symbol</th>
+                      <th className="r">LTP</th>
+                      <th className="r">Change (%)</th>
+                      <th className="r">Trade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shownMovers.map((u) => {
+                      const d = M[u.id] || {};
+                      const pct = chgp(u.id);
+                      return (
+                        <tr key={u.id}>
+                          <td className="l">
+                            <button type="button" className="dh-sym-link" onClick={() => go('/tradeone?sym=' + u.id)}>
+                              <b>{u.id}</b>
+                              <small>{u.name}</small>
+                            </button>
+                          </td>
+                          <td className="r mono">{d.ltp > 0 ? inr(d.ltp) : '—'}</td>
+                          <td className={'r mono ' + cl(pct)}>{d.ltp > 0 ? pc(pct) : '—'}</td>
+                          <td className="r">
+                            <div className="dh-row-acts">
+                              <button type="button" className="wd-oc-b" onClick={() => quickTrade(u.id, 'BUY')}>B</button>
+                              <button type="button" className="wd-oc-s" onClick={() => quickTrade(u.id, 'SELL')}>S</button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <div className="dh-card">
@@ -638,36 +644,38 @@ export default function DashboardHome() {
                   ))}
                 </div>
               </div>
-              <table className="dh-tbl">
-                <thead>
-                  <tr>
-                    <th className="l">Scrip &amp; Signal</th>
-                    <th className="r">LTP</th>
-                    <th className="r">RSI</th>
-                    <th className="r">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {screenerRows.map((row) => (
-                    <tr key={row.u.id}>
-                      <td className="l">
-                        <button type="button" className="dh-sym-link" onClick={() => go('/tradeone?sym=' + row.u.id)}>
-                          <b>{row.u.id}</b>
-                          <small className="up">{row.signal}</small>
-                        </button>
-                      </td>
-                      <td className="r mono">{row.ltp > 0 ? inr(row.ltp) : '—'}</td>
-                      <td className="r mono">{Number(row.rsi).toFixed(1)}</td>
-                      <td className="r">
-                        <div className="dh-row-acts">
-                          <button type="button" className="wd-oc-b" onClick={() => quickTrade(row.u.id, 'BUY')}>B</button>
-                          <button type="button" className="wd-oc-s" onClick={() => quickTrade(row.u.id, 'SELL')}>S</button>
-                        </div>
-                      </td>
+              <div className="dh-tbl-wrap">
+                <table className="dh-tbl">
+                  <thead>
+                    <tr>
+                      <th className="l">Scrip &amp; Signal</th>
+                      <th className="r">LTP</th>
+                      <th className="r">RSI</th>
+                      <th className="r">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {screenerRows.map((row) => (
+                      <tr key={row.u.id}>
+                        <td className="l">
+                          <button type="button" className="dh-sym-link" onClick={() => go('/tradeone?sym=' + row.u.id)}>
+                            <b>{row.u.id}</b>
+                            <small className="up">{row.signal}</small>
+                          </button>
+                        </td>
+                        <td className="r mono">{row.ltp > 0 ? inr(row.ltp) : '—'}</td>
+                        <td className="r mono">{Number(row.rsi).toFixed(1)}</td>
+                        <td className="r">
+                          <div className="dh-row-acts">
+                            <button type="button" className="wd-oc-b" onClick={() => quickTrade(row.u.id, 'BUY')}>B</button>
+                            <button type="button" className="wd-oc-s" onClick={() => quickTrade(row.u.id, 'SELL')}>S</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
