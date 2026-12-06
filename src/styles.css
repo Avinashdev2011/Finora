@@ -17617,13 +17617,12 @@ textarea:focus {
 
 @supports (animation-timeline: view()) {
   .lp-showcase-with-art,
-  .lp-market-analytics-banner,
-  .lp-academy-banner,
-  .lp-pricing-banner,
+  .lp-vault-card,
+  .lp-pricing-elite,
   .lp-cta-grid {
     animation: lpViewUnfold linear both;
     animation-timeline: view();
-    animation-range: entry 0% cover 28%;
+    animation-range: entry 0% cover 26%;
   }
 
   .lp-analytics-svg,
@@ -18182,7 +18181,498 @@ textarea:focus {
 
 .lp-sec-hd:hover .lp-sec-pill,
 .lp-showcase-with-art:hover .lp-sec-pill,
-.lp-academy-banner:hover .lp-sec-pill {
+.lp-vault-card:hover .lp-sec-pill {
   letter-spacing: 0.14em;
   box-shadow: 0 4px 12px rgba(110, 82, 250, 0.16);
+}
+
+/* ── Sticky Scrollytelling Workflow & Animated Progress Spine ── */
+.lp-scrolly-grid {
+  display: grid;
+  grid-template-columns: 1.02fr 0.98fr;
+  gap: 36px;
+  align-items: start;
+}
+
+.lp-scrolly-steps {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-left: 24px;
+}
+
+.lp-scrolly-spine {
+  position: absolute;
+  left: 5px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 9999px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+
+.lp-scrolly-spine-fill {
+  width: 100%;
+  height: var(--spine-prog, 33%);
+  background: #6E52FA;
+  border-radius: 9999px;
+  transition: height 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-journey-step {
+  background: #FFFFFF;
+  border: 1px solid #E8E8F0;
+  border-radius: 18px;
+  padding: 24px;
+  cursor: pointer;
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.35s ease,
+    background-color 0.25s ease;
+}
+
+.lp-journey-step:hover {
+  transform: translateY(-3px);
+  border-color: rgba(110, 82, 250, 0.45);
+}
+
+.lp-journey-step.active {
+  border-color: #6E52FA;
+  box-shadow: 0 18px 40px -10px rgba(110, 82, 250, 0.16);
+  background: #FCFBFF;
+}
+
+.lp-step-head-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.lp-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #EDE9FE;
+  color: #6E52FA;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: monospace;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.lp-journey-step.active .lp-step-badge {
+  background: #6E52FA;
+  color: #FFFFFF;
+}
+
+.lp-step-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #64748B;
+  margin-right: auto;
+}
+
+.lp-step-title {
+  font-size: 20px;
+  font-weight: 750;
+  color: #0F172A;
+  margin: 0 0 8px;
+  letter-spacing: -0.02em;
+}
+
+.lp-step-desc {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #475569;
+  margin: 0 0 14px;
+}
+
+.lp-step-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.lp-step-pill {
+  padding: 6px 13px;
+  border-radius: 9999px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.lp-step-pill.active {
+  background: #6E52FA;
+  border-color: #6E52FA;
+  color: #FFFFFF;
+}
+
+.lp-step-quotes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lp-step-quote-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.lp-step-quote-row div {
+  display: flex;
+  flex-direction: column;
+}
+
+.lp-step-quote-row strong {
+  color: #0F172A;
+  font-weight: 700;
+}
+
+.lp-step-quote-row span {
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+.lp-step-quote-px {
+  text-align: right;
+}
+
+.lp-step-quote-px .up {
+  color: #089981;
+  font-weight: 700;
+}
+
+.lp-step-quote-px .dn {
+  color: #F23645;
+  font-weight: 700;
+}
+
+.lp-step-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lp-step-tags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0F172A;
+  background: #F1F5F9;
+  padding: 6px 12px;
+  border-radius: 9999px;
+}
+
+.lp-scrolly-sticky-col {
+  position: sticky;
+  top: 98px;
+  min-width: 0;
+}
+
+.lp-scrolly-sticky-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 20px 50px -15px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lp-scrolly-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 6px 12px;
+  border-radius: 9999px;
+}
+
+.lp-scrolly-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #E2E8F0;
+}
+
+.lp-scrolly-metrics-row > div {
+  display: flex;
+  flex-direction: column;
+  background: #F8FAFC;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.lp-scrolly-metrics-row strong {
+  font-size: 14px;
+  color: #0F172A;
+  font-weight: 800;
+}
+
+.lp-scrolly-metrics-row span {
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+/* ── 2-Card Bento Vault (Academy + Clarity FAQ) ──────────────── */
+.lp-vault-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+
+.lp-vault-card {
+  background: #FFFFFF;
+  border: 1px solid #E8E8F0;
+  border-radius: 20px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.04);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.3s ease;
+}
+
+.lp-vault-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(110, 82, 250, 0.35);
+  box-shadow: 0 22px 44px -10px rgba(110, 82, 250, 0.12);
+}
+
+.lp-vault-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.lp-vault-h3 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.lp-vault-p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #475569;
+  margin: 0;
+}
+
+.lp-vault-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
+.lp-vault-chip {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  padding: 5px 11px;
+  border-radius: 9999px;
+}
+
+.lp-faq-compact {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.lp-faq-compact .lp-faq-q {
+  padding: 14px 16px;
+  font-size: 14px;
+}
+
+.lp-faq-compact .lp-faq-a {
+  padding: 0 16px 14px;
+  font-size: 13.5px;
+}
+
+/* ── Sleek Dark/Light ₹0 Pricing Comparison Elite Bento ──────── */
+.lp-pricing-elite {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  gap: 28px;
+  align-items: stretch;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 22px;
+  padding: 28px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.05);
+}
+
+.lp-pricing-elite-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  justify-content: center;
+}
+
+.lp-pricing-elite-h2 {
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.03em;
+  margin: 0;
+  line-height: 1.15;
+}
+
+.lp-pricing-elite-right {
+  background: #0F172A;
+  color: #FFFFFF;
+  border-radius: 18px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lp-elite-cmp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #94A3B8;
+}
+
+.lp-elite-pill {
+  background: #6E52FA;
+  color: #FFFFFF;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+}
+
+.lp-elite-cmp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lp-elite-cmp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #1E293B;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.lp-elite-cmp-row:hover {
+  transform: translateX(4px);
+  background: #273549;
+}
+
+.lp-elite-cmp-feat {
+  font-size: 13px;
+  font-weight: 600;
+  color: #F8FAFC;
+}
+
+.lp-elite-cmp-vals {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.lp-elite-other {
+  font-size: 12px;
+  color: #94A3B8;
+  text-decoration: line-through;
+}
+
+.lp-elite-fiona {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #FFFFFF;
+  background: #6E52FA;
+  padding: 4px 10px;
+  border-radius: 9999px;
+}
+
+.lp-elite-cmp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.lp-elite-cmp-foot span {
+  font-size: 11.5px;
+  color: #94A3B8;
+}
+
+@media (max-width: 960px) {
+  .lp-scrolly-grid,
+  .lp-vault-grid,
+  .lp-pricing-elite {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .lp-scrolly-steps {
+    padding-left: 16px;
+  }
+
+  .lp-scrolly-sticky-col {
+    position: static;
+  }
+
+  .lp-pricing-elite {
+    padding: 20px;
+  }
+
+  .lp-elite-cmp-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

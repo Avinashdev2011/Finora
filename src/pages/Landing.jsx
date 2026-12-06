@@ -620,9 +620,10 @@ const HERO_TICKER_ITEMS = [
 
 export default function Landing() {
   const [activeTab, setActiveTab] = useState('stocks');
-  const [openFaq, setOpenFaq] = useState(null);
+  const [openFaq, setOpenFaq] = useState(0);
   const [modal, setModal] = useState(null);
   const [activeSuiteTab, setActiveSuiteTab] = useState(0);
+  const [activeJourneyStep, setActiveJourneyStep] = useState(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [statCounts, setStatCounts] = useState({ studies: 123, tools: 77, free: 100 });
   const heroWrapRef = useRef(null);
@@ -686,10 +687,10 @@ export default function Landing() {
     window.addEventListener('resize', onScroll, { passive: true });
 
     const revealGroups = [
-      { sel: '.lp-sec-hd, .lp-tabs-container, .lp-tab-content, .lp-cmp-card', cls: 'lp-reveal' },
-      { sel: '.lp-stat, .lp-academy-card, .lp-faq-item', cls: 'lp-reveal', stagger: 75 },
-      { sel: '.lp-market-analytics-visual, .lp-academy-banner-text, .lp-pricing-banner-text, .lp-faq-side, .lp-cta-text', cls: 'lp-reveal-left' },
-      { sel: '.lp-market-analytics-text, .lp-academy-banner-visual, .lp-pricing-banner-visual, .lp-cta-visual', cls: 'lp-reveal-right' },
+      { sel: '.lp-sec-hd, .lp-tabs-container, .lp-scrolly-grid, .lp-pricing-elite', cls: 'lp-reveal' },
+      { sel: '.lp-stat, .lp-vault-card, .lp-faq-item', cls: 'lp-reveal', stagger: 80 },
+      { sel: '.lp-cta-text', cls: 'lp-reveal-left' },
+      { sel: '.lp-cta-visual', cls: 'lp-reveal-right' },
       { sel: '.lp-footer-wordmark-wrap', cls: 'lp-wm-observe' },
     ];
 
@@ -752,11 +753,26 @@ export default function Landing() {
     allTargets.forEach((el) => io.observe(el));
     if (statsBar) io.observe(statsBar);
 
+    const stepNodes = Array.from(root.querySelectorAll('.lp-journey-step'));
+    const stepIo = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const idx = Number(entry.target.getAttribute('data-step-idx') || 0);
+            setActiveJourneyStep(idx);
+          }
+        });
+      },
+      { threshold: 0.45, rootMargin: '-18% 0px -30% 0px' }
+    );
+    stepNodes.forEach((el) => stepIo.observe(el));
+
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       io.disconnect();
+      stepIo.disconnect();
     };
   }, []);
 
@@ -940,7 +956,7 @@ export default function Landing() {
         </div>
       </div>
 
-      {/* ── Stats Bar with Live Indicator ── */}
+      {/* ── Live Interactive Capability Stats ────────────────── */}
       <section className="lp-stats">
         <div className="lp-wrap lp-stats-row">
           {[
@@ -960,7 +976,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Flagship Unified Trading Suite (Endfield HUD Chamfer + Live Telemetry) ── */}
+      {/* ── 1. Flagship Pro Workstation Showcase (Endfield HUD + Live Tabs) ── */}
       <section className="lp-section lp-alt" id="trading-suite">
         <div className="lp-wrap">
           <div className="lp-sec-hd">
@@ -969,7 +985,7 @@ export default function Landing() {
               Everything Pro Traders Use. <span className="lp-accent">Built Inside Fiona</span>.
             </h2>
             <p className="lp-sec-sub">
-              Explore our Split Option Trader, 123+ chart indicators, 77+ TradingView drawing tools, and live on-chart position tracking with smooth natural scrolling.
+              Switch tools to inspect Split Option Chains, 123+ Quant Indicators, 77+ Drafting Vectors, and your zero-risk sandbox.
             </p>
           </div>
 
@@ -1040,266 +1056,275 @@ export default function Landing() {
         </div>
       </section>
 
-
+      {/* ── 2. Sticky Scrollytelling Workflow + Live Market Desk ── */}
       <section className="lp-section" id="markets">
-        <div className="lp-wrap">
+        <div className="lp-wrap" id="how">
           <div className="lp-sec-hd">
-            <span className="lp-sec-pill">EXPLORE ASSETS</span>
-            <h2 className="lp-sec-title">Trade Across Every <span className="lp-accent">Asset Class</span>.</h2>
-            <p className="lp-sec-sub">Switch between markets to preview real instrument capabilities with zero real money.</p>
+            <span className="lp-sec-pill">MULTI-ASSET SIMULATOR</span>
+            <h2 className="lp-sec-title">
+              From First Chart to <span className="lp-accent">Disciplined Execution</span>.
+            </h2>
+            <p className="lp-sec-sub">
+              Scroll or tap a stage below to inspect live NSE/BSE/MCX feeds, ₹10 Lakh virtual order routing, and analytics.
+            </p>
           </div>
 
-          {/* Tab Selector */}
-          <div className="lp-tabs-container">
-            <div className="lp-tabs-bar">
-              {MARKET_TABS.map((t) => (
-                <button
-                  key={t.id}
-                  className={'lp-tab ' + (activeTab === t.id ? 'active' : '')}
-                  onClick={() => setActiveTab(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <div
+            className="lp-scrolly-grid"
+            style={{ '--spine-prog': `${Math.round(((activeJourneyStep + 1) / 3) * 100)}%` }}
+          >
+            <div className="lp-scrolly-steps">
+              <div className="lp-scrolly-spine" aria-hidden="true">
+                <div className="lp-scrolly-spine-fill" />
+              </div>
 
-          {/* Interactive Card */}
-          <div className="lp-tab-content">
-            <div key={selectedMarket.id} className="lp-tab-card lp-spotlight lp-tab-enter" onPointerMove={handleSpotlightMove}>
-              <div className="lp-tab-card-left">
-                <span className="lp-tab-tag">{selectedMarket.label}</span>
-                <h3 className="lp-tab-h3">{selectedMarket.headline}</h3>
-                <p className="lp-tab-desc">{selectedMarket.desc}</p>
-                <div className="lp-tab-chips">
-                  {selectedMarket.tags.map((tag) => (
-                    <span key={tag} className="lp-tab-chip">
-                      <FiCheck size={12} /> {tag}
-                    </span>
+              {/* Step 01: Live Asset Watch & Segment Switcher */}
+              <div
+                data-step-idx="0"
+                className={'lp-journey-step lp-spotlight ' + (activeJourneyStep === 0 ? 'active' : '')}
+                onClick={() => setActiveJourneyStep(0)}
+                onPointerMove={handleSpotlightMove}
+              >
+                <div className="lp-step-head-row">
+                  <span className="lp-step-badge">01</span>
+                  <span className="lp-step-kicker">LIVE MULTI-EXCHANGE FEEDS</span>
+                  <span className="lp-eq-bars" aria-hidden="true"><span /><span /><span /><span /></span>
+                </div>
+                <h3 className="lp-step-title">Pick Equities, F&amp;O or MCX Commodities</h3>
+                <p className="lp-step-desc">
+                  Track real-time NSE, BSE &amp; MCX ticks with zero delay—switch asset classes right here to inspect live quotes.
+                </p>
+                <div className="lp-step-pills" onClick={(e) => e.stopPropagation()}>
+                  {MARKET_TABS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={'lp-step-pill ' + (activeTab === t.id ? 'active' : '')}
+                      onClick={() => { setActiveTab(t.id); setActiveJourneyStep(0); }}
+                    >
+                      {t.label}
+                    </button>
                   ))}
                 </div>
-                <div className="lp-tab-cta-wrap">
-                  <button className="lp-btn-primary" onClick={goAction('/dashboard')}>
-                    Practice {selectedMarket.label} <FiArrowRight size={14} />
-                  </button>
+                <div className="lp-step-quotes">
+                  {selectedMarket.samples.map((s) => (
+                    <div key={s.name} className="lp-step-quote-row">
+                      <div>
+                        <strong>{s.name}</strong>
+                        <span>{s.type}</span>
+                      </div>
+                      <div className="lp-step-quote-px">
+                        <strong>{s.price}</strong>
+                        <span className={s.change.startsWith('-') ? 'dn' : 'up'}>{s.change}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              <div className="lp-tab-card-right">
-                <div className="lp-tab-sample-head">
-                  <span>Live Market Watch Preview</span>
-                  <span className="lp-eq-bars" aria-hidden="true">
-                    <span /><span /><span /><span />
+              {/* Step 02: Virtual Order Execution */}
+              <div
+                data-step-idx="1"
+                className={'lp-journey-step lp-spotlight ' + (activeJourneyStep === 1 ? 'active' : '')}
+                onClick={() => setActiveJourneyStep(1)}
+                onPointerMove={handleSpotlightMove}
+              >
+                <div className="lp-step-head-row">
+                  <span className="lp-step-badge">02</span>
+                  <span className="lp-step-kicker">ZERO REAL CAPITAL RISK</span>
+                </div>
+                <h3 className="lp-step-title">Execute with ₹10,00,000 Virtual Funds</h3>
+                <p className="lp-step-desc">
+                  Place Market, Limit, Stop-Loss, and Bracket orders with 5× intraday margin and live Black-Scholes Greeks—never risk savings.
+                </p>
+                <div className="lp-step-tags">
+                  <span><FiCheck size={12} /> No KYC / Demat</span>
+                  <span><FiCheck size={12} /> 5× Intraday Sandbox</span>
+                  <span><FiCheck size={12} /> Instant Fill Engine</span>
+                </div>
+              </div>
+
+              {/* Step 03: Analytics, Journal & Replay */}
+              <div
+                data-step-idx="2"
+                className={'lp-journey-step lp-spotlight ' + (activeJourneyStep === 2 ? 'active' : '')}
+                onClick={() => setActiveJourneyStep(2)}
+                onPointerMove={handleSpotlightMove}
+              >
+                <div className="lp-step-head-row">
+                  <span className="lp-step-badge">03</span>
+                  <span className="lp-step-kicker">AUTOMATED TELEMETRY</span>
+                </div>
+                <h3 className="lp-step-title">Audit P&amp;L, Win Rate &amp; 5-Year Replay</h3>
+                <p className="lp-step-desc">
+                  Every simulated trade feeds your automated trading journal, skill score, and equity curve analytics automatically.
+                </p>
+                <button type="button" className="lp-btn-primary" onClick={(e) => { e.stopPropagation(); go('/signup'); }}>
+                  Explore Terminal Live <FiArrowRight size={14} />
+                </button>
+              </div>
+            </div>
+
+            {/* Sticky Visual Stage (Pinned smoothly while scrolling through steps 01–03) */}
+            <div className="lp-scrolly-sticky-col">
+              <div className="lp-scrolly-sticky-card">
+                <div className="lp-scrolly-status">
+                  <span className="lp-pulse-dot" />
+                  <span>
+                    {activeJourneyStep === 0 && `LIVE WATCH // ${selectedMarket.label.toUpperCase()}`}
+                    {activeJourneyStep === 1 && 'SIMULATOR DESK // ₹10,00,000 ACTIVE'}
+                    {activeJourneyStep === 2 && 'ANALYTICS JOURNAL // LIVE P&L SYNC'}
                   </span>
                 </div>
-                <div className="lp-tab-sample-list">
-                  {selectedMarket.samples.map((s) => (
-                    <div key={s.name} className="lp-sample-row">
-                      <div>
-                        <div className="lp-sample-name">{s.name}</div>
-                        <div className="lp-sample-type">{s.type}</div>
-                      </div>
-                      <div className="lp-sample-price-col">
-                        <div className="lp-sample-price">{s.price}</div>
-                        <div className="lp-sample-chg">{s.change}</div>
-                      </div>
+                <div className="lp-market-analytics-visual">
+                  <img
+                    src="/assets/market-analytics.svg"
+                    alt="Multi-Asset Paper Trading Analytics"
+                    className="lp-analytics-svg"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="lp-scrolly-metrics-row">
+                  <div>
+                    <strong>₹10,00,000</strong>
+                    <span>Virtual Balance</span>
+                  </div>
+                  <div>
+                    <strong>1-Sec Feeds</strong>
+                    <span>NSE · BSE · MCX</span>
+                  </div>
+                  <div>
+                    <strong>₹0 Fees</strong>
+                    <span>Zero Brokerage</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 3. Bento Vault: Multilingual Academy + Clarity Backtester ── */}
+      <section className="lp-section lp-alt" id="academy">
+        <div className="lp-wrap">
+          <div className="lp-sec-hd">
+            <span className="lp-sec-pill">LEARN &amp; CLARITY</span>
+            <h2 className="lp-sec-title">
+              Built for Growth. <span className="lp-accent">Backed by Clarity</span>.
+            </h2>
+            <p className="lp-sec-sub">
+              Interactive curriculum in English, Hindi &amp; Kannada plus transparent answers before you execute your first virtual trade.
+            </p>
+          </div>
+
+          <div className="lp-vault-grid">
+            {/* Academy Bento Card */}
+            <div className="lp-vault-card lp-spotlight" onPointerMove={handleSpotlightMove}>
+              <div className="lp-academy-banner-visual">
+                <img
+                  src="/assets/academy-multilang.svg"
+                  alt="Fiona Academy Multilingual Learning in English, Hindi and Kannada"
+                  className="lp-academy-svg"
+                  loading="lazy"
+                />
+              </div>
+              <div className="lp-vault-body">
+                <span className="lp-sec-pill">MULTILINGUAL ACADEMY</span>
+                <h3 className="lp-vault-h3">Learn Market Mechanics in EN, हिं &amp; ಕನ್ನಡ</h3>
+                <p className="lp-vault-p">
+                  Bite-sized interactive drills paired straight with simulator exercises across Option Greeks, Order Flow, Risk Sizing, and MCX Bullion.
+                </p>
+                <div className="lp-vault-chips">
+                  {ACADEMY_TRACKS.map((t) => (
+                    <span key={t.title} className="lp-vault-chip">{t.title}</span>
+                  ))}
+                </div>
+                <button className="lp-academy-link" onClick={goAction('/academy')}>
+                  Open Knowledge Academy <FiArrowRight size={13} />
+                </button>
+              </div>
+            </div>
+
+            {/* Clarity & FAQ Bento Card */}
+            <div className="lp-vault-card lp-spotlight" id="faq" onPointerMove={handleSpotlightMove}>
+              <div className="lp-faq-visual">
+                <img
+                  src="/assets/backtest-curve.svg"
+                  alt="Historical Strategy Backtest Curve and Paper Trading Safety Metrics"
+                  className="lp-faq-svg"
+                  loading="lazy"
+                />
+              </div>
+              <div className="lp-vault-body">
+                <span className="lp-sec-pill">ZERO-RISK GUARANTEE</span>
+                <h3 className="lp-vault-h3">Clear Answers. Zero Hidden Rules.</h3>
+                <div className="lp-faq-list lp-faq-compact">
+                  {FAQS.slice(0, 4).map((f, i) => (
+                    <div key={i} className={'lp-faq-item ' + (openFaq === i ? 'open' : '')}>
+                      <button
+                        className="lp-faq-q"
+                        onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                      >
+                        <span>{f.q}</span>
+                        <span className="lp-faq-icon-wrap">
+                          <FiChevronDown size={15} className="lp-faq-icon" />
+                        </span>
+                      </button>
+                      {openFaq === i && <p className="lp-faq-a">{f.a}</p>}
                     </div>
                   ))}
                 </div>
               </div>
             </div>
           </div>
-
-          {/* Multi-Asset Analytics Showcase */}
-          <div className="lp-market-analytics-banner">
-            <div className="lp-market-analytics-visual">
-              <img src="/assets/market-analytics.svg" alt="Multi-Asset Paper Trading Analytics" className="lp-analytics-svg" />
-            </div>
-            <div className="lp-market-analytics-text">
-              <span className="lp-sec-pill">PORTFOLIO TRACKER</span>
-              <h3 className="lp-analytics-h3">Track performance like a professional trader.</h3>
-              <p className="lp-analytics-p">
-                Test swing strategies in equities, scalp weekly options with Greeks &amp; payoff diagrams, and hedge with MCX commodities. All unified in a zero-risk paper portfolio.
-              </p>
-              <div className="lp-analytics-bullets">
-                <div className="lp-analytics-bullet">
-                  <span className="lp-bullet-dot" />
-                  <div><strong>₹10,00,000</strong> Virtual Capital per account</div>
-                </div>
-                <div className="lp-analytics-bullet">
-                  <span className="lp-bullet-dot" />
-                  <div><strong>1-Sec Feeds</strong> Live NSE, BSE &amp; MCX ticks</div>
-                </div>
-                <div className="lp-analytics-bullet">
-                  <span className="lp-bullet-dot" />
-                  <div><strong>Real-time Journal</strong> Automated P&L & drawdown analytics</div>
-                </div>
-              </div>
-              <button className="lp-btn-primary" onClick={goAction('/dashboard')}>
-                Explore Market Terminal <FiArrowRight size={14} />
-              </button>
-            </div>
-          </div>
-
         </div>
       </section>
 
-      {/* ── Knowledge Academy ──────────────────────────────── */}
-      <section className="lp-section" id="academy">
+      {/* ── 4. Zero-Cost Advantage + Instant Launch CTA ────── */}
+      <section className="lp-section" id="pricing">
         <div className="lp-wrap">
-          <div className="lp-sec-hd">
-            <span className="lp-sec-pill">KNOWLEDGE ACADEMY</span>
-            <h2 className="lp-sec-title">
-              Master Market Mechanics. <span className="lp-accent">Zero Risk</span>.
-            </h2>
-            <p className="lp-sec-sub">
-              Interactive, bite-sized modules paired with real simulation drills before you commit real capital.
-            </p>
-          </div>
-
-          <div className="lp-academy-banner">
-            <div className="lp-academy-banner-text">
-              <span className="lp-sec-pill">MULTILINGUAL CURRICULUM</span>
-              <h3 className="lp-academy-banner-h3">Learn in English, Hindi &amp; Kannada.</h3>
-              <p className="lp-academy-banner-p">
-                Every module pairs bite-sized explanations with certification drills you can test directly inside the zero-risk paper simulator.
-              </p>
-              <button className="lp-btn-primary" onClick={goAction('/academy')}>
-                Open Knowledge Academy <FiArrowRight size={14} />
-              </button>
-            </div>
-            <div className="lp-academy-banner-visual">
-              <img
-                src="/assets/academy-multilang.svg"
-                alt="Fiona Academy Multilingual Learning in English, Hindi and Kannada"
-                className="lp-academy-svg"
-                loading="lazy"
-              />
-            </div>
-          </div>
-
-          <div className="lp-academy-grid">
-            {ACADEMY_TRACKS.map((t) => (
-              <div key={t.title} className="lp-academy-card lp-spotlight" onPointerMove={handleSpotlightMove}>
-                <span className="lp-academy-tag">{t.tag}</span>
-                <h3 className="lp-academy-title">{t.title}</h3>
-                <p className="lp-academy-desc">{t.desc}</p>
-                <div className="lp-academy-foot">
-                  <span className="lp-academy-lessons">{t.lessons}</span>
-                  <button className="lp-academy-link" onClick={goAction('/dashboard')}>
-                    Practice in Simulator <FiArrowRight size={12} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="lp-section lp-alt" id="pricing">
-        <div className="lp-wrap">
-          <div className="lp-sec-hd">
-            <span className="lp-sec-pill">TRANSPARENCY</span>
-            <h2 className="lp-sec-title">100% Free Paper Trading. <span className="lp-accent">Zero Brokerage</span>.</h2>
-            <p className="lp-sec-sub">Fiona is strictly a paper trading simulator. You never pay a single rupee to trade, learn, or test strategies.</p>
-          </div>
-
-          {/* Pricing Highlight Banner with Free Pricing SVG */}
-          <div className="lp-pricing-banner">
-            <div className="lp-pricing-banner-text">
+          <div className="lp-pricing-elite">
+            <div className="lp-pricing-elite-left">
               <span className="lp-pricing-badge">GUARANTEED FREE FOREVER</span>
-              <h3 className="lp-pricing-banner-h3">Virtual funds, real markets — ₹0 cost.</h3>
+              <h2 className="lp-pricing-elite-h2">
+                Full Pro Toolkit. <span className="lp-accent">₹0 Cost</span>.
+              </h2>
               <p className="lp-pricing-banner-p">
-                Practice intraday equities, scalp options with live Greeks, and trade MCX commodities without risking real money or paying brokerage fees.
+                Every indicator, 4-chart layout, option Greek payoff, and 5-year bar replay stays 100% unlocked—no paywalls, no KYC, no brokerage.
               </p>
-              <div className="lp-pricing-checks">
-                <span><FiCheck size={14} /> ₹0 Account Opening</span>
-                <span><FiCheck size={14} /> ₹0 Brokerage Fees</span>
-                <span><FiCheck size={14} /> ₹10,00,000 Virtual Funds</span>
+              <div className="lp-pricing-banner-visual">
+                <img src="/assets/free-pricing.svg" alt="100% Free Paper Trading" className="lp-pricing-svg" loading="lazy" />
               </div>
             </div>
-            <div className="lp-pricing-banner-visual">
-              <img src="/assets/free-pricing.svg" alt="100% Free Paper Trading" className="lp-pricing-svg" />
-            </div>
-          </div>
 
-          <div className="lp-cmp-card">
-            <div className="lp-cmp-hd">
-              <div>
-                <span className="lp-sec-pill">EVERY PRO FEATURE INCLUDED FREE</span>
-                <h3>How Fiona Compares to Paid Simulators</h3>
+            <div className="lp-pricing-elite-right">
+              <div className="lp-elite-cmp-head">
+                <span>FIONA VS TYPICAL PAID SIMULATORS</span>
+                <span className="lp-elite-pill">ALL PRO TOOLS UNLOCKED</span>
               </div>
-              <Link to="/signup" className="lp-btn-primary">
-                Unlock All Features Free <FiArrowRight size={14} />
-              </Link>
-            </div>
-            <div className="lp-cmp-table-wrap">
-              <table className="lp-cmp-table">
-                <thead>
-                  <tr>
-                    <th>Platform Capability</th>
-                    <th>Typical Other Simulators</th>
-                    <th className="fiona-col">Fiona (₹0 Forever)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARE_FEATURES.map(([feat, other, fiona]) => (
-                    <tr key={feat}>
-                      <td>{feat}</td>
-                      <td className="mut">{other}</td>
-                      <td className="fiona-col"><FiCheck size={14} /> {fiona}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <p className="lp-price-note-foot">
-            * 100% simulated paper trading with ₹10,00,000 virtual balance. No real money deposits or withdrawals.
-          </p>
-        </div>
-      </section>
-
-      <section className="lp-section" id="faq">
-        <div className="lp-wrap lp-faq-layout">
-          <div className="lp-faq-side">
-            <div className="lp-sec-hd lp-faq-hd">
-              <span className="lp-sec-pill">CLARITY</span>
-              <h2 className="lp-sec-title">Frequently Asked <span className="lp-accent">Questions</span>.</h2>
-              <p className="lp-sec-sub">Clear, transparent answers on virtual balances, historical backtesting, and 100% zero-risk simulation.</p>
-            </div>
-            <div className="lp-faq-visual">
-              <img
-                src="/assets/backtest-curve.svg"
-                alt="Historical Strategy Backtest Curve and Paper Trading Safety Metrics"
-                className="lp-faq-svg"
-                loading="lazy"
-              />
-            </div>
-          </div>
-
-          <div className="lp-faq-list">
-            {FAQS.map((f, i) => (
-              <div key={i} className={'lp-faq-item ' + (openFaq === i ? 'open' : '')}>
-                <button
-                  className="lp-faq-q"
-                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                >
-                  <span>{f.q}</span>
-                  <span className="lp-faq-icon-wrap">
-                    <FiChevronDown size={16} className="lp-faq-icon" />
-                  </span>
-                </button>
-                {openFaq === i && <p className="lp-faq-a">{f.a}</p>}
+              <div className="lp-elite-cmp-rows">
+                {COMPARE_FEATURES.slice(0, 6).map(([feat, other, fiona]) => (
+                  <div key={feat} className="lp-elite-cmp-row">
+                    <div className="lp-elite-cmp-feat">{feat}</div>
+                    <div className="lp-elite-cmp-vals">
+                      <span className="lp-elite-other">{other}</span>
+                      <span className="lp-elite-fiona"><FiCheck size={13} /> {fiona}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
+              <div className="lp-elite-cmp-foot">
+                <Link to="/signup" className="lp-btn-primary">
+                  Start Trading Free Now <FiArrowRight size={14} />
+                </Link>
+                <span>* Purely educational simulation · ₹10L virtual balance</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-
-      {/* ── SECTION 10: CTA with Start Journey SVG ─────────────── */}
+      {/* ── Final Launch CTA with Floating Rocket Artwork ──── */}
       <section className="lp-cta">
         <div className="lp-wrap lp-cta-grid">
           <div className="lp-cta-text">
