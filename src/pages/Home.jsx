@@ -27,6 +27,7 @@ import Chart, {
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
 import IndicatorsModal, { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from '../components/IndicatorsModal.jsx';
 import CustomIndicatorModal from '../components/CustomIndicatorModal.jsx';
+import MultiChartLayoutMenu, { LayoutIcon } from '../components/MultiChartLayoutMenu.jsx';
 import Ticket from '../components/Ticket.jsx';
 
 const WL_TABS = [
@@ -94,7 +95,24 @@ export default function Home() {
 
   // Chart controls
   const [tf, setTf] = useState(() => savedLayout.tf || '5m');
-  const [chartType, setChartType] = useState(() => savedLayout.chartType || 'candle'); // 'candle' | 'heikin' | 'line' | 'area'
+  const [chartType, setChartType] = useState(() => savedLayout.chartType || 'candle'); // 'candle' | 'hollow' | 'volcandle' | 'heikin' | 'line' | 'area'
+  const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
+  const [mcSync, setMcSync] = useState(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem('finora.mc.sync.v1') || 'null');
+      return s && typeof s === 'object' ? s : { symbol: false, interval: true, crosshair: true, time: false, dateRange: false };
+    } catch (e) {
+      return { symbol: false, interval: true, crosshair: true, time: false, dateRange: false };
+    }
+  });
+  useEffect(() => {
+    if (!layoutMenuOpen) return;
+    const onDocDown = (e) => {
+      if (!e.target.closest?.('.mc-split-wrap')) setLayoutMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    return () => document.removeEventListener('mousedown', onDocDown);
+  }, [layoutMenuOpen]);
   const [tool, setTool] = useState('cursor');
   const [indOpen, setIndOpen] = useState(false);
   const [ind, setInd] = useState(() => (savedLayout.ind && typeof savedLayout.ind === 'object' ? savedLayout.ind : { vol: true }));
@@ -757,15 +775,36 @@ export default function Home() {
           </div>
 
           <div className="wd-sub-right">
-            <button
-              type="button"
-              className="mc-split-btn"
-              onClick={() => go('/charts?sym=' + encodeURIComponent(sym) + '&layout=2h')}
-              title="Switch to Multi-Chart Split View"
-            >
-              <FiGrid size={13} />
-              <span>Multi-Chart</span>
-            </button>
+            <div className="mc-split-wrap">
+              <button
+                type="button"
+                className="mc-split-btn"
+                onClick={() => setLayoutMenuOpen((o) => !o)}
+                aria-expanded={layoutMenuOpen}
+                title="Select Single or Multi-Chart Split Layout (1 to 8 Charts)"
+              >
+                <LayoutIcon layoutId="s" width={16} height={14} />
+                <span>Multi-Chart Layout</span>
+                <FiChevronDown size={13} />
+              </button>
+              {layoutMenuOpen && (
+                <MultiChartLayoutMenu
+                  layout="s"
+                  sync={mcSync}
+                  onToggleSync={(k) => {
+                    const next = { ...mcSync, [k]: !mcSync[k] };
+                    setMcSync(next);
+                    try { localStorage.setItem('finora.mc.sync.v1', JSON.stringify(next)); } catch (e) {}
+                  }}
+                  onSelectLayout={(id) => {
+                    setLayoutMenuOpen(false);
+                    if (id !== 's') {
+                      go('/charts?sym=' + encodeURIComponent(sym) + '&layout=' + encodeURIComponent(id));
+                    }
+                  }}
+                />
+              )}
+            </div>
             <button
               className={'wd-scalper-pill ' + (scalperMode ? 'active' : '')}
               onClick={() => setScalperMode(!scalperMode)}

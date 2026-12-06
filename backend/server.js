@@ -783,6 +783,7 @@ async function phoneConfirm(req, res, body) {
 }
 
 let newsCache = { t: 0, items: [] };
+const angelCandleCache = new Map();
 function parseRssItems(xmlText) {
   const items = [];
   const itemMatches = String(xmlText || '').match(/<item>[\s\S]*?<\/item>/gi) || [];
@@ -914,11 +915,19 @@ const server = http.createServer(async (req, res) => {
       const sym = u.searchParams.get('symbol') || 'NIFTY';
       const interval = u.searchParams.get('interval') || '15m';
       const days = parseInt(u.searchParams.get('days') || '5', 10);
+      const ck = `${sym}|${interval}|${days}`;
+      const hit = angelCandleCache.get(ck);
+      if (hit && Date.now() - hit.t < 30000) {
+        return send(res, 200, hit.data);
+      }
       try {
         const data = await angel.getCandles(sym, interval, days, env);
+        if (data && data.ok && Array.isArray(data.candles) && data.candles.length) {
+          angelCandleCache.set(ck, { t: Date.now(), data });
+        }
         return send(res, 200, data);
       } catch (err) {
-        return bad(res, 500, err.message);
+        return send(res, 200, { ok: false, fallback: true, error: err.message, candles: [] });
       }
     }
     if (reqPath === '/api/angel/ltp') {

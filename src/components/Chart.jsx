@@ -46,6 +46,8 @@ const SEL = new Map();
 const CHART_REG = new Map();
 const CHART_BARS_REG = new Map();
 const DRAW_LISTENERS = new Set();
+const SYNC_PEERS = new Set();
+let nextSyncPeerId = 1;
 const drawPrefs = { magnet: false, stayInMode: false, locked: false, hidden: false };
 const notifyDraw = () => DRAW_LISTENERS.forEach((fn) => fn());
 const ALL_IND_KEYS = INDICATOR_CATALOG.map((it) => it.id);
@@ -355,6 +357,10 @@ export default function Chart({
   customIndicators = [],
   indConfig = {},
   overrideBars = null,
+  syncGroup = '',
+  syncCrosshair = false,
+  syncTime = false,
+  syncRange = false,
 }) {
   const hostRef = useRef(null);
   const drawCvRef = useRef(null);
@@ -387,16 +393,19 @@ export default function Chart({
   const lastDataSnapRef = useRef('');
   const lastPriceLinesSigRef = useRef('');
   const lastHoverTimeRef = useRef(null);
+  const syncLockRef = useRef(false);
 
   const propsRef = useRef({
     sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues,
     onRemoveInd, onMovePane, onPaneHeightsChange, onEditIndicator, onTogglePlacement,
     paneOrder, paneHeights, customIndicators, indConfig, overrideBars,
+    syncGroup, syncCrosshair, syncTime, syncRange,
   });
   propsRef.current = {
     sym, tf, type, ind, tool, compact, onBarHover, onToolDone, onIndValues,
     onRemoveInd, onMovePane, onPaneHeightsChange, onEditIndicator, onTogglePlacement,
     paneOrder, paneHeights, customIndicators, indConfig, overrideBars,
+    syncGroup, syncCrosshair, syncTime, syncRange,
   };
 
   const [lg, setLg] = useState(null);
@@ -1399,8 +1408,40 @@ export default function Chart({
     loadDataRef.current = loadAllData;
     loadAllData(true);
 
-    // Crosshair hover OHLC sync (deduped by hovered bar timestamp so panning doesn't storm React re-renders)
+    const peerId = nextSyncPeerId++;
+    const syncPeer = {
+      id: peerId,
+      chart,
+      seriesRef: mainSeriesRef,
+      barsRef,
+      getGroup: () => propsRef.current.syncGroup,
+      withLock: (fn) => {
+        syncLockRef.current = true;
+        try { fn(); } finally {
+          queueMicrotask(() => { syncLockRef.current = false; });
+        }
+      },
+    };
+    SYNC_PEERS.add(syncPeer);
+
+    // Crosshair hover OHLC + Cross-pane Crosshair sync
     chart.subscribeCrosshairMove((param) => {
+      const { syncGroup: sgId, syncCrosshair: sc } = propsRef.current;
+      if (sgId && sc && !syncLockRef.current) {
+        SYNC_PEERS.forEach((p) => {
+          if (p.id === peerId || p.getGroup() !== sgId || !p.seriesRef.current) return;
+          p.withLock(() => {
+            try {
+              if (param && param.time != null && p.barsRef.current.length) {
+                const match = p.barsRef.current.find((b) => b.time === param.time) || p.barsRef.current[p.barsRef.current.length - 1];
+                p.chart.setCrosshairPosition(match.close, param.time, p.seriesRef.current);
+              } else {
+                p.chart.clearCrosshairPosition();
+              }
+            } catch (e) {}
+          });
+        });
+      }
       const bars = barsRef.current;
       if (!bars.length) return;
       let found = null;
@@ -1434,13 +1475,45 @@ export default function Chart({
       }
     });
 
-    // Keep drawing overlay, pane geometry & visible scroll range locked across updates
+    // Click-to-align timestamp across charts when Sync Time is enabled
+    chart.subscribeClick((param) => {
+      const { syncGroup: sgId, syncTime: st } = propsRef.current;
+      if (!sgId || !st || !param || param.time == null || syncLockRef.current) return;
+      SYNC_PEERS.forEach((p) => {
+        if (p.id === peerId || p.getGroup() !== sgId) return;
+        const pb = p.barsRef.current;
+        if (!pb || !pb.length) return;
+        let idx = pb.findIndex((b) => b.time >= param.time);
+        if (idx < 0) idx = pb.length - 1;
+        p.withLock(() => {
+          try {
+            const cur = p.chart.timeScale().getVisibleLogicalRange();
+            const span = cur && cur.to > cur.from ? cur.to - cur.from : 60;
+            p.chart.timeScale().setVisibleLogicalRange({ from: idx - span * 0.5, to: idx + span * 0.5 });
+          } catch (e) {}
+        });
+      });
+    });
+
+    // Keep drawing overlay, pane geometry & visible scroll range locked (+ sync Date range)
     const saveVisibleRange = () => {
       try {
         const lr = chart.timeScale().getVisibleLogicalRange();
         const customBars = propsRef.current.overrideBars;
         const isOv = Array.isArray(customBars) && customBars.length > 0;
         if (lr) savedRangeRef.current = { key: `${sym}|${tf}|${isOv ? 'OV' : 'LIVE'}`, range: lr };
+        const { syncGroup: sgId, syncRange: sr } = propsRef.current;
+        if (sgId && sr && !syncLockRef.current) {
+          const vr = chart.timeScale().getVisibleRange();
+          if (vr && vr.from != null && vr.to != null) {
+            SYNC_PEERS.forEach((p) => {
+              if (p.id === peerId || p.getGroup() !== sgId) return;
+              p.withLock(() => {
+                try { p.chart.timeScale().setVisibleRange(vr); } catch (e) {}
+              });
+            });
+          }
+        }
       } catch (e) {}
       renderOverlay();
       if (updatePosBoxesRef.current) updatePosBoxesRef.current();
@@ -1471,6 +1544,7 @@ export default function Chart({
         const isOv = Array.isArray(customBars) && customBars.length > 0;
         if (lr) savedRangeRef.current = { key: `${sym}|${tf}|${isOv ? 'OV' : 'LIVE'}`, range: lr };
       } catch (e) {}
+      SYNC_PEERS.delete(syncPeer);
       paneApiMapRef.current.clear();
       measureBoxesRef.current = null;
       loadDataRef.current = null;

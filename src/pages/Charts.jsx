@@ -15,6 +15,7 @@ import Chart from '../components/Chart.jsx';
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
 import IndicatorsModal, { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from '../components/IndicatorsModal.jsx';
 import CustomIndicatorModal from '../components/CustomIndicatorModal.jsx';
+import MultiChartLayoutMenu, { LAYOUT_META, LayoutIcon } from '../components/MultiChartLayoutMenu.jsx';
 import { loadCustomIndicators, saveCustomIndicators, loadIndConfig } from '../lib/customInd.js';
 import Ticket from '../components/Ticket.jsx';
 import { SymbolPicker } from '../components/ui.jsx';
@@ -36,13 +37,18 @@ const NIFTY_LIST = [
 const BANK_LIST = ['BANKNIFTY', 'HDFCBANK', 'ICICIBANK', 'SBIN', 'AXISBANK', 'KOTAKBANK', 'INDUSINDBK', 'BAJFINANCE'];
 const MCX_LIST = ['GOLD', 'GOLDM', 'SILVER', 'SILVERM', 'CRUDEOIL', 'CRUDEOILM', 'NATURALGAS', 'COPPER'];
 
-const SPLIT_VIEWS = [
-  { id: '1', label: '1x Single Chart', short: '1x' },
-  { id: '2h', label: '2x Side by Side', short: '2x Split' },
-  { id: '2v', label: '2x Stacked', short: '2x Stack' },
-  { id: '3', label: '3x Trio Grid', short: '3x Grid' },
-  { id: '4', label: '4x Quad Grid', short: '4x Grid' },
+const INIT_PANES = [
+  { sym: 'RELIANCE', tf: '5m' },
+  { sym: 'NIFTY', tf: '5m' },
+  { sym: 'BANKNIFTY', tf: '5m' },
+  { sym: 'HDFCBANK', tf: '5m' },
+  { sym: 'TCS', tf: '5m' },
+  { sym: 'ICICIBANK', tf: '5m' },
+  { sym: 'INFY', tf: '5m' },
+  { sym: 'SBIN', tf: '5m' },
 ];
+
+const DEFAULT_SYNC = { symbol: false, interval: true, crosshair: true, time: false, dateRange: false };
 
 let lastSym = 'RELIANCE';
 
@@ -50,15 +56,18 @@ export default function Charts() {
   useLive();
   const S = getS();
 
-  const [panes, setPanes] = useState([
-    { sym: lastSym, tf: '5m' },
-    { sym: 'NIFTY', tf: '5m' },
-    { sym: 'BANKNIFTY', tf: '5m' },
-    { sym: 'HDFCBANK', tf: '5m' },
-  ]);
+  const [panes, setPanes] = useState(() => [{ sym: lastSym, tf: '5m' }, ...INIT_PANES.slice(1)]);
   const [activePane, setActivePane] = useState(0);
   const [layout, setLayout] = useState('2h'); // Default 2x multi-chart view
   const [splitMenuOpen, setSplitMenuOpen] = useState(false);
+  const [sync, setSync] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('finora.mc.sync.v1') || 'null');
+      return saved && typeof saved === 'object' ? { ...DEFAULT_SYNC, ...saved } : DEFAULT_SYNC;
+    } catch (e) {
+      return DEFAULT_SYNC;
+    }
+  });
 
   const [type, setType] = useState('candle');
   const [tool, setTool] = useState('cursor');
@@ -88,21 +97,43 @@ export default function Charts() {
   const [scalperMode, setScalperMode] = useState(false);
   const [quickQty, setQuickQty] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
-  const [syncTf, setSyncTf] = useState(true);
 
   const sym = panes[activePane]?.sym || 'RELIANCE';
   const tf = panes[activePane]?.tf || '5m';
 
   const setActiveSym = (nextSym) => {
     lastSym = nextSym;
-    setPanes((prev) => prev.map((p, idx) => (idx === activePane ? { ...p, sym: nextSym } : p)));
+    setPanes((prev) => prev.map((p, idx) => (sync.symbol || idx === activePane ? { ...p, sym: nextSym } : p)));
   };
 
   const setActiveTf = (nextTf) => {
     setPanes((prev) =>
-      prev.map((p, idx) => (syncTf || idx === activePane ? { ...p, tf: nextTf } : p))
+      prev.map((p, idx) => (sync.interval || idx === activePane ? { ...p, tf: nextTf } : p))
     );
   };
+
+  const toggleSyncKey = (key) => {
+    setSync((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try { localStorage.setItem('finora.mc.sync.v1', JSON.stringify(next)); } catch (e) {}
+      if (key === 'symbol' && next.symbol) {
+        setPanes((ps) => ps.map((p) => ({ ...p, sym })));
+      }
+      if (key === 'interval' && next.interval) {
+        setPanes((ps) => ps.map((p) => ({ ...p, tf })));
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!splitMenuOpen) return;
+    const onDocDown = (e) => {
+      if (!e.target.closest?.('.mc-split-wrap')) setSplitMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    return () => document.removeEventListener('mousedown', onDocDown);
+  }, [splitMenuOpen]);
 
   useEffect(() => {
     try {
@@ -111,9 +142,10 @@ export default function Charts() {
       if (qIdx !== -1) {
         const sp = new URLSearchParams(hash.slice(qIdx));
         const s = sp.get('sym');
-        if (s) setPanes((prev) => [{ ...prev[0], sym: s }, ...prev.slice(1)]);
+        if (s) setPanes((prev) => prev.map((p, idx) => (idx === 0 || sync.symbol ? { ...p, sym: s } : p)));
         const lay = sp.get('layout');
-        if (lay && SPLIT_VIEWS.some((v) => v.id === lay)) setLayout(lay);
+        const mappedLay = lay === '1' ? 's' : lay === '3' ? '3s' : lay;
+        if (mappedLay && LAYOUT_META[mappedLay]) setLayout(mappedLay);
       }
     } catch (e) {}
   }, []);
@@ -190,14 +222,15 @@ export default function Charts() {
     });
   }, [m.ltp, m.depth]);
 
-  const visiblePaneCount = layout === '1' ? 1 : layout === '2h' || layout === '2v' ? 2 : layout === '3' ? 3 : 4;
+  const layoutMeta = LAYOUT_META[layout] || LAYOUT_META['2h'];
+  const visiblePaneCount = layoutMeta.count;
 
   useEffect(() => {
     panes.slice(0, visiblePaneCount).forEach((p) => {
       if (p?.sym) preload(p.sym, TF[p.tf] || 5);
     });
   }, [panes, visiblePaneCount]);
-  const activeSplitLabel = SPLIT_VIEWS.find((v) => v.id === layout)?.short || 'Split';
+  const activeSplitLabel = `${visiblePaneCount}x (${layoutMeta.id})`;
 
   return (
     <div className={'wd-workstation' + (fullscreen ? ' is-fullscreen' : '')}>
@@ -299,32 +332,24 @@ export default function Charts() {
                 className="mc-split-btn"
                 onClick={() => setSplitMenuOpen((o) => !o)}
                 aria-expanded={splitMenuOpen}
-                title="Switch Multi-Chart Split View Layout"
+                title="Switch Multi-Chart Split View Layout & Sync Settings"
               >
-                <FiGrid size={13} />
+                <LayoutIcon layoutId={layout} width={16} height={14} />
                 <span>Switch View ({activeSplitLabel})</span>
                 <FiChevronDown size={13} />
               </button>
               {splitMenuOpen && (
-                <div className="mc-split-pop" role="menu">
-                  {SPLIT_VIEWS.map((v) => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      className={'mc-split-opt ' + (layout === v.id ? 'active' : '')}
-                      onClick={() => {
-                        setLayout(v.id);
-                        setSplitMenuOpen(false);
-                        if (activePane >= (v.id === '1' ? 1 : v.id === '2h' || v.id === '2v' ? 2 : v.id === '3' ? 3 : 4)) {
-                          setActivePane(0);
-                        }
-                      }}
-                    >
-                      <span>{v.label}</span>
-                      {layout === v.id && <FiCheck size={13} />}
-                    </button>
-                  ))}
-                </div>
+                <MultiChartLayoutMenu
+                  layout={layout}
+                  sync={sync}
+                  onToggleSync={toggleSyncKey}
+                  onSelectLayout={(id) => {
+                    setLayout(id);
+                    setSplitMenuOpen(false);
+                    const nextCnt = LAYOUT_META[id]?.count || 1;
+                    if (activePane >= nextCnt) setActivePane(0);
+                  }}
+                />
               )}
             </div>
 
@@ -451,11 +476,20 @@ export default function Charts() {
 
           <button
             type="button"
-            className={'wd-tb-btn ' + (syncTf ? 'active' : '')}
-            onClick={() => setSyncTf((v) => !v)}
+            className={'wd-tb-btn ' + (sync.crosshair ? 'active' : '')}
+            onClick={() => toggleSyncKey('crosshair')}
+            title="Sync crosshair across all chart panes"
+          >
+            <span>{sync.crosshair ? 'Crosshair Synced' : 'Crosshair Off'}</span>
+          </button>
+
+          <button
+            type="button"
+            className={'wd-tb-btn ' + (sync.interval ? 'active' : '')}
+            onClick={() => toggleSyncKey('interval')}
             title="Synchronize timeframe changes across all chart panes"
           >
-            <span>{syncTf ? 'TF Synced' : 'Sync TF Off'}</span>
+            <span>{sync.interval ? 'Interval Synced' : 'Sync Interval Off'}</span>
           </button>
 
           <span className="grow" />
@@ -492,7 +526,7 @@ export default function Charts() {
                       <SymbolPicker
                         placeholder={pane.sym}
                         onPick={(nextS) =>
-                          setPanes((prev) => prev.map((x, j) => (j === idx ? { ...x, sym: nextS } : x)))
+                          setPanes((prev) => prev.map((x, j) => (sync.symbol || j === idx ? { ...x, sym: nextS } : x)))
                         }
                       />
                       <span className={'mono sm bold ' + cl(pChg)}>
@@ -536,7 +570,11 @@ export default function Charts() {
                       tool={isAct ? tool : 'cursor'}
                       trade={false}
                       compact={visiblePaneCount > 2}
-                      showLegend={visiblePaneCount === 1}
+                      showLegend={visiblePaneCount <= 2}
+                      syncGroup="mc-desk"
+                      syncCrosshair={sync.crosshair}
+                      syncTime={sync.time}
+                      syncRange={sync.dateRange}
                       onRemoveInd={toggleInd}
                       onMovePane={movePane}
                       onPaneHeightsChange={(next) => setPaneHeights((p) => ({ ...p, ...next }))}
