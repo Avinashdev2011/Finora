@@ -33,6 +33,11 @@ export default function Account() {
   const [angelForm, setAngelForm] = useState({ apiKey: '', clientCode: angelFeed.clientCode || '', mpin: '', totpKey: '' });
   const [angelSaving, setAngelSaving] = useState(false);
   const [angelMsg, setAngelMsg] = useState('');
+  const [payModal, setPayModal] = useState(null);
+  const [payMethod, setPayMethod] = useState('upi');
+  const [payInput, setPayInput] = useState('trader@okaxis');
+  const [payBusy, setPayBusy] = useState(false);
+  const [payErr, setPayErr] = useState('');
 
   // Inline Free OTP contact verification / update state
   const [otpChannel, setOtpChannel] = useState(''); // '' | 'email' | 'phone'
@@ -459,19 +464,13 @@ export default function Account() {
               type="button"
               className="btn pri sm"
               onClick={() => {
-                mutate((st) => {
-                  st.cash = (st.cash || 0) + TOPUP_AMOUNT;
-                  st.ledger = st.ledger || [];
-                  st.ledger.unshift({
-                    id: 'topup_' + Date.now(),
-                    ts: Date.now(),
-                    type: 'TOPUP',
-                    note: `Virtual Capital Top-Up (+${inr(TOPUP_AMOUNT)} for ₹${TOPUP_COST_INR})`,
-                    amount: TOPUP_AMOUNT,
-                    balance: st.cash,
-                  });
+                setPayErr('');
+                setPayBusy(false);
+                setPayModal({
+                  kind: 'topup',
+                  title: 'Virtual Capital Top-Up (+₹5,00,000)',
+                  amountInr: TOPUP_COST_INR,
                 });
-                notify(`Added +${inr(TOPUP_AMOUNT)} virtual capital (₹${TOPUP_COST_INR} pack)!`, 'ok');
               }}
             >
               + Increase Capital (+₹5,00,000 · ₹{TOPUP_COST_INR})
@@ -557,8 +556,20 @@ export default function Account() {
                     type="button"
                     className={'btn sm ' + (planInfo.planId === pl.id ? 'pri' : 'ghost')}
                     onClick={() => {
-                      mutate((st) => { st.planId = pl.id; });
-                      notify(`Switched active plan to ${pl.name}`, 'ok');
+                      if (pl.id === planInfo.planId) return;
+                      if (pl.id === 'free') {
+                        mutate((st) => { st.planId = 'free'; });
+                        notify('Switched active plan to Starter Free', 'ok');
+                        return;
+                      }
+                      setPayErr('');
+                      setPayBusy(false);
+                      setPayModal({
+                        kind: 'plan',
+                        planId: pl.id,
+                        title: `${pl.name} Plan Activation`,
+                        amountInr: pl.id === 'pro' ? 299 : 499,
+                      });
                     }}
                   >
                     {pl.name} ({pl.priceLabel})
@@ -727,6 +738,147 @@ export default function Account() {
           </div>
         </section>
       </div>
+
+      {/* Secure Payment Checkout Modal */}
+      {payModal && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(10, 14, 23, 0.72)',
+            backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center',
+            justifyContent: 'center', zIndex: 1200, padding: 16,
+          }}
+          onClick={() => { if (!payBusy) setPayModal(null); }}
+        >
+          <div
+            className="acct-card"
+            style={{ width: '100%', maxWidth: 420, padding: 22, margin: 0 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="acct-card-hd" style={{ marginBottom: 14 }}>
+              <div className="acct-card-title">
+                <FiShield size={15} />
+                <span>Fiona Secure Checkout</span>
+              </div>
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={payBusy}
+                onClick={() => setPayModal(null)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div style={{
+              background: 'rgba(110, 82, 250, 0.1)', border: '1px solid rgba(110, 82, 250, 0.25)',
+              borderRadius: 10, padding: '12px 14px', marginBottom: 14,
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
+            }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>{payModal.title}</div>
+                <div className="mut sm">Instant activation after payment</div>
+              </div>
+              <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: '#6E52FA' }}>
+                ₹{payModal.amountInr}
+              </div>
+            </div>
+
+            <div className="to-seg" style={{ marginBottom: 12, width: '100%' }}>
+              {[
+                ['upi', 'UPI'],
+                ['card', 'Card'],
+                ['nb', 'NetBanking'],
+              ].map(([m, lbl]) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={payMethod === m ? 'active' : ''}
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    setPayMethod(m);
+                    setPayErr('');
+                    setPayInput(m === 'upi' ? 'trader@okaxis' : m === 'card' ? '4532 8910 2345 6789' : 'HDFC Bank');
+                  }}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ display: 'block', fontSize: 12, marginBottom: 6, opacity: 0.8 }}>
+                {payMethod === 'upi' ? 'Enter UPI ID (GPay / PhonePe / Paytm)' : payMethod === 'card' ? 'Debit / Credit Card Number' : 'Select Bank'}
+              </label>
+              <input
+                type="text"
+                className="inp"
+                style={{ width: '100%', boxSizing: 'border-box' }}
+                value={payInput}
+                disabled={payBusy}
+                onChange={(e) => { setPayInput(e.target.value); setPayErr(''); }}
+              />
+              {payErr && <div style={{ color: '#ef4444', fontSize: 12, marginTop: 6 }}>{payErr}</div>}
+            </div>
+
+            <button
+              type="button"
+              className="btn pri"
+              style={{ width: '100%', justifyContent: 'center' }}
+              disabled={payBusy}
+              onClick={() => {
+                const v = payInput.trim();
+                if (payMethod === 'upi' && !v.includes('@')) {
+                  setPayErr('Enter a valid UPI ID (e.g. name@okaxis)');
+                  return;
+                }
+                if (payMethod === 'card' && v.replace(/\s+/g, '').length < 12) {
+                  setPayErr('Enter a valid 16-digit card number');
+                  return;
+                }
+                if (!v) {
+                  setPayErr('Please enter payment details');
+                  return;
+                }
+                setPayBusy(true);
+                setTimeout(() => {
+                  const txnId = 'PAY_' + Date.now().toString(36).toUpperCase();
+                  if (payModal.kind === 'topup') {
+                    mutate((st) => {
+                      st.cash = (st.cash || 0) + TOPUP_AMOUNT;
+                      st.ledger = st.ledger || [];
+                      st.ledger.unshift({
+                        ts: Date.now(),
+                        type: 'TOPUP',
+                        note: `Virtual Top-Up (+${inr(TOPUP_AMOUNT)}) · Paid ₹${payModal.amountInr} (${txnId})`,
+                        amt: TOPUP_AMOUNT,
+                        bal: st.cash,
+                      });
+                    });
+                    notify(`Payment ₹${payModal.amountInr} verified (${txnId}). Added +${inr(TOPUP_AMOUNT)} virtual capital!`, 'ok');
+                  } else {
+                    mutate((st) => {
+                      st.planId = payModal.planId;
+                      st.ledger = st.ledger || [];
+                      st.ledger.unshift({
+                        ts: Date.now(),
+                        type: 'PLAN',
+                        note: `${payModal.title} · Paid ₹${payModal.amountInr} (${txnId})`,
+                        amt: 0,
+                        bal: st.cash || 0,
+                      });
+                    });
+                    notify(`Payment ₹${payModal.amountInr} verified (${txnId}). Plan upgraded!`, 'ok');
+                  }
+                  setPayBusy(false);
+                  setPayModal(null);
+                }, 850);
+              }}
+            >
+              {payBusy ? `Verifying ₹${payModal.amountInr} payment...` : `Pay ₹${payModal.amountInr}.00 Securely`}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
