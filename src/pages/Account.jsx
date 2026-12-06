@@ -192,76 +192,92 @@ export default function Account() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0B0D12', color: '#F8FAFC', fontFamily: 'var(--font-text, Inter, sans-serif)' }}>
-      <div style={{ maxWidth: 1240, margin: '0 auto', padding: '20px clamp(14px, 3vw, 28px) 56px' }}>
+    <div style={{ minHeight: '100vh', background: '#0B0D12', color: '#F8FAFC', fontFamily: 'var(--font-text, Inter, sans-serif)', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ display: 'flex', flex: 1, width: '100%', maxWidth: 1440, margin: '0 auto', flexWrap: 'wrap' }}>
 
-        {/* Top Navigation Shell */}
-        <header style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12,
-          paddingBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.08)', marginBottom: 18,
+        {/* Left SaaS Sidebar (Matches Reference Images) */}
+        <aside style={{
+          width: 248, flex: '0 0 248px', background: '#0F1117',
+          borderRight: '1px solid rgba(255,255,255,0.08)', padding: '20px 14px',
+          display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 20,
+          boxSizing: 'border-box',
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <button type="button" className="btn ghost sm" onClick={() => go('/dashboard')}>
-              <FiArrowLeft size={14} /> Workstation
-            </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', marginBottom: 18 }}>
               <div style={{
                 width: 34, height: 34, borderRadius: 10, background: '#6E52FA', color: '#fff',
-                display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13,
-              }}>{initials}</div>
+                display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 14, flexShrink: 0,
+              }}>F</div>
               <div>
-                <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{name}</div>
-                <div style={{ fontSize: 11.5, color: '#94A3B8' }}>
-                  {planInfo.isTrialActive ? `14-Day Pro Trial · ${planInfo.trialDaysLeft}d left` : planInfo.displayPlan.name}
+                <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.2 }}>Fiona Desk</div>
+                <div style={{ fontSize: 11, color: '#94A3B8' }}>
+                  {planInfo.isTrialActive ? `Pro Trial · ${planInfo.trialDaysLeft}d left` : planInfo.displayPlan.name}
                 </div>
               </div>
             </div>
-          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn ghost sm" onClick={() => go('/')}>
-              <FiGlobe size={13} /> Public Site
-            </button>
-            <button type="button" className="btn ghost sm" onClick={() => { exportTradesCSV(); notify('Trades CSV exported', 'ok'); }}>
-              <FiDownload size={13} /> Export CSV
-            </button>
-            <button type="button" className="btn ghost sm" style={{ color: '#f87171' }} onClick={() => { logout(); go('/welcome'); }}>
-              <FiLogOut size={13} /> Sign Out
-            </button>
-          </div>
-        </header>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B', letterSpacing: '0.08em', padding: '0 10px 8px' }}>
+              ACCOUNT SETTINGS
+            </div>
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {TABS.map(({ id, label, Icon }) => {
+                const active = tab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTab(id)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
+                      padding: '9px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                      background: active ? '#1A1E2B' : 'transparent',
+                      color: active ? '#FFFFFF' : '#94A3B8',
+                      fontSize: 13.5, fontWeight: active ? 600 : 500, whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Icon size={15} style={{ color: active ? '#6E52FA' : 'currentColor', flexShrink: 0 }} />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </nav>
 
-        {/* Horizontal Reference Settings Tab Bar */}
-        <nav style={{
-          display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
-          paddingBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.08)', marginBottom: 26,
-        }}>
-          {TABS.map(({ id, label, Icon }) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 7,
-                  padding: '8px 14px', borderRadius: 10, border: active ? '1px solid rgba(110,82,250,0.5)' : '1px solid transparent',
-                  background: active ? '#171B26' : 'transparent',
-                  color: active ? '#FFFFFF' : '#94A3B8',
-                  fontSize: 13, fontWeight: active ? 600 : 500, cursor: 'pointer', fontFamily: 'inherit',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <Icon size={14} style={{ color: active ? '#6E52FA' : 'currentColor' }} />
-                {label}
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B', letterSpacing: '0.08em', padding: '18px 10px 8px' }}>
+              SHORTCUTS
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <button type="button" className="btn ghost sm" style={{ justifyContent: 'flex-start', border: 'none' }} onClick={() => go('/dashboard')}>
+                <FiArrowLeft size={14} /> Back to Workstation
               </button>
-            );
-          })}
-        </nav>
+              <button type="button" className="btn ghost sm" style={{ justifyContent: 'flex-start', border: 'none' }} onClick={() => go('/')}>
+                <FiGlobe size={14} /> Public Website
+              </button>
+            </div>
+          </div>
+
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+              <div style={{
+                width: 32, height: 32, borderRadius: 9999, background: '#6E52FA', color: '#fff',
+                display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 12, flexShrink: 0,
+              }}>{initials}</div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
+                <div style={{ fontSize: 11, color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email || ''}</div>
+              </div>
+            </div>
+            <button type="button" className="btn ghost sm" title="Sign Out" style={{ color: '#f87171', padding: '6px 8px' }} onClick={() => { logout(); go('/welcome'); }}>
+              <FiLogOut size={14} />
+            </button>
+          </div>
+        </aside>
+
+        {/* Main Full-Width Content Area */}
+        <main style={{ flex: '1 1 560px', minWidth: 0, padding: '26px clamp(16px, 3vw, 36px) 56px', boxSizing: 'border-box' }}>
 
         {/* TAB 1: PROFILE */}
         {tab === 'profile' && (
-          <div style={{ maxWidth: 760 }}>
+          <div>
             <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>Profile</h1>
             <p style={{ fontSize: 13.5, color: '#94A3B8', margin: '0 0 24px' }}>
               Manage your verified identity, contact channels, and account status.
@@ -499,7 +515,7 @@ export default function Account() {
 
         {/* TAB 4: PREFERENCES */}
         {tab === 'prefs' && (
-          <div style={{ maxWidth: 680 }}>
+          <div>
             <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>Preferences</h1>
             <p style={{ fontSize: 13.5, color: '#94A3B8', margin: '0 0 22px' }}>Customize your workstation appearance and export backups.</p>
             <div style={{ background: '#12151E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14, padding: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -573,6 +589,7 @@ export default function Account() {
             </div>
           </div>
         )}
+        </main>
       </div>
 
       {/* Secure Payment Checkout Modal */}
