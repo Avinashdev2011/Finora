@@ -250,6 +250,8 @@ const SUITE_SHOWCASE_DATA = [
     ctaText: 'Open Split Option Desk',
     ctaLink: '/signup',
     badge: 'Live NIFTY · BANKNIFTY · SENSEX',
+    svg: '/assets/trading-platform.svg',
+    svgAlt: 'Split Option Trader and Live Candlestick Workspace',
   },
   {
     id: 1,
@@ -274,6 +276,8 @@ const SUITE_SHOWCASE_DATA = [
     ctaText: 'Launch Pro Charts',
     ctaLink: '/signup',
     badge: 'Smooth Multi-Pane Layout',
+    svg: '/assets/quant-studies.svg',
+    svgAlt: '123+ Quant Indicators and 5-Year Historical Bar Replay',
   },
   {
     id: 2,
@@ -298,6 +302,8 @@ const SUITE_SHOWCASE_DATA = [
     ctaText: 'Explore Pro Drafting',
     ctaLink: '/signup',
     badge: '77+ Crisp Vector Tools',
+    svg: '/assets/vector-drafting.svg',
+    svgAlt: 'Precision Vector Drafting, Fibonacci and Risk Reward Zones',
   },
   {
     id: 3,
@@ -322,6 +328,8 @@ const SUITE_SHOWCASE_DATA = [
     ctaText: 'Create Free Account',
     ctaLink: '/signup',
     badge: '100% Free · No Demat Required',
+    svg: '/assets/safe-trading.svg',
+    svgAlt: 'Safe Paper Trading Simulator with Zero Real Financial Risk',
   },
 ];
 
@@ -935,12 +943,24 @@ export default function Landing() {
           {(() => {
             const slide = SUITE_SHOWCASE_DATA[activeSuiteTab] || SUITE_SHOWCASE_DATA[0];
             return (
-              <div key={slide.id} className="lp-showcase-card lp-suite-panel lp-spotlight lp-tab-enter" id={slide.anchor} onPointerMove={handleSpotlightMove}>
+              <div key={slide.id} className="lp-showcase-card lp-suite-panel lp-spotlight lp-tab-enter lp-showcase-with-art" id={slide.anchor} onPointerMove={handleSpotlightMove}>
                 <div className="lp-showcase-info">
                   <div className="lp-showcase-header">
                     <span className="lp-sec-pill">{slide.tag}</span>
                     <h2 className="lp-showcase-h2">{slide.title}</h2>
                     <p className="lp-showcase-sub">{slide.subtitle}</p>
+                  </div>
+
+                  <div className="lp-showcase-points lp-showcase-points-compact">
+                    {slide.points.map((pt, pIdx) => (
+                      <div key={pt.title} className="lp-showcase-point">
+                        <div className="lp-showcase-step-num">0{pIdx + 1}</div>
+                        <div className="lp-showcase-pt-body">
+                          <strong className="lp-showcase-pt-title">{pt.title}</strong>
+                          <span className="lp-showcase-pt-desc">{pt.desc}</span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
 
                   <div className="lp-showcase-footer">
@@ -953,16 +973,13 @@ export default function Landing() {
                   </div>
                 </div>
 
-                <div className="lp-showcase-points">
-                  {slide.points.map((pt, pIdx) => (
-                    <div key={pt.title} className="lp-showcase-point">
-                      <div className="lp-showcase-step-num">0{pIdx + 1}</div>
-                      <div className="lp-showcase-pt-body">
-                        <strong className="lp-showcase-pt-title">{pt.title}</strong>
-                        <span className="lp-showcase-pt-desc">{pt.desc}</span>
-                      </div>
-                    </div>
-                  ))}
+                <div className="lp-showcase-visual">
+                  <img
+                    src={slide.svg}
+                    alt={slide.svgAlt}
+                    className="lp-showcase-svg"
+                    loading="lazy"
+                  />
                 </div>
               </div>
             );
@@ -1095,6 +1112,27 @@ export default function Landing() {
             <p className="lp-sec-sub">
               Interactive, bite-sized modules paired with real simulation drills before you commit real capital.
             </p>
+          </div>
+
+          <div className="lp-academy-banner">
+            <div className="lp-academy-banner-text">
+              <span className="lp-sec-pill">MULTILINGUAL CURRICULUM</span>
+              <h3 className="lp-academy-banner-h3">Learn in English, Hindi &amp; Kannada.</h3>
+              <p className="lp-academy-banner-p">
+                Every module pairs bite-sized explanations with certification drills you can test directly inside the zero-risk paper simulator.
+              </p>
+              <button className="lp-btn-primary" onClick={goAction('/academy')}>
+                Open Knowledge Academy <FiArrowRight size={14} />
+              </button>
+            </div>
+            <div className="lp-academy-banner-visual">
+              <img
+                src="/assets/academy-multilang.svg"
+                alt="Fiona Academy Multilingual Learning in English, Hindi and Kannada"
+                className="lp-academy-svg"
+                loading="lazy"
+              />
+            </div>
           </div>
 
           <div className="lp-academy-grid">
@@ -1237,11 +1275,23 @@ export default function Landing() {
       </section>
 
       <section className="lp-section" id="faq">
-        <div className="lp-wrap lp-faq-wrap">
-          <div className="lp-sec-hd">
-            <span className="lp-sec-pill">CLARITY</span>
-            <h2 className="lp-sec-title">Frequently Asked <span className="lp-accent">Questions</span>.</h2>
+        <div className="lp-wrap lp-faq-layout">
+          <div className="lp-faq-side">
+            <div className="lp-sec-hd lp-faq-hd">
+              <span className="lp-sec-pill">CLARITY</span>
+              <h2 className="lp-sec-title">Frequently Asked <span className="lp-accent">Questions</span>.</h2>
+              <p className="lp-sec-sub">Clear, transparent answers on virtual balances, historical backtesting, and 100% zero-risk simulation.</p>
+            </div>
+            <div className="lp-faq-visual">
+              <img
+                src="/assets/backtest-curve.svg"
+                alt="Historical Strategy Backtest Curve and Paper Trading Safety Metrics"
+                className="lp-faq-svg"
+                loading="lazy"
+              />
+            </div>
           </div>
+
           <div className="lp-faq-list">
             {FAQS.map((f, i) => (
               <div key={i} className={'lp-faq-item ' + (openFaq === i ? 'open' : '')}>

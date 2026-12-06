@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420" role="img" aria-label="40+ Precision Drawing Tools, Fibonacci Retracement and Risk Reward Drafting">
+  <rect x="0" y="0" width="640" height="420" rx="18" fill="#F8FAFC" />
+  <rect x="16" y="16" width="608" height="388" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" />
+
+  <!-- Left Vector Drafting Toolbar -->
+  <rect x="28" y="28" width="46" height="364" rx="10" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1" />
+  <rect x="35" y="38" width="32" height="32" rx="7" fill="#6E52FA" />
+  <line x1="42" y1="62" x2="60" y2="46" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
+  <circle cx="42" cy="62" r="2.5" fill="#FFFFFF" />
+  <circle cx="60" cy="46" r="2.5" fill="#FFFFFF" />
+
+  <rect x="35" y="80" width="32" height="32" rx="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+  <line x1="41" y1="90" x2="61" y2="90" stroke="#475569" stroke-width="1.8" />
+  <line x1="41" y1="96" x2="61" y2="96" stroke="#6E52FA" stroke-width="1.8" />
+  <line x1="41" y1="102" x2="61" y2="102" stroke="#475569" stroke-width="1.8" />
+
+  <rect x="35" y="122" width="32" height="32" rx="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+  <rect x="42" y="130" width="18" height="16" rx="2" fill="none" stroke="#475569" stroke-width="1.8" />
+
+  <rect x="35" y="164" width="32" height="32" rx="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+  <path d="M41 186 L 51 174 L 61 182" fill="none" stroke="#475569" stroke-width="1.8" />
+
+  <rect x="35" y="206" width="32" height="32" rx="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+  <text x="51" y="226" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#475569" text-anchor="middle">T</text>
+
+  <!-- Main Canvas Area -->
+  <rect x="88" y="28" width="522" height="364" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+
+  <!-- Top Pill Legend -->
+  <rect x="104" y="42" width="136" height="24" rx="6" fill="#0F172A" />
+  <text x="172" y="58" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">FIB RETRACEMENT</text>
+  <rect x="248" y="42" width="106" height="24" rx="6" fill="#EEF2FF" stroke="#6E52FA" stroke-width="1" />
+  <text x="301" y="58" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#6E52FA" text-anchor="middle">RISK : REWARD 1:3</text>
+
+  <!-- Fibonacci Retracement Bands (solid opaque tints, zero mixed gradients) -->
+  <rect x="104" y="96" width="400" height="44" fill="#F8FAFC" />
+  <rect x="104" y="140" width="400" height="42" fill="#EEF2FF" />
+  <rect x="104" y="182" width="400" height="48" fill="#F8FAFC" />
+  <rect x="104" y="230" width="400" height="46" fill="#F1F5F9" />
+
+  <line x1="104" y1="96" x2="504" y2="96" stroke="#CBD5E1" stroke-width="1.2" />
+  <text x="512" y="100" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" fill="#64748B">1.000 (2,890)</text>
+
+  <line x1="104" y1="140" x2="504" y2="140" stroke="#6E52FA" stroke-width="1.5" stroke-dasharray="4 3" />
+  <text x="512" y="144" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="#6E52FA">0.618 GOLDEN</text>
+
+  <line x1="104" y1="182" x2="504" y2="182" stroke="#94A3B8" stroke-width="1.2" />
+  <text x="512" y="186" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" fill="#64748B">0.500 (2,795)</text>
+
+  <line x1="104" y1="230" x2="504" y2="230" stroke="#CBD5E1" stroke-width="1.2" />
+  <text x="512" y="234" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" fill="#64748B">0.382 (2,750)</text>
+
+  <line x1="104" y1="276" x2="504" y2="276" stroke="#CBD5E1" stroke-width="1.2" />
+  <text x="512" y="280" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" fill="#64748B">0.000 (2,680)</text>
+
+  <!-- Price Action Swing Path -->
+  <path d="M118 274 L 154 224 L 182 246 L 236 144 L 272 178 L 314 140 L 368 100" fill="none" stroke="#0F172A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Ascending Trendline Vector -->
+  <line x1="112" y1="286" x2="412" y2="122" stroke="#6E52FA" stroke-width="2.2" />
+  <circle cx="118" cy="283" r="5" fill="#FFFFFF" stroke="#6E52FA" stroke-width="2.5" />
+  <circle cx="314" cy="175" r="5" fill="#FFFFFF" stroke="#6E52FA" stroke-width="2.5" />
+
+  <!-- Long Position Risk-Reward Tool Box (clean green target / clean red stop) -->
+  <rect x="336" y="102" width="148" height="106" rx="4" fill="#ECFDF5" stroke="#089981" stroke-width="1.5" />
+  <rect x="336" y="208" width="148" height="36" rx="4" fill="#FEF2F2" stroke="#F23645" stroke-width="1.5" />
+  <line x1="336" y1="208" x2="484" y2="208" stroke="#0F172A" stroke-width="1.5" />
+
+  <text x="410" y="152" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="800" fill="#089981" text-anchor="middle">TARGET +4.8%</text>
+  <text x="410" y="230" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#F23645" text-anchor="middle">STOP LOSS -1.6%</text>
+
+  <!-- Sync Badges -->
+  <rect x="104" y="330" width="232" height="44" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+  <circle cx="124" cy="352" r="6" fill="#089981" />
+  <text x="138" y="349" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0F172A">Cross-Chart Sync Active</text>
+  <text x="138" y="363" font-family="Inter, system-ui, sans-serif" font-size="9.5" fill="#64748B">Drawings saved across 1D &amp; 15m</text>
+
+  <rect x="352" y="330" width="242" height="44" rx="10" fill="#6E52FA" />
+  <text x="473" y="349" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">MAGNET SNAP: OHLC LOCKED</text>
+  <text x="473" y="363" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#E0E7FF" text-anchor="middle">H: 2,890.00  L: 2,680.00</text>
+</svg>

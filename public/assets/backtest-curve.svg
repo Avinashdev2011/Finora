@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360" width="560" height="360" role="img" aria-label="Historical Strategy Backtest Curve and Paper Trading Safety Metrics">
+  <rect x="0" y="0" width="560" height="360" rx="18" fill="#F8FAFC" />
+  <rect x="16" y="16" width="528" height="328" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" />
+
+  <!-- Top Metrics Strip -->
+  <rect x="34" y="32" width="152" height="62" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+  <text x="48" y="54" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="700" fill="#64748B">SIMULATED WIN RATE</text>
+  <text x="48" y="79" font-family="JetBrains Mono, monospace" font-size="20" font-weight="800" fill="#089981">68.4%</text>
+
+  <rect x="200" y="32" width="152" height="62" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+  <text x="214" y="54" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="700" fill="#64748B">MAX DRAWDOWN</text>
+  <text x="214" y="79" font-family="JetBrains Mono, monospace" font-size="20" font-weight="800" fill="#0F172A">-4.2%</text>
+
+  <rect x="366" y="32" width="160" height="62" rx="10" fill="#6E52FA" />
+  <text x="380" y="54" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="700" fill="#E0E7FF">SHARPE RATIO</text>
+  <text x="380" y="79" font-family="JetBrains Mono, monospace" font-size="20" font-weight="800" fill="#FFFFFF">2.14</text>
+
+  <!-- Equity Curve Chart Panel -->
+  <rect x="34" y="110" width="492" height="172" rx="12" fill="#0F172A" />
+  <text x="52" y="134" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">EQUITY CURVE BACKTEST (VIRTUAL Rs. 10,00,000)</text>
+  <rect x="412" y="119" width="96" height="22" rx="6" fill="#1E293B" />
+  <text x="460" y="134" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#089981" text-anchor="middle">+24.8% CAGR</text>
+
+  <line x1="52" y1="168" x2="506" y2="168" stroke="#1E293B" stroke-width="1" />
+  <line x1="52" y1="204" x2="506" y2="204" stroke="#1E293B" stroke-width="1" />
+  <line x1="52" y1="240" x2="506" y2="240" stroke="#1E293B" stroke-width="1" />
+
+  <!-- Single-hue solid area fill (no gradient mixing) -->
+  <path d="M52 252 L 108 242 L 160 246 L 218 220 L 274 226 L 332 194 L 392 178 L 448 164 L 504 148 L 504 266 L 52 266 Z" fill="#1E293B" />
+  <path d="M52 252 L 108 242 L 160 246 L 218 220 L 274 226 L 332 194 L 392 178 L 448 164 L 504 148" fill="none" stroke="#6E52FA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+
+  <circle cx="218" cy="220" r="4" fill="#FFFFFF" stroke="#6E52FA" stroke-width="2" />
+  <circle cx="332" cy="194" r="4" fill="#FFFFFF" stroke="#6E52FA" stroke-width="2" />
+  <circle cx="504" cy="148" r="5" fill="#089981" stroke="#FFFFFF" stroke-width="2" />
+
+  <!-- Bottom Safety Note -->
+  <rect x="34" y="296" width="492" height="32" rx="8" fill="#F1F5F9" />
+  <circle cx="52" cy="312" r="5" fill="#089981" />
+  <text x="66" y="316" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="600" fill="#334155">Zero KYC, Zero Demat Linkage, 100% Virtual Paper Execution Engine</text>
+</svg>

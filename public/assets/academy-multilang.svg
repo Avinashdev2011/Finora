@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" width="600" height="380" role="img" aria-label="Fiona Academy Multi-Language Learning in English, Hindi and Kannada">
+  <rect x="0" y="0" width="600" height="380" rx="18" fill="#F8FAFC" />
+
+  <!-- Top Main Academy Window -->
+  <rect x="20" y="20" width="560" height="340" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5" />
+
+  <!-- Header Strip -->
+  <rect x="38" y="36" width="128" height="24" rx="8" fill="#6E52FA" />
+  <text x="102" y="52" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#FFFFFF" text-anchor="middle">FIONA ACADEMY</text>
+
+  <!-- Language Selector Pills -->
+  <rect x="284" y="36" width="84" height="26" rx="13" fill="#0F172A" />
+  <text x="326" y="53" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">English</text>
+
+  <rect x="376" y="36" width="84" height="26" rx="13" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1" />
+  <text x="418" y="53" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#334155" text-anchor="middle">Hindi</text>
+
+  <rect x="468" y="36" width="92" height="26" rx="13" fill="#EEF2FF" stroke="#6E52FA" stroke-width="1" />
+  <text x="514" y="53" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700" fill="#6E52FA" text-anchor="middle">Kannada</text>
+
+  <line x1="20" y1="78" x2="580" y2="78" stroke="#E2E8F0" stroke-width="1" />
+
+  <!-- Lesson Track Card 1 -->
+  <rect x="38" y="96" width="252" height="122" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2" />
+  <rect x="54" y="112" width="38" height="38" rx="10" fill="#6E52FA" />
+  <path d="M67 123 L 67 139 L 81 131 Z" fill="#FFFFFF" />
+  <text x="104" y="128" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0F172A">Module 01: Market Basics</text>
+  <text x="104" y="144" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#64748B">NSE &amp; BSE Order Types</text>
+  <rect x="54" y="168" width="220" height="8" rx="4" fill="#E2E8F0" />
+  <rect x="54" y="168" width="186" height="8" rx="4" fill="#089981" />
+  <text x="54" y="196" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#089981">85% Completed</text>
+  <text x="274" y="196" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#64748B" text-anchor="end">6/7 LESSONS</text>
+
+  <!-- Lesson Track Card 2 -->
+  <rect x="308" y="96" width="252" height="122" rx="12" fill="#FFFFFF" stroke="#6E52FA" stroke-width="1.5" />
+  <rect x="324" y="112" width="38" height="38" rx="10" fill="#0F172A" />
+  <rect x="334" y="123" width="6" height="16" rx="1.5" fill="#FFFFFF" />
+  <rect x="344" y="118" width="6" height="21" rx="1.5" fill="#6E52FA" />
+  <text x="374" y="128" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" fill="#0F172A">Module 02: Price Action</text>
+  <text x="374" y="144" font-family="Inter, system-ui, sans-serif" font-size="10.5" fill="#64748B">Candlesticks &amp; Risk Rules</text>
+  <rect x="324" y="168" width="220" height="8" rx="4" fill="#E2E8F0" />
+  <rect x="324" y="168" width="132" height="8" rx="4" fill="#6E52FA" />
+  <text x="324" y="196" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#6E52FA">In Progress</text>
+  <text x="544" y="196" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#64748B" text-anchor="end">3/5 LESSONS</text>
+
+  <!-- Bottom Practice Callout Banner -->
+  <rect x="38" y="236" width="522" height="104" rx="12" fill="#0F172A" />
+  <circle cx="80" cy="288" r="24" fill="#6E52FA" />
+  <path d="M72 288 L 78 294 L 89 282" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+
+  <text x="120" y="274" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">Zero-Risk Certification Quiz</text>
+  <text x="120" y="294" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#94A3B8">Test position sizing &amp; stop-loss rules in paper trading.</text>
+  <rect x="120" y="308" width="130" height="18" rx="9" fill="#1E293B" />
+  <text x="185" y="320" font-family="Inter, system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">100% FREE CURRICULUM</text>
+
+  <rect x="424" y="268" width="118" height="38" rx="9" fill="#6E52FA" />
+  <text x="483" y="291" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#FFFFFF" text-anchor="middle">START LESSON</text>
+</svg>
