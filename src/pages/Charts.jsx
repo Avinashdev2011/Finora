@@ -425,6 +425,8 @@ export default function Charts() {
           <div className="wd-tb-group">
             {[
               ['candle', 'Candles'],
+              ['hollow', 'Hollow'],
+              ['volcandle', 'Vol Candles'],
               ['heikin', 'Heikin'],
               ['bar', 'Bars'],
               ['line', 'Line'],

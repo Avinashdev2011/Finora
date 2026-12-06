@@ -6,7 +6,7 @@ import {
 } from 'react-icons/fi';
 import {
   useLive, getS, equity, available, blocked, dayPnl, unreal, holdMV, mfValue,
-  syncServerWallet, mutate, notify, exportData
+  syncServerWallet, mutate, notify, exportData, exportTradesCSV
 } from '../lib/engine.js';
 import { feed, angelFeed, saveAngelConfig, M } from '../lib/market.js';
 import { applyTheme } from '../components/Shell.jsx';
@@ -140,6 +140,21 @@ export default function Account() {
     notify('Trading preference saved', 'ok');
   };
 
+  const handleExportCSV = () => {
+    try {
+      const blob = new Blob([exportTradesCSV()], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fiona-trades-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify('Trade history CSV exported', 'ok');
+    } catch (e) {
+      notify('Could not export CSV', 'bad');
+    }
+  };
+
   const handleExport = () => {
     try {
       const blob = new Blob([exportData()], { type: 'application/json' });
@@ -174,6 +189,10 @@ export default function Account() {
           <button className="to-btn-outline" onClick={() => go('/')}>
             <FiGlobe size={14} />
             <span>Public Site</span>
+          </button>
+          <button className="to-btn-outline" onClick={handleExportCSV}>
+            <FiDownload size={14} />
+            <span>Export CSV</span>
           </button>
           <button className="to-btn-outline" onClick={handleExport}>
             <FiDownload size={14} />
@@ -551,7 +570,7 @@ export default function Account() {
             <div className="acct-pref-item">
               <label>Chart Timeframe Default</label>
               <div className="to-seg">
-                {['1m', '5m', '15m', '1h', '1D'].map((tf) => (
+                {['1m', '2m', '3m', '5m', '15m', '1h', '1D'].map((tf) => (
                   <button
                     key={tf}
                     className={prefs.chartDefaultPeriod === tf ? 'active' : ''}

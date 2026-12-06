@@ -782,6 +782,31 @@ async function phoneConfirm(req, res, body) {
   usedJti.add(d.j); send(res, 200, { ok: true, phone: d.t });
 }
 
+let newsCache = { t: 0, items: [] };
+function parseRssItems(xmlText) {
+  const items = [];
+  const itemMatches = String(xmlText || '').match(/<item>[\s\S]*?<\/item>/gi) || [];
+  for (const block of itemMatches.slice(0, 18)) {
+    const pick = (tag) => {
+      const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+      return m ? m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '').trim() : '';
+    };
+    const title = pick('title')
+      .replace(/&amp;/g, '&').replace(/&apos;/g, "'").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+    const link = pick('link');
+    const pubDate = pick('pubDate');
+    const source = pick('source') || 'Market Wire';
+    if (title) items.push({ title, link, pubDate, source });
+  }
+  return items;
+}
+const FALLBACK_NEWS = [
+  { title: 'NIFTY 50 & BankNifty Option Chain Activity Highlights Weekly Strike Concentration', source: 'Fiona Market Desk', pubDate: new Date().toUTCString(), link: '#/options' },
+  { title: 'NSE Sectoral Pulse: Banking, IT and Auto Futures Lead Institutional Open Interest', source: 'Fiona Research', pubDate: new Date().toUTCString(), link: '#/dashboard' },
+  { title: 'MCX Evening Session: Crude Oil, Gold & Silver Liquidity Extends Until 11:30 PM IST', source: 'Fiona Commodities', pubDate: new Date().toUTCString(), link: '#/charts?sym=CRUDEOIL' },
+  { title: 'Global Forex Watch: USD/INR, EUR/USD and GBP/USD Track Central Bank Yield Expectations', source: 'Fiona FX Desk', pubDate: new Date().toUTCString(), link: '#/charts?sym=USDINR' },
+];
+
 /* ---------- http ---------- */
 function cors(req, res) {
   const o = req.headers.origin;
@@ -955,6 +980,26 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         return bad(res, 502, 'MF API proxy error: ' + err.message);
       }
+    }
+    if (reqPath === '/api/news') {
+      if (newsCache.items.length && Date.now() - newsCache.t < 600000) {
+        return send(res, 200, { ok: true, cached: true, items: newsCache.items });
+      }
+      try {
+        const r = await fetch('https://news.google.com/rss/search?q=NSE+NIFTY+Sensex+India+stock+market&hl=en-IN&gl=IN&ceid=IN:en', {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FionaMarketReader/1.0)' },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (r.ok) {
+          const xml = await r.text();
+          const parsed = parseRssItems(xml);
+          if (parsed.length) {
+            newsCache = { t: Date.now(), items: parsed };
+            return send(res, 200, { ok: true, cached: false, items: parsed });
+          }
+        }
+      } catch (e) {}
+      return send(res, 200, { ok: true, fallback: true, items: FALLBACK_NEWS });
     }
     if (reqPath === '/snapshot') {
       const list = (u.searchParams.get('s') || '').split(',').map((x) => x.trim()).filter(Boolean);

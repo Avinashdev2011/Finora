@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   FiHome, FiBarChart2, FiActivity, FiZap, FiList, FiBriefcase,
   FiSearch, FiX, FiMenu, FiLayers, FiBell, FiChevronDown,
-  FiUser, FiSliders, FiAlertOctagon, FiGlobe, FiSun, FiMoon
+  FiUser, FiSliders, FiAlertOctagon, FiGlobe, FiSun, FiMoon, FiBookOpen, FiPlayCircle
 } from 'react-icons/fi';
 import { useLive, getS, mutate, available, dayPnl, getToasts, notify, squareOff } from '../lib/engine.js';
 import { searchSyms, M, chg, chgp } from '../lib/market.js';
@@ -19,6 +19,9 @@ const ALL_NAV = [
   ['/charts', 'Multi-Chart Terminal', FiBarChart2],
   ['/scalper', 'Pro Scalper', FiZap],
   ['/options', 'Option Chain', FiLayers],
+  ['/backtest', 'Strategy Backtester', FiPlayCircle],
+  ['/journal', 'Journal, Skill Score & Leaderboard', FiBookOpen],
+  ['/news', 'Market News & Multi-Lang Learn', FiGlobe],
   ['/portfolio', 'Portfolio & Holdings', FiBriefcase],
   ['/orders', 'Order & Trade Book', FiList],
   ['/account', 'Account & Profile', FiUser],
@@ -377,6 +380,15 @@ export default function Shell({ children, fill }) {
                   <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/charts'); }}>
                     <FiBarChart2 size={14} /> Multi-Chart Layout
                   </button>
+                  <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/backtest'); }}>
+                    <FiPlayCircle size={14} /> Strategy Backtester
+                  </button>
+                  <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/journal'); }}>
+                    <FiBookOpen size={14} /> Journal &amp; Leaderboard
+                  </button>
+                  <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/news'); }}>
+                    <FiGlobe size={14} /> News &amp; Academy (EN/हिं/ಕನ್ನಡ)
+                  </button>
                   <div className="to-pop-sep" />
                   <button className="to-pop-item" onClick={() => { setToolsOpen(false); go('/account'); }}>
                     <FiSliders size={14} /> Funds &amp; Preferences
@@ -492,6 +504,15 @@ export default function Shell({ children, fill }) {
             </Link>
             <Link to="/charts" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
               <FiBarChart2 size={15} /> Multi-Chart Terminal
+            </Link>
+            <Link to="/backtest" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiPlayCircle size={15} /> Strategy Backtester
+            </Link>
+            <Link to="/journal" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiBookOpen size={15} /> Journal &amp; Leaderboard
+            </Link>
+            <Link to="/news" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiGlobe size={15} /> News &amp; Academy
             </Link>
             <Link to="/account" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
               <FiUser size={15} /> Account &amp; Profile ({initials})

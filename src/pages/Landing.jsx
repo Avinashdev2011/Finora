@@ -518,6 +518,19 @@ const PRICING = [
   { label: 'All Exchanges (NSE · BSE · MCX)', price: '₹0', note: 'Free live tick feeds' },
 ];
 
+const COMPARE_FEATURES = [
+  ['Virtual Trading Capital', '₹50 K – ₹10 L (Capped)', '₹10,00,000 + Admin Desk'],
+  ['Subscription / Brokerage Fee', '₹99 – ₹499/mo or ₹2,999/yr', '₹0 Forever'],
+  ['Daily Trades Limit', '15/day on Free tiers', 'Unlimited'],
+  ['NSE, BSE, MCX & World Forex', 'Paid Pro tiers only', 'Included Free'],
+  ['4-Chart Split + 1m / 2m / 3m + Hollow & Vol Candles', 'Paid Pro tiers only', 'Included Free'],
+  ['Option Chain + Live Greeks + Payoff Builder', 'Paid Pro tiers only', 'Included Free'],
+  ['5-Year Replay & Strategy Backtesting Engine', '2yr Limit / Paid Only', 'Full 5Y + Backtester Free'],
+  ['Auto Trade Journal, Skill Score & Pre-Trade Rules', 'Paid / Limited 30d', 'Unlimited Free'],
+  ['Leaderboard, Trading Battles & CSV Export', 'Paid Pro tiers only', 'Included Free'],
+  ['Price Alerts, Market News & Learn (EN · हिं · ಕನ್ನಡ)', 'Paid Add-ons', 'Included Free'],
+];
+
 const FAQS = [
   {
     q: 'Is Fiona really 100% free to use?',
@@ -1074,6 +1087,39 @@ export default function Landing() {
               </div>
             ))}
           </div>
+
+          <div className="lp-cmp-card">
+            <div className="lp-cmp-hd">
+              <div>
+                <span className="lp-sec-pill">EVERY PRO FEATURE INCLUDED FREE</span>
+                <h3>How Fiona Compares to Paid Simulators</h3>
+              </div>
+              <Link to="/signup" className="lp-btn-primary">
+                Unlock All Features Free <FiArrowRight size={14} />
+              </Link>
+            </div>
+            <div className="lp-cmp-table-wrap">
+              <table className="lp-cmp-table">
+                <thead>
+                  <tr>
+                    <th>Platform Capability</th>
+                    <th>Typical Other Simulators</th>
+                    <th className="fiona-col">Fiona (₹0 Forever)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARE_FEATURES.map(([feat, other, fiona]) => (
+                    <tr key={feat}>
+                      <td>{feat}</td>
+                      <td className="mut">{other}</td>
+                      <td className="fiona-col"><FiCheck size={14} /> {fiona}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <p className="lp-price-note-foot">
             * 100% simulated paper trading with ₹10,00,000 virtual balance. No real money deposits or withdrawals.
           </p>

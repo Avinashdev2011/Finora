@@ -1,22 +1,53 @@
 import { useState } from 'react';
-import { useLive, getS, cancelGTT, cancelAllOrders, createBasket, deleteBasket, addBasketItem, removeBasketItem, execBasket, inst, notify, toastErr } from '../lib/engine.js';
+import { useLive, getS, cancelGTT, cancelAllOrders, createBasket, deleteBasket, addBasketItem, removeBasketItem, execBasket, inst, notify, toastErr, exportTradesCSV, addAlert, deleteAlert } from '../lib/engine.js';
 import { fmt, dt } from '../lib/util.js';
 import { openGTT } from '../lib/ui.js';
 import { Card, Pills, Table, Seg, Field, SymbolPicker, Empty, ClosedBanner } from '../components/ui.jsx';
 import { OrdersTable, TradesTable } from '../components/tables.jsx';
-import { FiXCircle, FiPlusCircle, FiList, FiCheckCircle, FiActivity, FiLayers, FiX } from 'react-icons/fi';
+import { FiXCircle, FiPlusCircle, FiList, FiCheckCircle, FiActivity, FiLayers, FiX, FiDownload, FiBell } from 'react-icons/fi';
 
 export default function Orders() {
   useLive();
   const S = getS();
   const [tab, setTab] = useState('orders');
   const [orderFilter, setOrderFilter] = useState('ALL');
+  const [alertSym, setAlertSym] = useState('NIFTY');
+  const [alertCond, setAlertCond] = useState('above');
+  const [alertPx, setAlertPx] = useState('');
+  const [alertPush, setAlertPush] = useState(false);
 
   const openOrders = S.orders.filter((o) => o.status === 'OPEN');
   const openCount = openOrders.length;
   const filledCount = S.orders.filter((o) => o.status === 'EXECUTED').length;
   const rejectedCount = S.orders.filter((o) => o.status === 'REJECTED').length;
   const gttCount = S.gtts.filter((g) => g.status === 'ACTIVE').length;
+  const activeAlerts = (S.alerts || []).filter((a) => !a.done).length;
+
+  const handleDownloadCSV = () => {
+    try {
+      const csv = exportTradesCSV();
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fiona-trades-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify('Trade history exported to CSV', 'ok');
+    } catch (e) {
+      toastErr('Failed to export CSV');
+    }
+  };
+
+  const handleCreateAlert = (e) => {
+    e.preventDefault();
+    if (alertPush && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+    const r = addAlert({ sym: alertSym, cond: alertCond, price: alertPx, push: alertPush });
+    if (r.ok) setAlertPx('');
+    else toastErr(r.msg);
+  };
 
   const handleCancelAll = () => {
     if (!openCount) return;
@@ -34,6 +65,9 @@ export default function Orders() {
           <div className="mut sm">Live tracking of active pending orders, filled executions, conditional GTT triggers, and multi-leg order baskets.</div>
         </div>
         <div className="row g8">
+          <button className="btn sm" onClick={handleDownloadCSV} title="Download full trade history as CSV">
+            <FiDownload /> Export CSV
+          </button>
           {openCount > 0 && (
             <button className="btn sell sm" onClick={handleCancelAll}>
               <FiXCircle /> Cancel All Open ({openCount})
@@ -88,6 +122,7 @@ export default function Orders() {
             ['trades', `Trade Book (${S.trades.length})`],
             ['gtt', `GTT Orders${gttCount ? ` (${gttCount})` : ''}`],
             ['baskets', `Order Baskets (${S.baskets.length})`],
+            ['alerts', `Price Alerts${activeAlerts ? ` (${activeAlerts})` : ''}`],
           ]}
         />
 
@@ -156,6 +191,52 @@ export default function Orders() {
       {tab === 'baskets' && (
         <div style={{ marginTop: 10 }}>
           <Baskets />
+        </div>
+      )}
+
+      {tab === 'alerts' && (
+        <div style={{ marginTop: 10 }}>
+          <Card title="Create Price Alert" actions={<span className="mut sm">Real-time threshold monitor with optional browser/phone push alerts.</span>}>
+            <form className="row wrapr g8" onSubmit={handleCreateAlert}>
+              <SymbolPicker value={alertSym} onPick={setAlertSym} placeholder="Symbol (e.g. NIFTY, RELIANCE)" />
+              <select className="mini" value={alertCond} onChange={(e) => setAlertCond(e.target.value)}>
+                <option value="above">Crosses Above (&ge;)</option>
+                <option value="below">Crosses Below (&le;)</option>
+              </select>
+              <input
+                type="number"
+                step="0.05"
+                placeholder="Trigger Price (₹)"
+                value={alertPx}
+                onChange={(e) => setAlertPx(e.target.value)}
+                style={{ minWidth: 140 }}
+              />
+              <label className="row g6 sm" style={{ cursor: 'pointer' }}>
+                <input type="checkbox" checked={alertPush} onChange={(e) => setAlertPush(e.target.checked)} />
+                <span>Push Notification</span>
+              </label>
+              <button type="submit" className="btn pri sm">
+                <FiBell /> Set Alert
+              </button>
+            </form>
+          </Card>
+
+          <Card flush style={{ marginTop: 10 }}>
+            <Table
+              rows={S.alerts || []}
+              rowKey={(a) => a.id || a.ts}
+              empty="No price alerts created yet. Set an alert above or right-click directly on any price level inside the chart."
+              cols={[
+                { h: 'Created', l: 1, render: (a) => dt(a.ts) },
+                { h: 'Symbol', l: 1, render: (a) => <b>{a.sym}</b> },
+                { h: 'Condition', render: (a) => a.cond === 'below' ? 'Below ≤' : 'Above ≥' },
+                { h: 'Target Price', render: (a) => <span className="mono">₹{fmt(a.price)}</span> },
+                { h: 'Push', render: (a) => (a.push ? 'Enabled' : 'In-App') },
+                { h: 'Status', render: (a) => <span className={a.done ? 'up' : 'buy'}>{a.done ? 'Triggered' : 'Active'}</span> },
+                { h: 'Action', render: (a) => <button className="btn sm sell" onClick={() => deleteAlert(a.id || a.ts)}>Delete</button> },
+              ]}
+            />
+          </Card>
         </div>
       )}
     </div>

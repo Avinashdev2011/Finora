@@ -20,6 +20,9 @@ import Orders from './pages/Orders.jsx';
 import Portfolio from './pages/Portfolio.jsx';
 import Account from './pages/Account.jsx';
 import Admin from './pages/Admin.jsx';
+import Backtest from './pages/Backtest.jsx';
+import Journal from './pages/Journal.jsx';
+import AcademyNews from './pages/AcademyNews.jsx';
 
 const ROUTES = {
   '/dashboard': ['Home Dashboard', DashboardHome, true],
@@ -29,6 +32,10 @@ const ROUTES = {
   '/options': ['Option Chain', Options],
   '/orders': ['Order & Trade Book', Orders],
   '/portfolio': ['Portfolio & Holdings', Portfolio],
+  '/backtest': ['Strategy Backtesting Engine', Backtest],
+  '/journal': ['Trade Journal & Leaderboard', Journal],
+  '/news': ['Market News & Academy', AcademyNews],
+  '/learn': ['Market News & Academy', AcademyNews],
   '/account': ['Account & Profile', Account],
   '/profile': ['Account & Profile', Account],
   '/admin': ['Administrator Console', Admin],

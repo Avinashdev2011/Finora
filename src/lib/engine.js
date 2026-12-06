@@ -42,9 +42,10 @@ const fresh = (epoch = ACCOUNT_RESET_EPOCH) => ({
     'Watchlist 1': DEF_WL.slice(),
     'Banks and ETFs': ['HDFCBANK', 'ICICIBANK', 'SBIN', 'AXISBANK', 'NIFTYBEES', 'GOLDBEES'],
     'Commodities (MCX)': ['GOLD', 'SILVER', 'CRUDEOIL', 'NATURALGAS', 'COPPER'],
+    'World Forex': ['USDINR', 'EURINR', 'GBPINR', 'EURUSD', 'GBPUSD', 'USDJPY'],
   },
   wl: 'Watchlist 1',
-  alerts: [], journal: [], eq: [], nid: 1, realized: 0, charges: 0, dayStart: null, theme: 'dark',
+  alerts: [], journal: [], eq: [], nid: 1, realized: 0, charges: 0, dayStart: null, theme: 'dark', disciplinePoints: 100,
   ledger: [{ ts: Date.now(), type: 'OPENING', amt: START, note: 'Opening virtual balance (Reset by Admin)', bal: START }],
   mf: { h: {}, sips: [], tx: [] }, notifs: [],
   tradingPrefs: {
@@ -57,6 +58,10 @@ const fresh = (epoch = ACCOUNT_RESET_EPOCH) => ({
     soundAlerts: true,
     confirmOrders: false,
     chartDefaultPeriod: '1D',
+    rulesEnabled: false,
+    maxDailyTrades: 30,
+    maxRiskPerOrderPct: 25,
+    dailyMaxLoss: 50000,
   },
 });
 function load() {
@@ -161,17 +166,17 @@ export function inst(id) {
   if (!id) return null;
   const u = META.get(id);
   if (u) {
-    const isTr = u.trade && (u.seg === 'EQ' || u.seg === 'ETF' || u.seg === 'COM');
+    const isTr = u.trade && (u.seg === 'EQ' || u.seg === 'ETF' || u.seg === 'COM' || u.seg === 'CUR');
     return {
       id,
-      kind: isTr ? (u.seg === 'COM' ? 'COM' : 'EQ') : 'SPOT',
+      kind: isTr ? (u.seg === 'COM' ? 'COM' : u.seg === 'CUR' ? 'CUR' : 'EQ') : 'SPOT',
       und: id,
       u,
       name: u.name,
       label: id,
       lot: u.lot || 1,
       unit: u.unit || '',
-      ex: u.seg === 'COM' ? 'MCX' : 'NSE',
+      ex: u.seg === 'COM' ? 'MCX' : u.seg === 'CUR' ? 'FOREX' : 'NSE',
       ltp: () => (M[id]?.ok ? M[id].ltp : (M[id]?.ltp || 0)),
     };
   }
@@ -258,6 +263,7 @@ export function posMargin(i, qty, avg, product) {
   const n = Math.abs(qty);
   if (i.kind === 'EQ') return product === 'DELIVERY' ? n * avg : 0.20 * n * avg; // 5x leverage for Intraday (MIS)
   if (i.kind === 'COM') return product === 'INTRADAY' ? 0.05 * n * avg : 0.08 * n * avg; // 12.5x to 20x leverage
+  if (i.kind === 'CUR') return 0.05 * n * avg; // 20x Forex leverage
   if (i.kind === 'FUT') return product === 'INTRADAY' ? 0.06 * n * avg : 0.10 * n * avg; // 10x leverage (10% SPAN margin)
   if (i.kind === 'OPT') return 1.0 * n * avg; // Options buy: 100% premium
   return 0.2 * n * avg;
@@ -302,13 +308,53 @@ function applyFill(i, side, units, price, product, ord) {
   S.cash -= cb.total; S.charges += cb.total; S.realized += real;
   S.trades.unshift({ id: S.nid++, ts: Date.now(), iid: i.id, label: i.label, side, qty: units, price, product, charges: cb.total, cb, realized: real, orderId: ord ? ord.id : 0 });
   if (S.trades.length > 800) S.trades.length = 800;
+  // Auto-log journal metadata & discipline score
+  if (!Array.isArray(S.journal)) S.journal = [];
+  if (typeof S.disciplinePoints !== 'number') S.disciplinePoints = 100;
+  S.disciplinePoints = Math.max(0, S.disciplinePoints + (S.tradingPrefs?.rulesEnabled ? 10 : 4));
+  S.journal.unshift({
+    tradeId: S.trades[0].id,
+    ts: S.trades[0].ts,
+    iid: i.id,
+    side,
+    qty: units,
+    price,
+    realized: real,
+    setup: ord?.src || 'Discretionary',
+    emotion: 'Focused',
+    rating: real > 0 ? 5 : real < 0 ? 3 : 4,
+    notes: '',
+  });
+  if (S.journal.length > 500) S.journal.length = 500;
+}
+export function checkTradingRules(i, side, units, price, product) {
+  const prefs = S.tradingPrefs || {};
+  if (!prefs.rulesEnabled) return null;
+  const todayStr = ymd(new Date());
+  const todayTrades = S.trades.filter((t) => ymd(new Date(t.ts)) === todayStr).length;
+  if (prefs.maxDailyTrades > 0 && todayTrades >= prefs.maxDailyTrades) {
+    return `Trading Rule Triggered: Daily limit of ${prefs.maxDailyTrades} trades reached.`;
+  }
+  const dLoss = -(dayPnl());
+  if (prefs.dailyMaxLoss > 0 && dLoss >= prefs.dailyMaxLoss) {
+    return `Trading Rule Triggered: Daily loss limit of ₹${prefs.dailyMaxLoss.toLocaleString('en-IN')} hit.`;
+  }
+  const maxPct = Number(prefs.maxRiskPerOrderPct) || 100;
+  const eqNow = Math.max(1, equity());
+  const ordMargin = Math.max(0, marginDelta(i, side, units, price, product));
+  if (ordMargin > eqNow * (maxPct / 100)) {
+    return `Trading Rule Triggered: Order margin exceeds your ${maxPct}% per-order allocation cap.`;
+  }
+  return null;
 }
 export function validate(i, side, units, price, product) {
-  if (!i || i.kind === 'SPOT') return 'Indices and currency rates are for viewing only. They cannot be traded here.';
+  if (!i || i.kind === 'SPOT') return 'Indices are for viewing only. Trade Futures, Options, Equities, Commodities, or Forex instead.';
   if (!isOpenFor(i)) return closedMsg(i);
   if (!(units > 0) || !Number.isInteger(units)) return 'Enter a whole quantity above zero.';
   if (!(price > 0)) return 'Enter a valid price.';
   if (i.kind === 'EQ' && product === 'DELIVERY' && side === 'SELL') { const h = S.holdings[i.id]; if (!h || h.qty < units) return `You hold ${h ? h.qty : 0} units of ${i.id}. Delivery sells cannot exceed holdings.`; }
+  const ruleErr = checkTradingRules(i, side, units, price, product);
+  if (ruleErr) return ruleErr;
   const need = marginDelta(i, side, units, price, product) + (i.kind === 'EQ' && product === 'DELIVERY' && side === 'BUY' ? charges(i, side, units, price, product).total : 0);
   if (need > available() + 0.005) return `Not enough virtual funds. Needs ${'₹' + need.toLocaleString('en-IN', { maximumFractionDigits: 2 })}, available ${'₹' + available().toLocaleString('en-IN', { maximumFractionDigits: 2 })}.`;
   return null;
@@ -428,12 +474,98 @@ export function execBasket(id) {
 }
 
 /* ---------- alerts ---------- */
+export function addAlert({ sym, cond = 'above', price, note = '', push = false }) {
+  const s = String(sym || '').trim().toUpperCase();
+  const pxNum = Number(price);
+  if (!s || !(pxNum > 0)) return { ok: false, msg: 'Enter valid symbol and price.' };
+  if (!Array.isArray(S.alerts)) S.alerts = [];
+  const item = { id: S.nid++, ts: Date.now(), sym: s, cond: cond === 'below' ? 'below' : 'above', price: pxNum, note, push: !!push, done: false };
+  S.alerts.unshift(item);
+  if (S.alerts.length > 200) S.alerts.length = 200;
+  commit();
+  notify(`Price alert set: ${s} ${item.cond} ₹${pxNum}`, 'ok');
+  return { ok: true, alert: item };
+}
+export function deleteAlert(id) {
+  S.alerts = (S.alerts || []).filter((a) => a.id !== id && a.ts !== id);
+  commit();
+}
 function checkAlerts() {
-  S.alerts.forEach((a) => {
-    if (a.done || !M[a.sym] || !marketOpen(META.get(a.sym).seg)) return;
+  (S.alerts || []).forEach((a) => {
+    const meta = META.get(a.sym);
+    if (a.done || !M[a.sym] || (meta && !marketOpen(meta.seg))) return;
     const l = M[a.sym].ltp;
-    if (a.cond === 'above' ? l >= a.price : l <= a.price) { a.done = true; a.at = Date.now(); notify(`Alert: ${a.sym} is ${a.cond} ${a.price} (now ${l.toFixed(2)})`, 'ok'); dirty = true; }
+    if (!(l > 0)) return;
+    if (a.cond === 'above' ? l >= a.price : l <= a.price) {
+      a.done = true; a.at = Date.now();
+      const text = `Alert Triggered: ${a.sym} is ${a.cond} ₹${a.price} (LTP ₹${l.toFixed(2)})`;
+      notify(text, 'ok');
+      if (a.push && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        try { new Notification('Fiona Price Alert', { body: text }); } catch (e) {}
+      }
+      dirty = true;
+    }
   });
+}
+
+/* ---------- journal, skill score & CSV export ---------- */
+export function upsertJournalEntry(tradeId, patch) {
+  if (!Array.isArray(S.journal)) S.journal = [];
+  const idx = S.journal.findIndex((j) => j.tradeId === tradeId);
+  if (idx >= 0) S.journal[idx] = { ...S.journal[idx], ...patch };
+  else S.journal.unshift({ tradeId, ts: Date.now(), ...patch });
+  commit();
+}
+export function computeSkillMetrics() {
+  const closed = (S.trades || []).filter((t) => t.realized !== 0);
+  const wins = closed.filter((t) => t.realized > 0);
+  const losses = closed.filter((t) => t.realized < 0);
+  const grossWin = wins.reduce((a, t) => a + t.realized, 0);
+  const grossLoss = Math.abs(losses.reduce((a, t) => a + t.realized, 0));
+  const winRate = closed.length ? (wins.length / closed.length) * 100 : 0;
+  const profitFactor = grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? 3.5 : 1;
+  const expectancy = closed.length ? (grossWin - grossLoss) / closed.length : 0;
+  const disc = typeof S.disciplinePoints === 'number' ? S.disciplinePoints : 100;
+  const rawScore = closed.length === 0
+    ? Math.min(82, Math.round(45 + Math.min(35, disc / 5)))
+    : Math.round(Math.min(99, Math.max(15, winRate * 0.42 + Math.min(3, profitFactor) * 12 + Math.min(30, disc / 6))));
+  const grade = rawScore >= 85 ? 'A+' : rawScore >= 75 ? 'A' : rawScore >= 60 ? 'B' : rawScore >= 45 ? 'C' : 'D';
+  return {
+    skillScore: rawScore,
+    grade,
+    winRate,
+    profitFactor,
+    expectancy,
+    totalTrades: (S.trades || []).length,
+    totalClosed: closed.length,
+    winsCount: wins.length,
+    lossesCount: losses.length,
+    disciplinePoints: disc,
+  };
+}
+const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+export function exportTradesCSV() {
+  const jMap = new Map((S.journal || []).map((j) => [j.tradeId, j]));
+  const rows = [
+    ['Trade ID', 'Timestamp', 'Instrument', 'Side', 'Quantity', 'Price', 'Product', 'Charges', 'Realized PnL', 'Setup', 'Notes'],
+    ...(S.trades || []).map((t) => {
+      const j = jMap.get(t.id) || {};
+      return [
+        t.id,
+        new Date(t.ts).toISOString(),
+        t.label || t.iid,
+        t.side,
+        t.qty,
+        Number(t.price || 0).toFixed(2),
+        t.product,
+        Number(t.charges || 0).toFixed(2),
+        Number(t.realized || 0).toFixed(2),
+        j.setup || '',
+        j.notes || '',
+      ];
+    }),
+  ];
+  return rows.map((r) => r.map(csvCell).join(',')).join('\n');
 }
 
 /* ---------- funds ---------- */

@@ -29,7 +29,8 @@ export const UNIVERSE = [
   S('COPPER', 'HG=F', 'Copper (MCX)', 'Base Metals', 'COM', true, 2500, '2500 kg'),
   S('ZINC', 'ZNC=F', 'Zinc (MCX)', 'Base Metals', 'COM', true, 5000, '5000 kg'),
   S('ALUMINIUM', 'ALI=F', 'Aluminium (MCX)', 'Base Metals', 'COM', true, 5000, '5000 kg'),
-  S('USDINR', 'USDINR=X', 'US Dollar / Rupee', 'Currency', 'CUR', false), S('EURINR', 'EURINR=X', 'Euro / Rupee', 'Currency', 'CUR', false), S('GBPINR', 'GBPINR=X', 'Pound / Rupee', 'Currency', 'CUR', false), S('JPYINR', 'JPYINR=X', 'Yen / Rupee', 'Currency', 'CUR', false),
+  S('USDINR', 'USDINR=X', 'US Dollar / Rupee', 'World Forex', 'CUR', true, 100, 'USD'), S('EURINR', 'EURINR=X', 'Euro / Rupee', 'World Forex', 'CUR', true, 100, 'EUR'), S('GBPINR', 'GBPINR=X', 'Pound / Rupee', 'World Forex', 'CUR', true, 100, 'GBP'), S('JPYINR', 'JPYINR=X', 'Yen / Rupee', 'World Forex', 'CUR', true, 100, 'JPY'),
+  S('EURUSD', 'EURUSD=X', 'Euro / US Dollar', 'World Forex', 'CUR', true, 1000, 'EUR'), S('GBPUSD', 'GBPUSD=X', 'Pound / US Dollar', 'World Forex', 'CUR', true, 1000, 'GBP'), S('USDJPY', 'USDJPY=X', 'US Dollar / Yen', 'World Forex', 'CUR', true, 100, 'USD'), S('AUDUSD', 'AUDUSD=X', 'Aussie / US Dollar', 'World Forex', 'CUR', true, 1000, 'AUD'),
 ];
 export const COM_MULT = {
   GOLD: 22.277,
@@ -50,8 +51,8 @@ UNIVERSE.forEach((u) => {
 });
 export const ids = (seg) => UNIVERSE.filter((u) => u.seg === seg && M[u.id].ok).map((u) => u.id);
 export const DAY = 375;
-export const TF = { '1m': 1, '3m': 3, '5m': 5, '15m': 15, '1h': 60, '1D': DAY };
-const CFG = { 1: ['1m', '5d'], 3: ['5m', '5d'], 5: ['5m', '1mo'], 15: ['15m', '1mo'], 60: ['60m', '6mo'], 375: ['1d', '2y'] };
+export const TF = { '1m': 1, '2m': 2, '3m': 3, '5m': 5, '15m': 15, '1h': 60, '1D': DAY };
+const CFG = { 1: ['1m', '5d'], 2: ['2m', '5d'], 3: ['5m', '5d'], 5: ['5m', '1mo'], 15: ['15m', '1mo'], 60: ['60m', '6mo'], 375: ['1d', '2y'] };
 
 /* ---------- connection ---------- */
 const FRESH = 20 * 60 * 1000; // a price older than 20 minutes during a session counts as not live
@@ -479,6 +480,7 @@ const series = new Map(), EMPTY = []; let inflight = 0;
 
 const ANGEL_INTERVALS = {
   1: { iv: '1m', days: 3 },
+  2: { iv: '2m', days: 5 },
   3: { iv: '3m', days: 5 },
   5: { iv: '5m', days: 10 },
   15: { iv: '15m', days: 30 },
@@ -511,7 +513,7 @@ async function fetchCandleSeries(id, k) {
   }
 
   // 1. Try Angel One SmartAPI endpoint first if backend microservice is available
-  if (base) {
+  if (base && k !== 2) {
     try {
       const ac = new AbortController();
       const t = setTimeout(() => ac.abort(), 8000);

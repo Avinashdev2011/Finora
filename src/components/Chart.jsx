@@ -800,6 +800,26 @@ export default function Chart({
         bottomColor: 'rgba(41, 98, 255, 0.02)',
         lineWidth: 2,
       });
+    } else if (type === 'hollow') {
+      mainSeries = chart.addSeries(CandlestickSeries, {
+        upColor: 'rgba(0, 0, 0, 0)',
+        downColor: '#F23645',
+        borderVisible: true,
+        borderUpColor: '#089981',
+        borderDownColor: '#F23645',
+        wickUpColor: '#089981',
+        wickDownColor: '#F23645',
+      });
+    } else if (type === 'volcandle') {
+      mainSeries = chart.addSeries(CandlestickSeries, {
+        upColor: '#089981',
+        downColor: '#F23645',
+        borderVisible: true,
+        borderUpColor: '#089981',
+        borderDownColor: '#F23645',
+        wickUpColor: '#089981',
+        wickDownColor: '#F23645',
+      });
     } else {
       mainSeries = chart.addSeries(CandlestickSeries, {
         upColor: '#089981',
@@ -1114,12 +1134,29 @@ export default function Chart({
       }
       lastDataSnapRef.current = snapKey;
 
+      const styleBar = (b, idx, arr) => {
+        if (type !== 'volcandle') return b;
+        const start = Math.max(0, idx - 19);
+        let sumV = 0;
+        for (let j = start; j <= idx; j++) sumV += arr[j].volume || 0;
+        const avgV = sumV / Math.max(1, idx - start + 1) || 1;
+        const ratio = (b.volume || 0) / avgV;
+        const up = b.close >= b.open;
+        const fill = ratio >= 1.5
+          ? (up ? '#059669' : '#E11D48')
+          : ratio >= 0.8
+            ? (up ? 'rgba(16, 185, 129, 0.72)' : 'rgba(244, 63, 94, 0.72)')
+            : (up ? 'rgba(16, 185, 129, 0.28)' : 'rgba(244, 63, 94, 0.28)');
+        const edge = up ? '#10B981' : '#F43F5E';
+        return { ...b, color: fill, borderColor: edge, wickColor: edge };
+      };
+
       if (isNewDataset) {
         lastSigRef.current = sig;
         if (type === 'line' || type === 'area') {
           mainSeries.setData(bars.map((b) => ({ time: b.time, value: b.close })));
         } else {
-          mainSeries.setData(bars);
+          mainSeries.setData(type === 'volcandle' ? bars.map((b, i) => styleBar(b, i, bars)) : bars);
         }
         if (volSeries) {
           volSeries.setData(bars.map((b) => ({
@@ -1132,7 +1169,7 @@ export default function Chart({
         if (type === 'line' || type === 'area') {
           mainSeries.update({ time: lastBar.time, value: lastBar.close });
         } else {
-          mainSeries.update(lastBar);
+          mainSeries.update(styleBar(lastBar, bars.length - 1, bars));
         }
         if (volSeries) {
           volSeries.update({
@@ -2586,12 +2623,14 @@ export default function Chart({
               const curLtp = M[ctxMenu.sym]?.ltp || ctxMenu.price;
               const cond = ctxMenu.price >= curLtp ? 'above' : 'below';
               mutate((state) => {
-                state.alerts.push({
+                state.alerts.unshift({
                   id: Date.now(),
+                  ts: Date.now(),
                   sym: ctxMenu.sym,
                   cond,
                   price: ctxMenu.price,
                   active: true,
+                  done: false,
                 });
               });
               notify(`Alert set for ${ctxMenu.sym} ${cond} ₹${fmt(ctxMenu.price, ctxMenu.dec)}`, 'ok');

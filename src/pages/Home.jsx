@@ -840,6 +840,8 @@ export default function Home() {
               <div className="wd-tb-group">
                 {[
                   ['candle', 'Candles'],
+                  ['hollow', 'Hollow'],
+                  ['volcandle', 'Vol Candles'],
                   ['heikin', 'Heikin Ashi'],
                   ['line', 'Line'],
                 ].map(([k, lbl]) => (

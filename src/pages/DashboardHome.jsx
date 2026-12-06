@@ -544,6 +544,28 @@ export default function DashboardHome() {
               <strong>Option Chain &amp; Payoff</strong>
               <span className="mut sm">Spot trading opportunities with live OI buildup, IV skew &amp; strategy payoff curves.</span>
             </button>
+            <button type="button" className="dh-tool-card" onClick={() => go('/backtest')}>
+              <div className="dh-tool-top">
+                <FiCpu size={20} className="dh-tool-ico" />
+                <span className="dh-new-pill">FREE</span>
+              </div>
+              <strong>Strategy Backtesting Engine</strong>
+              <span className="mut sm">Run automated EMA, RSI, SuperTrend &amp; MACD tests across 5 years of market archives.</span>
+            </button>
+            <button type="button" className="dh-tool-card" onClick={() => go('/journal')}>
+              <div className="dh-tool-top">
+                <FiShield size={20} className="dh-tool-ico" />
+              </div>
+              <strong>Trade Journal &amp; Leaderboard</strong>
+              <span className="mut sm">Track Skill Score, Discipline Points, pre-trade rules, CSV exports &amp; Battles.</span>
+            </button>
+            <button type="button" className="dh-tool-card" onClick={() => go('/news')}>
+              <div className="dh-tool-top">
+                <FiCompass size={20} className="dh-tool-ico" />
+              </div>
+              <strong>News &amp; Learn (EN · हिं · ಕನ್ನಡ)</strong>
+              <span className="mut sm">Live Indian market headlines plus interactive multi-language trading lessons.</span>
+            </button>
           </div>
         </section>
 
