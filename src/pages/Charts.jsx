@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import {
   FiMousePointer, FiTrendingUp, FiMinus, FiSquare, FiTrash2,
   FiChevronDown, FiCornerUpLeft, FiBarChart, FiGrid, FiMaximize2,
-  FiActivity, FiLayers, FiCheck
+  FiActivity, FiLayers, FiCheck, FiBookmark, FiBriefcase, FiList, FiBarChart2, FiX
 } from 'react-icons/fi';
 import { useLive, getS, equity, activeList, inst, px } from '../lib/engine.js';
 import { M, META, TF, angelFeed, seriesSource } from '../lib/market.js';
@@ -57,7 +57,8 @@ export default function Charts() {
     }
   });
 
-  const [layout, setLayout] = useState('1'); // '1', '2h', '4'
+  const [layout, setLayout] = useState('2h'); // '1', '2h', '4'
+  const [rightOpen, setRightOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 960 : true));
   const [paneOrder, setPaneOrder] = useState(() => [
     ...PANE_INDICATOR_IDS,
     ...loadCustomIndicators().map((c) => c.id),
@@ -108,6 +109,8 @@ export default function Charts() {
         const sp = new URLSearchParams(hash.slice(qIdx));
         const s = sp.get('sym');
         if (s) setSym(s);
+        const lay = sp.get('layout') || sp.get('split');
+        if (lay === '1' || lay === '2h' || lay === '4') setLayout(lay);
       }
     } catch(e) {}
   }, []);
@@ -123,7 +126,7 @@ export default function Charts() {
   const activeInstrument = inst(sym);
 
   return (
-    <div className="term">
+    <div className={'term' + (rightOpen ? '' : ' rp-closed')}>
       {/* Top Chart View Tabs */}
       <div className="ctabs" role="tablist" aria-label="Chart views">
         <button role="tab" aria-selected={mt === 'chart'} onClick={() => setMt('chart')}><FiActivity /> Terminal Chart</button>
@@ -262,15 +265,43 @@ export default function Charts() {
 
         {layout === '2h' && (
           <div className="chart-grid-2h">
-            <div className="chart-cell">
-              <Chart sym={panes[0] || sym} tf={tf} type={type} ind={ind} tool={tool} trade={false} onRemoveInd={toggleInd} />
-            </div>
-            <div className="chart-cell">
-              <div className="cell-header">
-                <SymbolPicker placeholder={panes[1] || 'NIFTY'} onPick={(s) => setPanes([panes[0], s, panes[2], panes[3]])} />
-              </div>
-              <Chart sym={panes[1] || 'NIFTY'} tf={tf} type={type} ind={ind} tool="cursor" trade={false} onRemoveInd={toggleInd} />
-            </div>
+            {[0, 1].map((idx) => {
+              const cellSym = panes[idx] || (idx === 0 ? sym : 'NIFTY');
+              const cm = M[cellSym] || { ltp: 0, prev: 0 };
+              return (
+                <div key={idx} className="chart-cell">
+                  <div className="wd-split-cell-hd">
+                    <span className={'wd-split-idx' + (idx === 0 ? ' active' : '')}>{idx + 1}</span>
+                    <div className="wd-split-picker">
+                      <SymbolPicker
+                        placeholder={cellSym}
+                        onPick={(s) => {
+                          const next = [...panes];
+                          next[idx] = s;
+                          setPanes(next);
+                          if (idx === 0) setSymState(s);
+                        }}
+                      />
+                    </div>
+                    <span className="mono wd-split-ltp">{fmt(cm.ltp)}</span>
+                    <Chg id={cellSym} />
+                    <span className="grow" />
+                    <span className="mut sm">{tf}</span>
+                  </div>
+                  <div className="wd-split-cell-body">
+                    <Chart
+                      sym={cellSym}
+                      tf={tf}
+                      type={type}
+                      ind={ind}
+                      tool={idx === 0 ? tool : 'cursor'}
+                      trade={false}
+                      onRemoveInd={toggleInd}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -278,19 +309,30 @@ export default function Charts() {
           <div className="chart-grid-4">
             {[0, 1, 2, 3].map((idx) => {
               const currentSym = panes[idx] || (idx === 0 ? sym : idx === 1 ? 'NIFTY' : idx === 2 ? 'HDFCBANK' : 'TCS');
+              const cm = M[currentSym] || { ltp: 0, prev: 0 };
               return (
                 <div key={idx} className="chart-cell">
-                  <div className="cell-header">
-                    <SymbolPicker
-                      placeholder={currentSym}
-                      onPick={(s) => {
-                        const next = [...panes];
-                        next[idx] = s;
-                        setPanes(next);
-                      }}
-                    />
+                  <div className="wd-split-cell-hd">
+                    <span className={'wd-split-idx' + (idx === 0 ? ' active' : '')}>{idx + 1}</span>
+                    <div className="wd-split-picker">
+                      <SymbolPicker
+                        placeholder={currentSym}
+                        onPick={(s) => {
+                          const next = [...panes];
+                          next[idx] = s;
+                          setPanes(next);
+                          if (idx === 0) setSymState(s);
+                        }}
+                      />
+                    </div>
+                    <span className="mono wd-split-ltp">{fmt(cm.ltp)}</span>
+                    <Chg id={currentSym} />
+                    <span className="grow" />
+                    <span className="mut sm">{tf}</span>
                   </div>
-                  <Chart sym={currentSym} tf={tf} type={type} ind={ind} tool={idx === 0 ? tool : 'cursor'} trade={false} compact={true} />
+                  <div className="wd-split-cell-body">
+                    <Chart sym={currentSym} tf={tf} type={type} ind={ind} tool={idx === 0 ? tool : 'cursor'} trade={false} compact={true} />
+                  </div>
                 </div>
               );
             })}
@@ -332,6 +374,7 @@ export default function Charts() {
       </div>
 
       {/* Right Drawer Panel: Watchlist, Ticket, Info */}
+      {rightOpen && (
       <aside className={'rpanel' + (mt !== 'trade' ? ' hidem' : '')}>
         <div className="ptabs" role="tablist">
           {[
@@ -343,6 +386,10 @@ export default function Charts() {
               {n}
             </button>
           ))}
+          <span className="grow" />
+          <button type="button" onClick={() => setRightOpen(false)} title="Collapse Right Panel" style={{ padding: '8px 10px' }}>
+            <FiX size={14} />
+          </button>
         </div>
         <div className="pbody">
           {rt === 'watch' && list.map((s) => (
@@ -392,6 +439,62 @@ export default function Charts() {
             </div>
           )}
         </div>
+      </aside>
+      )}
+
+      {/* Right-Side Persistent Dock Menu */}
+      <aside className="wd-dock-rail term-dock-rail" aria-label="Right Side Menu">
+        <button
+          className={'wd-dock-item ' + (rightOpen && rt === 'watch' ? 'active' : '')}
+          onClick={() => {
+            if (rightOpen && rt === 'watch') setRightOpen(false);
+            else { setRt('watch'); setRightOpen(true); }
+          }}
+        >
+          <FiBookmark size={16} />
+          <span>Watchlist</span>
+        </button>
+        <button
+          className={'wd-dock-item ' + (rightOpen && rt === 'order' ? 'active' : '')}
+          onClick={() => {
+            if (rightOpen && rt === 'order') setRightOpen(false);
+            else { setRt('order'); setRightOpen(true); }
+          }}
+        >
+          <FiBriefcase size={16} />
+          <span>Order</span>
+        </button>
+        <button
+          className={'wd-dock-item ' + (rightOpen && rt === 'info' ? 'active' : '')}
+          onClick={() => {
+            if (rightOpen && rt === 'info') setRightOpen(false);
+            else { setRt('info'); setRightOpen(true); }
+          }}
+        >
+          <FiBarChart2 size={16} />
+          <span>Stats</span>
+        </button>
+        <button
+          className="wd-dock-item"
+          onClick={() => go('/orders')}
+        >
+          <FiList size={16} />
+          <span>Orders</span>
+        </button>
+        <button
+          className="wd-dock-item"
+          onClick={() => go('/options')}
+        >
+          <FiLayers size={16} />
+          <span>Options</span>
+        </button>
+        <button
+          className="wd-dock-item"
+          onClick={() => go('/dashboard')}
+        >
+          <FiActivity size={16} />
+          <span>TradeOne</span>
+        </button>
       </aside>
     </div>
   );
