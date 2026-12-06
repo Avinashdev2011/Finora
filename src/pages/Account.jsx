@@ -1,135 +1,72 @@
 import { useEffect, useState } from 'react';
 import {
   FiUser, FiShield, FiCheckCircle, FiMail, FiPhone, FiDollarSign,
-  FiSliders, FiActivity, FiLogOut, FiArrowLeft,
-  FiDownload, FiGlobe, FiLayers, FiServer, FiSun, FiMoon, FiKey
+  FiSliders, FiActivity, FiLogOut, FiArrowLeft, FiDownload,
+  FiGlobe, FiLayers, FiSun, FiMoon, FiCheck, FiArrowRight
 } from 'react-icons/fi';
 import {
   useLive, getS, equity, available, blocked, dayPnl, unreal, holdMV, mfValue,
   syncServerWallet, mutate, notify, exportData, exportTradesCSV
 } from '../lib/engine.js';
-import { feed, angelFeed, saveAngelConfig, M } from '../lib/market.js';
+import { M } from '../lib/market.js';
 import { applyTheme } from '../components/Shell.jsx';
-import FreeOtpCard from '../components/FreeOtpCard.jsx';
-import PhoneEmailButton from '../components/PhoneEmailButton.jsx';
 import {
-  useAuth,
-  logout,
-  sendEmailOtp,
-  sendPhoneOtp,
-  updateAccountContact,
-  completePhoneEmailAccountUpdate
+  useAuth, logout, sendEmailOtp, sendPhoneOtp, updateAccountContact
 } from '../lib/auth.js';
-import { getVerifyHealth } from '../lib/verify.js';
 import { go } from '../lib/router.jsx';
 import { inr, sg, cl, dt } from '../lib/util.js';
 import { PLANS, TOPUP_AMOUNT, TOPUP_COST_INR, getUserPlanInfo } from '../lib/plans.js';
 
+const TABS = [
+  { id: 'profile', label: 'Profile', Icon: FiUser },
+  { id: 'funds', label: 'Virtual Funds', Icon: FiDollarSign },
+  { id: 'plans', label: 'Plans & Billing', Icon: FiLayers },
+  { id: 'prefs', label: 'Preferences', Icon: FiSliders },
+  { id: 'ledger', label: 'Activity Ledger', Icon: FiActivity },
+];
+
 export default function Account() {
   useLive();
   const S = getS();
-  const user = useAuth() || {};
-  const [angelOpen, setAngelOpen] = useState(false);
-  const [angelForm, setAngelForm] = useState({ apiKey: '', clientCode: angelFeed.clientCode || '', mpin: '', totpKey: '' });
-  const [angelSaving, setAngelSaving] = useState(false);
-  const [angelMsg, setAngelMsg] = useState('');
+  const user = useAuth();
+
+  const [tab, setTab] = useState('profile');
+  const [billing, setBilling] = useState('monthly');
+
+  // Contact OTP update state
+  const [otpChannel, setOtpChannel] = useState('');
+  const [otpTarget, setOtpTarget] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpErr, setOtpErr] = useState('');
+
+  // Secure Payment Checkout Modal state
   const [payModal, setPayModal] = useState(null);
   const [payMethod, setPayMethod] = useState('upi');
   const [payInput, setPayInput] = useState('trader@okaxis');
   const [payBusy, setPayBusy] = useState(false);
   const [payErr, setPayErr] = useState('');
 
-  // Inline Free OTP contact verification / update state
-  const [otpChannel, setOtpChannel] = useState(''); // '' | 'email' | 'phone'
-  const [otpTarget, setOtpTarget] = useState('');
-  const [otpCodeInput, setOtpCodeInput] = useState('');
-  const [otpSentMeta, setOtpSentMeta] = useState(null);
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [otpErr, setOtpErr] = useState('');
-  const [phoneEmailClientId, setPhoneEmailClientId] = useState('');
-
   useEffect(() => {
-    getVerifyHealth().then((h) => {
-      if (h && h.phoneEmailClientId) setPhoneEmailClientId(String(h.phoneEmailClientId));
-    }).catch(() => {});
-  }, []);
+    if (user?.email) syncServerWallet(user.email);
+  }, [user?.email]);
 
-  const openContactVerify = (ch) => {
-    if (otpChannel === ch) {
-      setOtpChannel('');
-      setOtpSentMeta(null);
-      setOtpErr('');
-      return;
-    }
-    const preset = ch === 'email'
-      ? (user.email || '')
-      : String(user.phone || '').replace('+91', '').replace(/\D/g, '').slice(-10);
-    setOtpChannel(ch);
-    setOtpTarget(preset);
-    setOtpCodeInput('');
-    setOtpSentMeta(null);
-    setOtpErr('');
-  };
+  if (!user) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#0B0D12', color: '#F8FAFC', display: 'grid', placeItems: 'center', padding: 24 }}>
+        <div style={{ background: '#12151E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 16, padding: 28, textAlign: 'center', maxWidth: 380, width: '100%' }}>
+          <h2 style={{ margin: '0 0 8px' }}>Sign In Required</h2>
+          <p className="mut sm" style={{ marginBottom: 18 }}>Please sign in to access your Fiona profile &amp; workspace settings.</p>
+          <button className="btn pri" style={{ width: '100%', justifyContent: 'center' }} onClick={() => go('/login')}>
+            Go to Sign In
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-  const handleSendAccountOtp = async (e) => {
-    e.preventDefault();
-    setOtpBusy(true);
-    setOtpErr('');
-    try {
-      const res = otpChannel === 'email'
-        ? await sendEmailOtp(otpTarget)
-        : await sendPhoneOtp(otpTarget, 'account-recaptcha-container');
-      if (res.ok) {
-        setOtpSentMeta({
-          sent: true,
-          code: otpChannel === 'email' ? (res.devCode || '') : '',
-          previewUrl: otpChannel === 'email' ? (res.previewUrl || '') : '',
-          target: otpChannel === 'email' ? otpTarget.trim().toLowerCase() : '+91 ' + otpTarget.replace(/\D/g, '').slice(-10)
-        });
-        notify(res.msg || 'Verification code sent', 'ok');
-      } else {
-        setOtpErr(res.msg || 'Could not dispatch OTP.');
-      }
-    } catch (err) {
-      setOtpErr(err.message || 'Error sending OTP.');
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  const handleConfirmAccountOtp = async (e) => {
-    e.preventDefault();
-    setOtpBusy(true);
-    setOtpErr('');
-    try {
-      const res = await updateAccountContact({ channel: otpChannel, target: otpTarget, code: otpCodeInput });
-      if (res.ok) {
-        notify(`${otpChannel === 'email' ? 'Email' : 'Mobile number'} verified successfully!`, 'ok');
-        setOtpChannel('');
-        setOtpSentMeta(null);
-        setOtpCodeInput('');
-      } else {
-        setOtpErr(res.msg || 'Invalid or expired OTP.');
-      }
-    } catch (err) {
-      setOtpErr(err.message || 'Verification failed.');
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    syncServerWallet(user.email || '');
-  }, [user.email]);
-
-  const name = user.name || S.name || 'Trader';
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0].toUpperCase())
-    .join('') || 'TR';
-
+  const name = user.name || 'Trader';
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'TR';
   const eq = equity();
   const avail = available();
   const blk = blocked();
@@ -137,658 +74,543 @@ export default function Account() {
   const unr = unreal();
   const holdingsVal = holdMV();
   const mfVal = mfValue();
-  const prefs = S.tradingPrefs || {};
+  const planInfo = getUserPlanInfo(user, S);
 
-  const updatePref = (key, val) => {
-    mutate((st) => {
-      st.tradingPrefs = { ...(st.tradingPrefs || {}), [key]: val };
+  const handleSendOtp = async (e) => {
+    e.preventDefault();
+    setOtpErr('');
+    setOtpBusy(true);
+    try {
+      const fn = otpChannel === 'email' ? sendEmailOtp : sendPhoneOtp;
+      const r = await fn(otpTarget.trim());
+      if (r?.ok) notify(`Verification code sent to ${otpTarget}`, 'ok');
+      else setOtpErr(r?.msg || 'Failed to send code');
+    } catch {
+      setOtpErr('Could not send OTP');
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setOtpErr('');
+    setOtpBusy(true);
+    try {
+      const r = await updateAccountContact({ channel: otpChannel, target: otpTarget.trim(), code: otpCode.trim() });
+      if (r?.ok) {
+        notify(`${otpChannel === 'email' ? 'Email' : 'Phone'} updated & verified`, 'ok');
+        setOtpChannel('');
+        setOtpCode('');
+      } else {
+        setOtpErr(r?.msg || 'Invalid verification code');
+      }
+    } catch {
+      setOtpErr('Verification failed');
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const openTopupCheckout = () => {
+    setPayErr('');
+    setPayBusy(false);
+    setPayModal({
+      kind: 'topup',
+      title: 'Virtual Capital Top-Up (+₹5,00,000)',
+      amountInr: TOPUP_COST_INR,
     });
-    notify('Trading preference saved', 'ok');
   };
 
-  const handleExportCSV = () => {
-    try {
-      const blob = new Blob([exportTradesCSV()], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `fiona-trades-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      notify('Trade history CSV exported', 'ok');
-    } catch (e) {
-      notify('Could not export CSV', 'bad');
+  const openPlanCheckout = (pl) => {
+    if (pl.id === planInfo.planId) return;
+    if (pl.id === 'free') {
+      mutate((st) => { st.planId = 'free'; });
+      notify('Switched active plan to Starter Free', 'ok');
+      return;
     }
+    const amt = pl.id === 'pro'
+      ? (billing === 'annual' ? 1999 : 299)
+      : (billing === 'annual' ? 3499 : 499);
+    setPayErr('');
+    setPayBusy(false);
+    setPayModal({
+      kind: 'plan',
+      planId: pl.id,
+      title: `${pl.name} (${billing === 'annual' ? 'Annual' : 'Monthly'})`,
+      amountInr: amt,
+    });
   };
 
-  const handleExport = () => {
-    try {
-      const blob = new Blob([exportData()], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `fiona-portfolio-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      notify('Portfolio data exported', 'ok');
-    } catch (e) {
-      notify('Could not export portfolio', 'bad');
+  const handleConfirmPayment = () => {
+    const v = payInput.trim();
+    if (payMethod === 'upi' && !v.includes('@')) {
+      setPayErr('Enter a valid UPI ID (e.g. name@okaxis)');
+      return;
     }
+    if (payMethod === 'card' && v.replace(/\s+/g, '').length < 12) {
+      setPayErr('Enter a valid 16-digit card number');
+      return;
+    }
+    if (!v) {
+      setPayErr('Please enter payment details');
+      return;
+    }
+    setPayBusy(true);
+    setTimeout(() => {
+      const txnId = 'PAY_' + Date.now().toString(36).toUpperCase();
+      if (payModal.kind === 'topup') {
+        mutate((st) => {
+          st.cash = (st.cash || 0) + TOPUP_AMOUNT;
+          st.ledger = st.ledger || [];
+          st.ledger.unshift({
+            ts: Date.now(),
+            type: 'TOPUP',
+            note: `Virtual Top-Up (+${inr(TOPUP_AMOUNT)}) · Paid ₹${payModal.amountInr} (${txnId})`,
+            amt: TOPUP_AMOUNT,
+            bal: st.cash,
+          });
+        });
+        notify(`Payment ₹${payModal.amountInr} verified (${txnId}). Added +${inr(TOPUP_AMOUNT)} virtual capital!`, 'ok');
+      } else {
+        mutate((st) => {
+          st.planId = payModal.planId;
+          st.ledger = st.ledger || [];
+          st.ledger.unshift({
+            ts: Date.now(),
+            type: 'PLAN',
+            note: `${payModal.title} · Paid ₹${payModal.amountInr} (${txnId})`,
+            amt: 0,
+            bal: st.cash || 0,
+          });
+        });
+        notify(`Payment ₹${payModal.amountInr} verified (${txnId}). Plan upgraded!`, 'ok');
+      }
+      setPayBusy(false);
+      setPayModal(null);
+    }, 850);
   };
 
   return (
-    <div className="acct-page">
-      <div id="account-recaptcha-container" style={{ position: 'fixed', bottom: 8, right: 8, zIndex: 50 }} />
-      {/* Top Action Header */}
-      <div className="acct-top-bar">
-        <div className="acct-top-left">
-          <button className="to-btn-outline" onClick={() => go('/dashboard')}>
-            <FiArrowLeft size={14} />
-            <span>Back to Workstation</span>
-          </button>
-          <div>
-            <h1 className="acct-title">Account &amp; Profile</h1>
-            <p className="acct-sub">Verified identity, virtual funds, trading preferences &amp; platform diagnostics</p>
-          </div>
-        </div>
-        <div className="acct-top-actions">
-          <button className="to-btn-outline" onClick={() => go('/')}>
-            <FiGlobe size={14} />
-            <span>Public Site</span>
-          </button>
-          <button className="to-btn-outline" onClick={handleExportCSV}>
-            <FiDownload size={14} />
-            <span>Export CSV</span>
-          </button>
-          <button className="to-btn-outline" onClick={handleExport}>
-            <FiDownload size={14} />
-            <span>Export JSON</span>
-          </button>
-          <button
-            className="to-btn-danger"
-            onClick={() => {
-              logout();
-              go('/welcome');
-            }}
-          >
-            <FiLogOut size={14} />
-            <span>Sign Out</span>
-          </button>
-        </div>
-      </div>
+    <div style={{ minHeight: '100vh', background: '#0B0D12', color: '#F8FAFC', fontFamily: 'var(--font-text, Inter, sans-serif)' }}>
+      <div style={{ maxWidth: 1240, margin: '0 auto', padding: '20px clamp(14px, 3vw, 28px) 56px' }}>
 
-      {/* Main Responsive Grid */}
-      <div className="acct-grid">
-        {/* 1. Identity & Security Card */}
-        <section className="acct-card acct-profile-card">
-          <div className="acct-profile-hero">
-            <div className="acct-avatar-lg">{initials}</div>
-            <div className="acct-profile-meta">
-              <div className="acct-name-row">
-                <h2>{name}</h2>
-                <span className="acct-badge-verified">
-                  <FiShield size={12} /> Verified Account
-                </span>
-              </div>
-              <div className="acct-uid mono">UID: {user.uid || 'fiona-session'}</div>
-              <div className="acct-provider-tag">
-                Auth Provider: <b>{user.provider || 'Email + Mobile OTP'}</b>
+        {/* Top Navigation Shell */}
+        <header style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12,
+          paddingBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.08)', marginBottom: 18,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <button type="button" className="btn ghost sm" onClick={() => go('/dashboard')}>
+              <FiArrowLeft size={14} /> Workstation
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{
+                width: 34, height: 34, borderRadius: 10, background: '#6E52FA', color: '#fff',
+                display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13,
+              }}>{initials}</div>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{name}</div>
+                <div style={{ fontSize: 11.5, color: '#94A3B8' }}>
+                  {planInfo.isTrialActive ? `14-Day Pro Trial · ${planInfo.trialDaysLeft}d left` : planInfo.displayPlan.name}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="acct-verify-list">
-            <div className="acct-verify-row">
-              <div className="acct-verify-lbl">
-                <FiMail size={14} />
-                <div>
-                  <span className="acct-lbl-sm">Primary Email Address</span>
-                  <strong className="acct-val-sm">{user.email || 'Not linked'}</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn ghost sm" onClick={() => go('/')}>
+              <FiGlobe size={13} /> Public Site
+            </button>
+            <button type="button" className="btn ghost sm" onClick={() => { exportTradesCSV(); notify('Trades CSV exported', 'ok'); }}>
+              <FiDownload size={13} /> Export CSV
+            </button>
+            <button type="button" className="btn ghost sm" style={{ color: '#f87171' }} onClick={() => { logout(); go('/welcome'); }}>
+              <FiLogOut size={13} /> Sign Out
+            </button>
+          </div>
+        </header>
+
+        {/* Horizontal Reference Settings Tab Bar */}
+        <nav style={{
+          display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
+          paddingBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.08)', marginBottom: 26,
+        }}>
+          {TABS.map(({ id, label, Icon }) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 7,
+                  padding: '8px 14px', borderRadius: 10, border: active ? '1px solid rgba(110,82,250,0.5)' : '1px solid transparent',
+                  background: active ? '#171B26' : 'transparent',
+                  color: active ? '#FFFFFF' : '#94A3B8',
+                  fontSize: 13, fontWeight: active ? 600 : 500, cursor: 'pointer', fontFamily: 'inherit',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Icon size={14} style={{ color: active ? '#6E52FA' : 'currentColor' }} />
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* TAB 1: PROFILE */}
+        {tab === 'profile' && (
+          <div style={{ maxWidth: 760 }}>
+            <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>Profile</h1>
+            <p style={{ fontSize: 13.5, color: '#94A3B8', margin: '0 0 24px' }}>
+              Manage your verified identity, contact channels, and account status.
+            </p>
+
+            {/* Profile Photo Row */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 24 }}>
+              <div style={{
+                width: 56, height: 56, borderRadius: 14, background: '#6E52FA', color: '#fff',
+                display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 20, flexShrink: 0,
+              }}>{initials}</div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span>{name}</span>
+                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: 'rgba(8,153,129,0.14)', color: '#10b981', fontWeight: 700 }}>
+                    <FiShield size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />Verified
+                  </span>
                 </div>
+                <div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>UID: {user.uid || 'fiona-session'} · {user.provider || 'Email + Mobile OTP'}</div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span className={'acct-pill ' + (user.emailVerified ? 'ok' : 'warn')}>
-                  <FiCheckCircle size={12} /> {user.emailVerified ? 'Verified' : 'Pending'}
-                </span>
-                <button
-                  type="button"
-                  className="to-btn-outline sm"
-                  onClick={() => openContactVerify('email')}
-                >
-                  {otpChannel === 'email' ? 'Close' : user.emailVerified ? 'Change' : 'Verify Free'}
+            </div>
+
+            {/* Clean Dark SaaS Fields */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 18 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94A3B8', marginBottom: 6 }}>Full Name</label>
+                <input
+                  readOnly
+                  value={name}
+                  style={{
+                    width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10,
+                    background: '#12151E', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC', fontSize: 13.5,
+                  }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94A3B8', marginBottom: 6 }}>Active Plan</label>
+                <input
+                  readOnly
+                  value={planInfo.isTrialActive ? `14-Day Pro Trial (${planInfo.trialDaysLeft}d left)` : planInfo.displayPlan.name}
+                  style={{
+                    width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10,
+                    background: '#12151E', border: '1px solid rgba(255,255,255,0.1)', color: '#A78BFA', fontWeight: 600, fontSize: 13.5,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Email & Phone Rows */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 20 }}>
+              <div style={{ background: '#12151E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '14px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <FiMail size={15} style={{ color: '#94A3B8' }} />
+                  <div>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Email Address</div>
+                    <div style={{ fontSize: 13.5, fontWeight: 600 }}>{user.email || 'Not linked'}</div>
+                  </div>
+                </div>
+                <button type="button" className="btn ghost sm" onClick={() => { setOtpChannel(otpChannel === 'email' ? '' : 'email'); setOtpTarget(user.email || ''); setOtpErr(''); }}>
+                  {otpChannel === 'email' ? 'Cancel' : 'Change Email'}
                 </button>
               </div>
-            </div>
 
-            <div className="acct-verify-row">
-              <div className="acct-verify-lbl">
-                <FiPhone size={14} />
-                <div>
-                  <span className="acct-lbl-sm">Verified Mobile Number</span>
-                  <strong className="acct-val-sm mono">{user.phone || 'Not linked'}</strong>
+              <div style={{ background: '#12151E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '14px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <FiPhone size={15} style={{ color: '#94A3B8' }} />
+                  <div>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Mobile Number</div>
+                    <div style={{ fontSize: 13.5, fontWeight: 600 }}>{user.phone ? `+91 ${user.phone}` : 'Not linked'}</div>
+                  </div>
                 </div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span className={'acct-pill ' + (user.phoneVerified ? 'ok' : 'warn')}>
-                  <FiCheckCircle size={12} /> {user.phoneVerified ? 'Verified' : 'Pending'}
-                </span>
-                <button
-                  type="button"
-                  className="to-btn-outline sm"
-                  onClick={() => openContactVerify('phone')}
-                >
-                  {otpChannel === 'phone' ? 'Close' : user.phoneVerified ? 'Change' : 'Verify Free'}
+                <button type="button" className="btn ghost sm" onClick={() => { setOtpChannel(otpChannel === 'phone' ? '' : 'phone'); setOtpTarget(user.phone || ''); setOtpErr(''); }}>
+                  {otpChannel === 'phone' ? 'Cancel' : 'Change Phone'}
                 </button>
               </div>
             </div>
 
             {otpChannel && (
-              <div className="acct-otp-inline">
-                <div className="acct-otp-inline-hd">
-                  <strong>
-                    {otpChannel === 'email' ? 'Email OTP Verification' : 'Mobile SMS Verification'}
-                  </strong>
-                  <span className="free-otp-cost-pill">
-                    {otpChannel === 'email' ? 'FREE · ₹0' : phoneEmailClientId ? 'Phone.Email Free' : 'Firebase SMS'}
-                  </span>
-                </div>
-                {otpErr && <div className="acct-otp-err">{otpErr}</div>}
-
-                {otpChannel === 'phone' && phoneEmailClientId ? (
-                  <PhoneEmailButton
-                    clientId={phoneEmailClientId}
-                    onVerified={async ({ phone: verifiedPhone, phoneToken }) => {
-                      setOtpBusy(true);
-                      setOtpErr('');
-                      const res = await completePhoneEmailAccountUpdate(verifiedPhone, phoneToken);
-                      setOtpBusy(false);
-                      if (res.ok) {
-                        notify('Mobile number verified successfully!', 'ok');
-                        setOtpChannel('');
-                        setOtpSentMeta(null);
-                      } else {
-                        setOtpErr(res.msg || 'Could not update mobile number.');
-                      }
-                    }}
-                    onError={(m) => setOtpErr(m)}
+              <div style={{ background: '#12151E', border: '1px solid rgba(110,82,250,0.35)', borderRadius: 12, padding: 16 }}>
+                <form onSubmit={handleSendOtp} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                  <input
+                    className="inp"
+                    style={{ flex: 1, minWidth: 180 }}
+                    placeholder={otpChannel === 'email' ? 'new@email.com' : '10-digit mobile'}
+                    value={otpTarget}
+                    onChange={(e) => setOtpTarget(e.target.value)}
                   />
-                ) : !otpSentMeta ? (
-                  <form className="acct-otp-inline-form" onSubmit={handleSendAccountOtp}>
-                    <input
-                      type={otpChannel === 'email' ? 'email' : 'tel'}
-                      required
-                      maxLength={otpChannel === 'phone' ? 10 : 120}
-                      placeholder={otpChannel === 'email' ? 'Enter email address' : '10-digit mobile number'}
-                      value={otpTarget}
-                      onChange={(e) => setOtpTarget(otpChannel === 'phone' ? e.target.value.replace(/\D/g, '') : e.target.value)}
-                    />
-                    <button type="submit" className="to-btn-primary sm" disabled={otpBusy}>
-                      {otpBusy ? 'Sending...' : otpChannel === 'email' ? 'Send OTP' : 'Send SMS OTP'}
-                    </button>
-                  </form>
-                ) : (
-                  <form className="acct-otp-verify-wrap" onSubmit={handleConfirmAccountOtp}>
-                    {otpChannel === 'email' && otpSentMeta.code && (
-                      <FreeOtpCard
-                        channel="email"
-                        target={otpSentMeta.target}
-                        code={otpSentMeta.code}
-                        previewUrl={otpSentMeta.previewUrl}
-                        onAutoFill={(c) => { setOtpCodeInput(c); setOtpErr(''); }}
-                      />
-                    )}
-                    <div className="acct-otp-inline-form">
-                      <input
-                        type="text"
-                        required
-                        maxLength={6}
-                        className="mono"
-                        placeholder="Enter 6-digit OTP"
-                        value={otpCodeInput}
-                        onChange={(e) => setOtpCodeInput(e.target.value.replace(/\D/g, ''))}
-                      />
-                      <button type="submit" className="to-btn-primary sm" disabled={otpBusy || otpCodeInput.length !== 6}>
-                        {otpBusy ? 'Verifying...' : 'Verify & Save'}
-                      </button>
-                    </div>
-                  </form>
-                )}
+                  <button type="submit" className="btn pri sm" disabled={otpBusy}>Send OTP</button>
+                </form>
+                <form onSubmit={handleVerifyOtp} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    className="inp"
+                    style={{ flex: 1, minWidth: 140 }}
+                    placeholder="Enter 6-digit OTP"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value)}
+                  />
+                  <button type="submit" className="btn pri sm" disabled={otpBusy}>Verify &amp; Save</button>
+                </form>
+                {otpErr && <div style={{ color: '#f87171', fontSize: 12, marginTop: 8 }}>{otpErr}</div>}
               </div>
             )}
           </div>
+        )}
 
-          {/* Market Connectivity & Angel One SmartAPI Gateway */}
-          <div className="acct-status-strip">
-            <div className="acct-status-item">
-              <FiActivity size={13} />
-              <span>Feed:</span>
-              <b className={feed.status === 'ok' ? 'up' : 'mut'}>
-                {angelFeed.wsState === 'connected' ? 'ZERO-DELAY WS' : feed.status === 'ok' ? 'LIVE QUOTES' : feed.status.toUpperCase()}
-              </b>
+        {/* TAB 2: VIRTUAL FUNDS */}
+        {tab === 'funds' && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginBottom: 22 }}>
+              <div>
+                <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>Virtual Funds &amp; Margin</h1>
+                <p style={{ fontSize: 13.5, color: '#94A3B8', margin: 0 }}>Real-time paper balance, margin utilization, and instant capital top-up.</p>
+              </div>
+              <button type="button" className="btn pri" onClick={openTopupCheckout}>
+                + Increase Capital (+₹5,00,000 · ₹{TOPUP_COST_INR})
+              </button>
             </div>
-            <div className="acct-status-item">
-              <FiServer size={13} />
-              <span>Gateway:</span>
-              <b className={angelFeed.status === 'active' ? 'up' : 'mut'}>
-                {angelFeed.status === 'active'
-                  ? `Angel SmartAPI (${angelFeed.clientCode || 'Connected'})`
-                  : 'Not Configured'}
-              </b>
-            </div>
-            <button
-              type="button"
-              className="to-btn-outline sm"
-              onClick={() => setAngelOpen(!angelOpen)}
-            >
-              <FiKey size={12} /> {angelOpen ? 'Hide SmartAPI' : 'SmartAPI Config'}
-            </button>
-          </div>
 
-          {angelOpen && (
-            <form
-              className="acct-angel-box"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setAngelSaving(true);
-                setAngelMsg('');
-                try {
-                  const res = await saveAngelConfig(angelForm);
-                  setAngelMsg(`Connected (${res.clientCode}) · WebSocket: ${res.wsState}`);
-                  setAngelForm((p) => ({ ...p, apiKey: '', mpin: '', totpKey: '' }));
-                  notify('Angel One SmartAPI saved and live connected!', 'ok');
-                } catch (err) {
-                  setAngelMsg(err.message || 'Authentication failed');
-                  notify(err.message || 'SmartAPI error', 'bad');
-                } finally {
-                  setAngelSaving(false);
-                }
-              }}
-            >
-              <div className="acct-angel-head">
-                <strong>Angel One SmartAPI Credentials (Stored on Server)</strong>
-                <span className="mut sm">API Key: {angelFeed.apiKeyMasked || 'Not set'} · MCX + NSE + BSE</span>
-              </div>
-              <div className="acct-angel-grid">
-                <input
-                  type="text"
-                  placeholder="API Key (leave blank to keep stored)"
-                  value={angelForm.apiKey}
-                  onChange={(e) => setAngelForm({ ...angelForm, apiKey: e.target.value })}
-                />
-                <input
-                  type="text"
-                  placeholder="Client Code (e.g. AACG150673)"
-                  value={angelForm.clientCode}
-                  onChange={(e) => setAngelForm({ ...angelForm, clientCode: e.target.value })}
-                />
-                <input
-                  type="password"
-                  placeholder="MPIN"
-                  value={angelForm.mpin}
-                  onChange={(e) => setAngelForm({ ...angelForm, mpin: e.target.value })}
-                />
-                <input
-                  type="password"
-                  placeholder="TOTP Secret Key"
-                  value={angelForm.totpKey}
-                  onChange={(e) => setAngelForm({ ...angelForm, totpKey: e.target.value })}
-                />
-              </div>
-              <div className="acct-angel-foot">
-                <button type="submit" className="to-btn-primary sm" disabled={angelSaving}>
-                  {angelSaving ? 'Connecting...' : 'Store & Connect SmartAPI'}
-                </button>
-                {angelMsg && <span className="sm mut">{angelMsg}</span>}
-              </div>
-              {Object.keys(angelFeed.mcxContracts || {}).length > 0 && (
-                <div className="acct-mcx-chips">
-                  {Object.entries(angelFeed.mcxContracts).slice(0, 5).map(([sym, c]) => (
-                    <span key={sym} className="acct-mcx-chip mono">
-                      {sym}: {c.tsym} ({M[sym]?.ltp ? `₹${M[sym].ltp}` : 'Synced'})
-                    </span>
-                  ))}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
+              {[
+                ['Net Account Equity', inr(eq), '#6E52FA'],
+                ['Available Margin', inr(avail), '#10b981'],
+                ['Blocked Margin', inr(blk), '#F8FAFC'],
+                ["Day's P&L", sg(day), day >= 0 ? '#10b981' : '#f87171'],
+                ['Unrealized P&L', sg(unr), unr >= 0 ? '#10b981' : '#f87171'],
+                ['Realized P&L', sg(S.realized || 0), (S.realized || 0) >= 0 ? '#10b981' : '#f87171'],
+                ['Equity Holdings', inr(holdingsVal), '#F8FAFC'],
+                ['Mutual Funds', inr(mfVal), '#F8FAFC'],
+              ].map(([lbl, val, col]) => (
+                <div key={lbl} style={{ background: '#12151E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14, padding: 18 }}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>{lbl}</div>
+                  <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: col }}>{val}</div>
                 </div>
-              )}
-            </form>
-          )}
-        </section>
-
-        {/* 2. Virtual Capital & Margin Card */}
-        <section className="acct-card acct-funds-card">
-          <div className="acct-card-hd">
-            <div className="acct-card-title">
-              <FiDollarSign size={15} />
-              <span>Virtual Funds &amp; Margin Summary</span>
-            </div>
-            <button
-              type="button"
-              className="btn pri sm"
-              onClick={() => {
-                setPayErr('');
-                setPayBusy(false);
-                setPayModal({
-                  kind: 'topup',
-                  title: 'Virtual Capital Top-Up (+₹5,00,000)',
-                  amountInr: TOPUP_COST_INR,
-                });
-              }}
-            >
-              + Increase Capital (+₹5,00,000 · ₹{TOPUP_COST_INR})
-            </button>
-          </div>
-
-          <div className="acct-kpi-grid">
-            <div className="acct-kpi">
-              <span>Net Account Equity</span>
-              <strong className="mono">{inr(eq)}</strong>
-            </div>
-            <div className="acct-kpi">
-              <span>Available Margin</span>
-              <strong className="mono up">{inr(avail)}</strong>
-            </div>
-            <div className="acct-kpi">
-              <span>Blocked Margin</span>
-              <strong className="mono">{inr(blk)}</strong>
-            </div>
-            <div className="acct-kpi">
-              <span>Day&apos;s P&amp;L</span>
-              <strong className={'mono ' + cl(day)}>{sg(day)}</strong>
-            </div>
-            <div className="acct-kpi">
-              <span>Unrealized P&amp;L</span>
-              <strong className={'mono ' + cl(unr)}>{sg(unr)}</strong>
-            </div>
-            <div className="acct-kpi">
-              <span>Realized P&amp;L</span>
-              <strong className={'mono ' + cl(S.realized)}>{sg(S.realized || 0)}</strong>
-            </div>
-            <div className="acct-kpi">
-              <span>Equity Holdings</span>
-              <strong className="mono">{inr(holdingsVal)}</strong>
-            </div>
-            <div className="acct-kpi">
-              <span>Mutual Funds</span>
-              <strong className="mono">{inr(mfVal)}</strong>
+              ))}
             </div>
           </div>
-        </section>
+        )}
 
-        {/* 2b. Plan & Feature Limits Card */}
-        {(() => {
-          const planInfo = getUserPlanInfo(user, S);
-          return (
-            <section className="acct-card">
-              <div className="acct-card-hd">
-                <div className="acct-card-title">
-                  <FiLayers size={15} />
-                  <span>Active Plan &amp; Feature Limits</span>
-                </div>
-                <span className="pill" style={{ background: 'rgba(110, 82, 250, 0.14)', color: '#a78bfa' }}>
-                  {planInfo.isTrialActive
-                    ? `14-Day Free Pro Trial · ${planInfo.trialDaysLeft}d left`
-                    : planInfo.displayPlan.name}
-                </span>
+        {/* TAB 3: PLANS & BILLING (Matching Reference 3-Column Dark Plan Layout) */}
+        {tab === 'plans' && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
+              <div>
+                <h1 style={{ fontSize: 24, fontWeight: 700, margin: '0 0 6px' }}>Choose the Perfect Plan for You</h1>
+                <p style={{ fontSize: 13.5, color: '#94A3B8', margin: 0 }}>
+                  Every account starts with a 14-day Pro trial. Upgrade or switch plans anytime.
+                </p>
               </div>
-
-              <div className="acct-kpi-grid" style={{ marginBottom: 14 }}>
-                <div className="acct-kpi">
-                  <span>Multi-Chart Split</span>
-                  <strong className="mono">{planInfo.limits.maxCharts}x Max</strong>
-                </div>
-                <div className="acct-kpi">
-                  <span>Watchlist Limit</span>
-                  <strong className="mono">{(S.watchlist || []).length} / {Number.isFinite(planInfo.limits.maxWatchlist) ? planInfo.limits.maxWatchlist : 'Unlimited'}</strong>
-                </div>
-                <div className="acct-kpi">
-                  <span>Option Greeks</span>
-                  <strong className={planInfo.limits.optionGreeks ? 'up' : 'mut'}>{planInfo.limits.optionGreeks ? 'Unlocked' : 'Pro Only'}</strong>
-                </div>
-                <div className="acct-kpi">
-                  <span>Strategy Backtester</span>
-                  <strong className={planInfo.limits.backtester ? 'up' : 'mut'}>{planInfo.limits.backtester ? 'Unlocked' : 'Pro Only'}</strong>
-                </div>
-              </div>
-
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                {Object.values(PLANS).map((pl) => (
+              <div style={{ display: 'inline-flex', background: '#12151E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: 4 }}>
+                {[['monthly', 'Monthly'], ['annual', 'Annually (Save 44%)']].map(([k, lbl]) => (
                   <button
-                    key={pl.id}
+                    key={k}
                     type="button"
-                    className={'btn sm ' + (planInfo.planId === pl.id ? 'pri' : 'ghost')}
-                    onClick={() => {
-                      if (pl.id === planInfo.planId) return;
-                      if (pl.id === 'free') {
-                        mutate((st) => { st.planId = 'free'; });
-                        notify('Switched active plan to Starter Free', 'ok');
-                        return;
-                      }
-                      setPayErr('');
-                      setPayBusy(false);
-                      setPayModal({
-                        kind: 'plan',
-                        planId: pl.id,
-                        title: `${pl.name} Plan Activation`,
-                        amountInr: pl.id === 'pro' ? 299 : 499,
-                      });
+                    onClick={() => setBilling(k)}
+                    style={{
+                      padding: '7px 14px', borderRadius: 8, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                      background: billing === k ? '#6E52FA' : 'transparent',
+                      color: billing === k ? '#fff' : '#94A3B8', fontSize: 12.5, fontWeight: 600,
                     }}
                   >
-                    {pl.name} ({pl.priceLabel})
-                  </button>
-                ))}
-              </div>
-            </section>
-          );
-        })()}
-
-        {/* 3. Trading Preferences Card */}
-        <section className="acct-card">
-          <div className="acct-card-hd">
-            <div className="acct-card-title">
-              <FiSliders size={15} />
-              <span>Workstation &amp; Order Preferences</span>
-            </div>
-          </div>
-
-          <div className="acct-prefs-grid">
-            <div className="acct-pref-item">
-              <label>Workstation Theme</label>
-              <div className="to-seg">
-                {[
-                  ['dark', 'Dark', FiMoon],
-                  ['light', 'Light', FiSun],
-                ].map(([th, lbl, Icon]) => (
-                  <button
-                    key={th}
-                    className={(S.theme || 'dark') === th ? 'active' : ''}
-                    onClick={() => {
-                      mutate((st) => { st.theme = th; });
-                      applyTheme(th);
-                      notify(`Switched to ${lbl} theme`, 'ok');
-                    }}
-                  >
-                    <Icon size={12} style={{ marginRight: 4, verticalAlign: '-1px' }} />
                     {lbl}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="acct-pref-item">
-              <label>Default Product Type</label>
-              <div className="to-seg">
-                {['INTRADAY', 'DELIVERY'].map((p) => (
-                  <button
-                    key={p}
-                    className={prefs.defaultProduct === p ? 'active' : ''}
-                    onClick={() => updatePref('defaultProduct', p)}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18 }}>
+              {[
+                {
+                  pl: PLANS.free,
+                  price: '₹0',
+                  period: '/ forever',
+                  desc: 'Practice NSE & BSE price action with zero fees.',
+                  features: ['₹10,00,000 Virtual Capital', '14-day Pro trial on signup', '1 Chart · 3 Indicators', '25 Watchlist · 5 Alerts', '3 Replays / month'],
+                },
+                {
+                  pl: PLANS.pro,
+                  featured: true,
+                  price: billing === 'annual' ? '₹1,999' : '₹299',
+                  period: billing === 'annual' ? '/ year' : '/ month',
+                  desc: 'Full F&O Greeks, 4-chart split & strategy backtester.',
+                  features: ['₹25,00,000 Virtual Capital', '4-Chart Split · 123+ Studies', 'Option Chain + Live Greeks', 'Unlimited 5Y Bar Replay', 'Strategy Backtester & CSV'],
+                },
+                {
+                  pl: PLANS.quant,
+                  price: billing === 'annual' ? '₹3,499' : '₹499',
+                  period: billing === 'annual' ? '/ year' : '/ month',
+                  desc: 'Institutional 8-chart matrix, custom formulas & API.',
+                  features: ['₹50,00,000 Virtual Capital', '8-Chart Matrix Terminal', 'Python SDK & Webhooks', 'Custom Formula Studio', 'Host Battles (50 Traders)'],
+                },
+              ].map(({ pl, featured, price, period, desc, features }) => {
+                const isCurrent = planInfo.planId === pl.id;
+                return (
+                  <div
+                    key={pl.id}
+                    style={{
+                      background: featured ? 'linear-gradient(180deg, rgba(110,82,250,0.16) 0%, #12151E 55%)' : '#12151E',
+                      border: isCurrent || featured ? '1px solid #6E52FA' : '1px solid rgba(255,255,255,0.08)',
+                      borderRadius: 16, padding: 24, display: 'flex', flexDirection: 'column', gap: 16,
+                    }}
                   >
-                    {p}
-                  </button>
-                ))}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: 16, fontWeight: 700 }}>{pl.name}</span>
+                      {featured && <span style={{ fontSize: 10.5, fontWeight: 700, padding: '3px 9px', borderRadius: 9999, background: '#6E52FA', color: '#fff' }}>POPULAR</span>}
+                    </div>
+                    <p style={{ fontSize: 13, color: '#94A3B8', margin: 0, minHeight: 36 }}>{desc}</p>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                      <span className="mono" style={{ fontSize: 32, fontWeight: 800 }}>{price}</span>
+                      <span style={{ fontSize: 13, color: '#94A3B8' }}>{period}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={'btn ' + (featured || isCurrent ? 'pri' : 'ghost')}
+                      style={{ width: '100%', justifyContent: 'center' }}
+                      disabled={isCurrent}
+                      onClick={() => openPlanCheckout(pl)}
+                    >
+                      {isCurrent ? 'Current Plan' : `Select ${pl.name}`}
+                    </button>
+                    <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 9 }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Plan Limits</div>
+                      {features.map((f) => (
+                        <div key={f} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#E2E8F0' }}>
+                          <FiCheckCircle size={13} style={{ color: '#6E52FA', flexShrink: 0 }} />
+                          <span>{f}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: PREFERENCES */}
+        {tab === 'prefs' && (
+          <div style={{ maxWidth: 680 }}>
+            <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>Preferences</h1>
+            <p style={{ fontSize: 13.5, color: '#94A3B8', margin: '0 0 22px' }}>Customize your workstation appearance and export backups.</p>
+            <div style={{ background: '#12151E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14, padding: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>Workstation Theme</div>
+                  <div style={{ fontSize: 12, color: '#94A3B8' }}>Switch between Obsidian Dark and Crisp Light</div>
+                </div>
+                <div className="to-seg">
+                  {[['dark', 'Dark', FiMoon], ['light', 'Light', FiSun]].map(([th, lbl, Icon]) => (
+                    <button
+                      key={th}
+                      type="button"
+                      className={(S.theme || 'dark') === th ? 'active' : ''}
+                      onClick={() => {
+                        mutate((st) => { st.theme = th; });
+                        applyTheme(th);
+                        notify(`Theme set to ${lbl}`, 'ok');
+                      }}
+                    >
+                      <Icon size={13} /> {lbl}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-
-            <div className="acct-pref-item">
-              <label>Default Order Type</label>
-              <div className="to-seg">
-                {['MARKET', 'LIMIT'].map((o) => (
-                  <button
-                    key={o}
-                    className={prefs.defaultOrderType === o ? 'active' : ''}
-                    onClick={() => updatePref('defaultOrderType', o)}
-                  >
-                    {o}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="acct-pref-item">
-              <label htmlFor="acct-def-qty">Default Order Quantity</label>
-              <input
-                id="acct-def-qty"
-                type="number"
-                className="mono"
-                min="1"
-                value={prefs.defaultQty || 1}
-                onChange={(e) => updatePref('defaultQty', Math.max(1, parseInt(e.target.value, 10) || 1))}
-              />
-            </div>
-
-            <div className="acct-pref-item">
-              <label>Chart Timeframe Default</label>
-              <div className="to-seg">
-                {['1m', '2m', '3m', '5m', '15m', '1h', '1D'].map((tf) => (
-                  <button
-                    key={tf}
-                    className={prefs.chartDefaultPeriod === tf ? 'active' : ''}
-                    onClick={() => updatePref('chartDefaultPeriod', tf)}
-                  >
-                    {tf}
-                  </button>
-                ))}
+              <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>Backup Portfolio Data</div>
+                  <div style={{ fontSize: 12, color: '#94A3B8' }}>Download complete JSON state or trade history CSV</div>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="btn ghost sm" onClick={() => { exportData(); notify('JSON backup downloaded', 'ok'); }}>Export JSON</button>
+                  <button type="button" className="btn ghost sm" onClick={() => { exportTradesCSV(); notify('CSV exported', 'ok'); }}>Export CSV</button>
+                </div>
               </div>
             </div>
           </div>
+        )}
 
-          <div className="acct-toggles">
-            <label className="acct-toggle-row">
-              <span>
-                <strong>Instant 1-Click Orders</strong>
-                <small>Execute market orders directly from chart Buy/Sell pill without confirmation dialog</small>
-              </span>
-              <input
-                type="checkbox"
-                checked={!prefs.confirmOrders}
-                onChange={(e) => updatePref('confirmOrders', !e.target.checked)}
-              />
-            </label>
-
-            <label className="acct-toggle-row">
-              <span>
-                <strong>Keyboard Hotkeys (Shift+B / Shift+S / Ctrl+K)</strong>
-                <small>Enable rapid execution and global search hotkeys across terminals</small>
-              </span>
-              <input
-                type="checkbox"
-                checked={prefs.enableHotkeys !== false}
-                onChange={(e) => updatePref('enableHotkeys', e.target.checked)}
-              />
-            </label>
-          </div>
-        </section>
-
-        {/* 4. Ledger & Quick Navigation Card */}
-        <section className="acct-card">
-          <div className="acct-card-hd">
-            <div className="acct-card-title">
-              <FiLayers size={15} />
-              <span>Recent Virtual Funds Ledger</span>
-            </div>
-            <button className="to-btn-outline sm" onClick={() => go('/portfolio')}>
-              View Full Portfolio
-            </button>
-          </div>
-
-          <div className="acct-ledger-wrap">
-            <table className="acct-table">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Type</th>
-                  <th>Note</th>
-                  <th className="r">Amount</th>
-                  <th className="r">Balance</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(S.ledger || []).slice(0, 7).map((row, idx) => (
-                  <tr key={idx}>
-                    <td className="mut mono">{dt(row.ts)}</td>
-                    <td>
-                      <span className="acct-ledger-tag">{row.type}</span>
-                    </td>
-                    <td>{row.note}</td>
-                    <td className={'r mono ' + (row.amt >= 0 ? 'up' : 'dn')}>{sg(row.amt)}</td>
-                    <td className="r mono">{inr(row.bal)}</td>
+        {/* TAB 5: ACTIVITY LEDGER */}
+        {tab === 'ledger' && (
+          <div>
+            <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>Activity Ledger</h1>
+            <p style={{ fontSize: 13.5, color: '#94A3B8', margin: '0 0 20px' }}>Recent virtual capital top-ups, plan activations, and settlements.</p>
+            <div style={{ background: '#12151E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 14, overflowX: 'auto' }}>
+              <table className="tbl" style={{ width: '100%' }}>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Type</th>
+                    <th>Note</th>
+                    <th className="r">Amount</th>
+                    <th className="r">Balance</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(S.ledger || []).slice(0, 12).map((row, idx) => (
+                    <tr key={idx}>
+                      <td className="mut mono">{dt(row.ts)}</td>
+                      <td><span className="acct-ledger-tag">{row.type}</span></td>
+                      <td>{row.note}</td>
+                      <td className={'r mono ' + (row.amt >= 0 ? 'up' : 'dn')}>{sg(row.amt)}</td>
+                      <td className="r mono">{inr(row.bal)}</td>
+                    </tr>
+                  ))}
+                  {!(S.ledger || []).length && (
+                    <tr><td colSpan={5} style={{ textAlign: 'center', padding: 24, color: '#64748B' }}>No ledger activity yet.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </section>
+        )}
       </div>
 
       {/* Secure Payment Checkout Modal */}
       {payModal && (
         <div
           style={{
-            position: 'fixed', inset: 0, background: 'rgba(10, 14, 23, 0.72)',
-            backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center',
+            position: 'fixed', inset: 0, background: 'rgba(6, 8, 13, 0.78)',
+            backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center',
             justifyContent: 'center', zIndex: 1200, padding: 16,
           }}
           onClick={() => { if (!payBusy) setPayModal(null); }}
         >
           <div
-            className="acct-card"
-            style={{ width: '100%', maxWidth: 420, padding: 22, margin: 0 }}
+            style={{ width: '100%', maxWidth: 420, background: '#12151E', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 16, padding: 22 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="acct-card-hd" style={{ marginBottom: 14 }}>
-              <div className="acct-card-title">
-                <FiShield size={15} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
+                <FiShield size={15} style={{ color: '#6E52FA' }} />
                 <span>Fiona Secure Checkout</span>
               </div>
-              <button
-                type="button"
-                className="btn ghost sm"
-                disabled={payBusy}
-                onClick={() => setPayModal(null)}
-              >
-                Close
-              </button>
+              <button type="button" className="btn ghost sm" disabled={payBusy} onClick={() => setPayModal(null)}>Close</button>
             </div>
 
             <div style={{
-              background: 'rgba(110, 82, 250, 0.1)', border: '1px solid rgba(110, 82, 250, 0.25)',
-              borderRadius: 10, padding: '12px 14px', marginBottom: 14,
+              background: 'rgba(110,82,250,0.12)', border: '1px solid rgba(110,82,250,0.28)',
+              borderRadius: 12, padding: '12px 14px', marginBottom: 14,
               display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
             }}>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>{payModal.title}</div>
-                <div className="mut sm">Instant activation after payment</div>
+                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{payModal.title}</div>
+                <div style={{ fontSize: 11.5, color: '#94A3B8' }}>Instant activation after payment</div>
               </div>
-              <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: '#6E52FA' }}>
-                ₹{payModal.amountInr}
-              </div>
+              <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: '#A78BFA' }}>₹{payModal.amountInr}</div>
             </div>
 
             <div className="to-seg" style={{ marginBottom: 12, width: '100%' }}>
-              {[
-                ['upi', 'UPI'],
-                ['card', 'Card'],
-                ['nb', 'NetBanking'],
-              ].map(([m, lbl]) => (
+              {[['upi', 'UPI'], ['card', 'Card'], ['nb', 'NetBanking']].map(([m, lbl]) => (
                 <button
                   key={m}
                   type="button"
@@ -806,7 +628,7 @@ export default function Account() {
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ display: 'block', fontSize: 12, marginBottom: 6, opacity: 0.8 }}>
+              <label style={{ display: 'block', fontSize: 12, marginBottom: 6, color: '#94A3B8' }}>
                 {payMethod === 'upi' ? 'Enter UPI ID (GPay / PhonePe / Paytm)' : payMethod === 'card' ? 'Debit / Credit Card Number' : 'Select Bank'}
               </label>
               <input
@@ -817,7 +639,7 @@ export default function Account() {
                 disabled={payBusy}
                 onChange={(e) => { setPayInput(e.target.value); setPayErr(''); }}
               />
-              {payErr && <div style={{ color: '#ef4444', fontSize: 12, marginTop: 6 }}>{payErr}</div>}
+              {payErr && <div style={{ color: '#f87171', fontSize: 12, marginTop: 6 }}>{payErr}</div>}
             </div>
 
             <button
@@ -825,54 +647,7 @@ export default function Account() {
               className="btn pri"
               style={{ width: '100%', justifyContent: 'center' }}
               disabled={payBusy}
-              onClick={() => {
-                const v = payInput.trim();
-                if (payMethod === 'upi' && !v.includes('@')) {
-                  setPayErr('Enter a valid UPI ID (e.g. name@okaxis)');
-                  return;
-                }
-                if (payMethod === 'card' && v.replace(/\s+/g, '').length < 12) {
-                  setPayErr('Enter a valid 16-digit card number');
-                  return;
-                }
-                if (!v) {
-                  setPayErr('Please enter payment details');
-                  return;
-                }
-                setPayBusy(true);
-                setTimeout(() => {
-                  const txnId = 'PAY_' + Date.now().toString(36).toUpperCase();
-                  if (payModal.kind === 'topup') {
-                    mutate((st) => {
-                      st.cash = (st.cash || 0) + TOPUP_AMOUNT;
-                      st.ledger = st.ledger || [];
-                      st.ledger.unshift({
-                        ts: Date.now(),
-                        type: 'TOPUP',
-                        note: `Virtual Top-Up (+${inr(TOPUP_AMOUNT)}) · Paid ₹${payModal.amountInr} (${txnId})`,
-                        amt: TOPUP_AMOUNT,
-                        bal: st.cash,
-                      });
-                    });
-                    notify(`Payment ₹${payModal.amountInr} verified (${txnId}). Added +${inr(TOPUP_AMOUNT)} virtual capital!`, 'ok');
-                  } else {
-                    mutate((st) => {
-                      st.planId = payModal.planId;
-                      st.ledger = st.ledger || [];
-                      st.ledger.unshift({
-                        ts: Date.now(),
-                        type: 'PLAN',
-                        note: `${payModal.title} · Paid ₹${payModal.amountInr} (${txnId})`,
-                        amt: 0,
-                        bal: st.cash || 0,
-                      });
-                    });
-                    notify(`Payment ₹${payModal.amountInr} verified (${txnId}). Plan upgraded!`, 'ok');
-                  }
-                  setPayBusy(false);
-                  setPayModal(null);
-                }, 850);
-              }}
+              onClick={handleConfirmPayment}
             >
               {payBusy ? `Verifying ₹${payModal.amountInr} payment...` : `Pay ₹${payModal.amountInr}.00 Securely`}
             </button>
