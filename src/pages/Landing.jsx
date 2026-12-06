@@ -1378,9 +1378,7 @@ export default function Landing() {
                 <span className="lp-topup-amt">+₹5,00,000</span>
                 <span className="lp-topup-cost">for just <strong>₹50</strong></span>
               </div>
-              <Link to="/signup" className="lp-btn-primary">
-                Increase Capital <FiArrowRight size={14} />
-              </Link>
+              <span className="lp-topup-hint">Available inside your Profile after sign-in</span>
             </div>
           </div>
 

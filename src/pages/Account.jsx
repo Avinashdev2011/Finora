@@ -23,6 +23,7 @@ import {
 import { getVerifyHealth } from '../lib/verify.js';
 import { go } from '../lib/router.jsx';
 import { inr, sg, cl, dt } from '../lib/util.js';
+import { PLANS, TOPUP_AMOUNT, TOPUP_COST_INR, getUserPlanInfo } from '../lib/plans.js';
 
 export default function Account() {
   useLive();
@@ -454,6 +455,27 @@ export default function Account() {
               <FiDollarSign size={15} />
               <span>Virtual Funds &amp; Margin Summary</span>
             </div>
+            <button
+              type="button"
+              className="btn pri sm"
+              onClick={() => {
+                mutate((st) => {
+                  st.cash = (st.cash || 0) + TOPUP_AMOUNT;
+                  st.ledger = st.ledger || [];
+                  st.ledger.unshift({
+                    id: 'topup_' + Date.now(),
+                    ts: Date.now(),
+                    type: 'TOPUP',
+                    note: `Virtual Capital Top-Up (+${inr(TOPUP_AMOUNT)} for ₹${TOPUP_COST_INR})`,
+                    amount: TOPUP_AMOUNT,
+                    balance: st.cash,
+                  });
+                });
+                notify(`Added +${inr(TOPUP_AMOUNT)} virtual capital (₹${TOPUP_COST_INR} pack)!`, 'ok');
+              }}
+            >
+              + Increase Capital (+₹5,00,000 · ₹{TOPUP_COST_INR})
+            </button>
           </div>
 
           <div className="acct-kpi-grid">
@@ -491,6 +513,61 @@ export default function Account() {
             </div>
           </div>
         </section>
+
+        {/* 2b. Plan & Feature Limits Card */}
+        {(() => {
+          const planInfo = getUserPlanInfo(user, S);
+          return (
+            <section className="acct-card">
+              <div className="acct-card-hd">
+                <div className="acct-card-title">
+                  <FiLayers size={15} />
+                  <span>Active Plan &amp; Feature Limits</span>
+                </div>
+                <span className="pill" style={{ background: 'rgba(110, 82, 250, 0.14)', color: '#a78bfa' }}>
+                  {planInfo.isTrialActive
+                    ? `14-Day Free Pro Trial · ${planInfo.trialDaysLeft}d left`
+                    : planInfo.displayPlan.name}
+                </span>
+              </div>
+
+              <div className="acct-kpi-grid" style={{ marginBottom: 14 }}>
+                <div className="acct-kpi">
+                  <span>Multi-Chart Split</span>
+                  <strong className="mono">{planInfo.limits.maxCharts}x Max</strong>
+                </div>
+                <div className="acct-kpi">
+                  <span>Watchlist Limit</span>
+                  <strong className="mono">{(S.watchlist || []).length} / {Number.isFinite(planInfo.limits.maxWatchlist) ? planInfo.limits.maxWatchlist : 'Unlimited'}</strong>
+                </div>
+                <div className="acct-kpi">
+                  <span>Option Greeks</span>
+                  <strong className={planInfo.limits.optionGreeks ? 'up' : 'mut'}>{planInfo.limits.optionGreeks ? 'Unlocked' : 'Pro Only'}</strong>
+                </div>
+                <div className="acct-kpi">
+                  <span>Strategy Backtester</span>
+                  <strong className={planInfo.limits.backtester ? 'up' : 'mut'}>{planInfo.limits.backtester ? 'Unlocked' : 'Pro Only'}</strong>
+                </div>
+              </div>
+
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                {Object.values(PLANS).map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    className={'btn sm ' + (planInfo.planId === pl.id ? 'pri' : 'ghost')}
+                    onClick={() => {
+                      mutate((st) => { st.planId = pl.id; });
+                      notify(`Switched active plan to ${pl.name}`, 'ok');
+                    }}
+                  >
+                    {pl.name} ({pl.priceLabel})
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* 3. Trading Preferences Card */}
         <section className="acct-card">

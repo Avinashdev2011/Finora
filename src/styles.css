@@ -19071,3 +19071,9 @@ textarea:focus {
   color: #0F172A;
   font-weight: 800;
 }
+
+.lp-topup-hint {
+  font-size: 12px;
+  color: #64748B;
+  font-weight: 600;
+}

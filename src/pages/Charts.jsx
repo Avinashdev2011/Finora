@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { getUserPlanInfo } from '../lib/plans.js';
 import {
   FiActivity, FiLayers, FiGrid, FiMaximize2, FiMinimize2, FiZap,
   FiBookmark, FiBriefcase, FiList, FiBarChart2, FiMoreHorizontal,
@@ -340,9 +341,15 @@ export default function Charts() {
                   sync={sync}
                   onToggleSync={toggleSyncKey}
                   onSelectLayout={(id) => {
+                    const nextCnt = LAYOUT_META[id]?.count || 1;
+                    const { limits } = getUserPlanInfo(null, getS());
+                    if (nextCnt > limits.maxCharts) {
+                      notify(`Your plan allows up to ${limits.maxCharts} chart(s). Upgrade in Profile for ${nextCnt}x splits.`, 'info');
+                      setSplitMenuOpen(false);
+                      return;
+                    }
                     setLayout(id);
                     setSplitMenuOpen(false);
-                    const nextCnt = LAYOUT_META[id]?.count || 1;
                     if (activePane >= nextCnt) setActivePane(0);
                   }}
                 />
