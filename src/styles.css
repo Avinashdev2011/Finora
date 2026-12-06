@@ -18797,6 +18797,7 @@ textarea:focus {
   border: 2px solid #6E52FA;
   box-shadow: 0 24px 52px -12px rgba(110, 82, 250, 0.22);
   transform: translateY(-6px);
+  padding-top: 40px;
 }
 
 .lp-plan-featured:hover {
@@ -18805,7 +18806,7 @@ textarea:focus {
 
 .lp-plan-featured-ribbon {
   position: absolute;
-  top: -12px;
+  top: 0;
   left: 50%;
   transform: translateX(-50%);
   background: #6E52FA;
@@ -18813,10 +18814,10 @@ textarea:focus {
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  padding: 5px 14px;
-  border-radius: 9999px;
+  padding: 5px 16px;
+  border-radius: 0 0 12px 12px;
   white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(110, 82, 250, 0.35);
+  box-shadow: 0 4px 12px rgba(110, 82, 250, 0.28);
 }
 
 .lp-plan-lifetime {
