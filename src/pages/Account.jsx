@@ -192,16 +192,11 @@ export default function Account() {
   };
 
   return (
-    <div className="acct-shell" style={{ minHeight: '100vh', width: '100%', background: '#0B0D12', color: '#F8FAFC', fontFamily: 'var(--font-text, Inter, sans-serif)', display: 'flex', flexDirection: 'column' }}>
-      <div className="acct-layout" style={{ display: 'flex', flex: 1, width: '100%', margin: 0, flexWrap: 'wrap' }}>
+    <div className="acc-shell">
+      <div className="acc-layout">
 
-        {/* Left SaaS Sidebar (Matches Reference Images) */}
-        <aside style={{
-          width: 248, flex: '0 0 248px', background: '#0F1117',
-          borderRight: '1px solid rgba(255,255,255,0.08)', padding: '20px 14px',
-          display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 20,
-          boxSizing: 'border-box',
-        }}>
+        {/* Left SaaS Sidebar */}
+        <aside className="acc-sidebar">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', marginBottom: 18 }}>
               <div style={{
@@ -273,7 +268,7 @@ export default function Account() {
         </aside>
 
         {/* Main Full-Width Content Area */}
-        <main style={{ flex: '1 1 560px', minWidth: 0, padding: '26px clamp(16px, 3vw, 36px) 56px', boxSizing: 'border-box' }}>
+        <main className="acc-main">
 
         {/* TAB 1: PROFILE */}
         {tab === 'profile' && (

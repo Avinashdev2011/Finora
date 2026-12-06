@@ -19200,194 +19200,6 @@ textarea:focus-visible {
   }
 }
 
-/* ── Account Shell Edge-to-Edge Responsive Rules ─────────────── */
-.acct-shell {
-  width: 100%;
-  min-height: 100vh;
-  overflow-x: clip;
-}
-
-@media (max-width: 768px) {
-  .acct-layout > aside {
-    width: 100% !important;
-    flex: 1 1 100% !important;
-    border-right: none !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  }
-}
-.acct-page {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 24px clamp(14px, 3vw, 28px) 56px;
-}
-
-.acct-top-bar {
-  background: #12151E;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  padding: 16px 20px;
-  margin-bottom: 22px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-}
-
-.acct-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  align-items: start;
-}
-
-.acct-profile-card {
-  position: static;
-  min-width: 0;
-}
-
-.acct-card {
-  background: #12151E !important;
-  border-radius: 14px !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  padding: 22px !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  box-sizing: border-box;
-  transition: border-color 0.22s ease, box-shadow 0.22s ease;
-}
-
-.acct-card:hover {
-  border-color: rgba(110, 82, 250, 0.42) !important;
-}
-
-.acct-verify-row {
-  background: #0B0D12 !important;
-  border: 1px solid rgba(255, 255, 255, 0.07) !important;
-}
-
-.acct-kpi {
-  background: #0B0D12 !important;
-  border: 1px solid rgba(255, 255, 255, 0.07) !important;
-}
-
-.acct-table-wrap,
-.table-wrap {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.acct-funds-card .acct-kpi:first-child {
-  grid-column: span 2;
-  background: rgba(110, 82, 250, 0.08);
-  border-color: rgba(110, 82, 250, 0.28);
-}
-
-.acct-funds-card .acct-kpi:first-child strong {
-  font-size: 24px !important;
-  color: #6E52FA;
-}
-
-@media (max-width: 960px) {
-  .acct-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .acct-funds-card .acct-kpi:first-child {
-    grid-column: span 1;
-  }
-}
-
-.acct-top-bar {
-  background: var(--s1);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 16px 20px;
-  margin-bottom: 20px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
-}
-
-.acct-card {
-  border-radius: 16px !important;
-  border: 1px solid var(--line) !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
-  transition: border-color 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
-}
-
-.acct-card:hover {
-  border-color: rgba(110, 82, 250, 0.38) !important;
-}
-
-.acct-avatar-lg {
-  width: 60px !important;
-  height: 60px !important;
-  border-radius: 16px !important;
-  background: #6E52FA !important;
-  box-shadow: 0 8px 20px rgba(110, 82, 250, 0.32);
-  font-size: 22px !important;
-}
-
-.acct-badge-verified {
-  background: rgba(8, 153, 129, 0.12);
-  color: #089981;
-  border: 1px solid rgba(8, 153, 129, 0.28);
-  border-radius: 9999px;
-  padding: 4px 10px;
-  font-size: 11.5px;
-  font-weight: 700;
-}
-
-.acct-verify-row {
-  border-radius: 12px !important;
-  padding: 12px 14px !important;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
-}
-
-.acct-verify-row:hover {
-  border-color: rgba(110, 82, 250, 0.3);
-}
-
-.acct-kpi {
-  border-radius: 12px !important;
-  padding: 14px !important;
-  border: 1px solid var(--line);
-  transition: transform 0.2s ease, border-color 0.2s ease;
-}
-
-.acct-kpi:hover {
-  transform: translateY(-2px);
-  border-color: rgba(110, 82, 250, 0.35);
-}
-
-.acct-kpi strong {
-  font-size: 17px !important;
-  margin-top: 4px;
-}
-
-.acct-ledger-tag {
-  background: rgba(110, 82, 250, 0.12);
-  color: #6E52FA;
-  border-radius: 6px;
-  padding: 3px 8px;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-@media (max-width: 768px) {
-  .acct-top-bar {
-    padding: 14px;
-  }
-
-  .acct-top-actions {
-    width: 100%;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .acct-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-}
 
 /* ── Virtual Capital Top-Up Info Banner (+₹5,00,000 for ₹50) ─── */
 .lp-topup-banner {
@@ -19462,4 +19274,123 @@ textarea:focus-visible {
   font-size: 12px;
   color: #64748B;
   font-weight: 600;
+}
+
+/* ================================================================
+   ACCOUNT PAGE (.acc-*) — CLEAN DARK OBSIDIAN SAAS ARCHITECTURE
+   ================================================================ */
+.acc-shell {
+  --acc-bg: #0B0D12;
+  --acc-surface: #12151E;
+  --acc-sidebar: #0F1117;
+  --acc-border: rgba(255, 255, 255, 0.08);
+  --acc-accent: #6E52FA;
+  --acc-text: #F8FAFC;
+  --acc-mut: #94A3B8;
+  min-height: 100vh;
+  width: 100%;
+  background: var(--acc-bg);
+  color: var(--acc-text);
+  font-family: var(--font-text, Inter, sans-serif);
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+.acc-layout {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  align-items: stretch;
+}
+
+.acc-sidebar {
+  width: 256px;
+  flex: 0 0 256px;
+  background: var(--acc-sidebar);
+  border-right: 1px solid var(--acc-border);
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  box-sizing: border-box;
+}
+
+.acc-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: clamp(20px, 3vw, 36px) clamp(16px, 3.5vw, 44px) 56px;
+  box-sizing: border-box;
+}
+
+.acc-panel-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.acc-panel-hd h1 {
+  font-size: clamp(20px, 2.2vw, 24px);
+  font-weight: 700;
+  margin: 0 0 4px;
+  color: var(--acc-text);
+}
+
+.acc-panel-hd p {
+  font-size: 13.5px;
+  color: var(--acc-mut);
+  margin: 0;
+}
+
+.acc-card {
+  background: var(--acc-surface);
+  border: 1px solid var(--acc-border);
+  border-radius: 14px;
+  padding: 20px;
+  box-sizing: border-box;
+  min-width: 0;
+  transition: border-color 0.2s ease;
+}
+
+.acc-card:hover {
+  border-color: rgba(110, 82, 250, 0.4);
+}
+
+.acc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.acc-plans-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+@media (max-width: 1024px) {
+  .acc-plans-grid {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .acc-layout {
+    flex-direction: column;
+  }
+
+  .acc-sidebar {
+    width: 100%;
+    flex: 0 0 auto;
+    border-right: none;
+    border-bottom: 1px solid var(--acc-border);
+    padding: 14px;
+  }
+
+  .acc-main {
+    padding: 18px 14px 48px;
+  }
 }
