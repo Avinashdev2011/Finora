@@ -14,7 +14,8 @@ import { Modal } from './ui.jsx';
 import Ticket from './Ticket.jsx';
 
 const ALL_NAV = [
-  ['/dashboard', 'TradeOne Workstation', FiActivity],
+  ['/dashboard', 'Home Dashboard', FiHome],
+  ['/tradeone', 'TradeOne Workstation', FiActivity],
   ['/charts', 'Multi-Chart Terminal', FiBarChart2],
   ['/scalper', 'Pro Scalper', FiZap],
   ['/options', 'Option Chain', FiLayers],
@@ -69,7 +70,7 @@ function Palette() {
       go(r.k);
     } else {
       saveRecent(r.k);
-      go('/dashboard?sym=' + encodeURIComponent(r.k));
+      go('/tradeone?sym=' + encodeURIComponent(r.k));
     }
   };
 
@@ -113,7 +114,7 @@ function Palette() {
                 key={s}
                 className="btn sm"
                 style={{ padding: '4px 10px' }}
-                onClick={() => { setUI({ palette: false }); go('/dashboard?sym=' + encodeURIComponent(s)); }}
+                onClick={() => { setUI({ palette: false }); go('/tradeone?sym=' + encodeURIComponent(s)); }}
               >
                 <b>{s}</b>
               </button>
@@ -252,7 +253,7 @@ export default function Shell({ children, fill }) {
                 <button
                   key={k}
                   className="to-idx-chip"
-                  onClick={() => go('/dashboard?sym=' + k)}
+                  onClick={() => go('/tradeone?sym=' + k)}
                   title={`${k}: Click to load on chart`}
                 >
                   <span className="to-idx-name">{k}</span>
@@ -288,7 +289,7 @@ export default function Shell({ children, fill }) {
                     <button
                       key={k}
                       className="to-pop-row"
-                      onClick={() => { setBenchOpen(false); go('/dashboard?sym=' + k); }}
+                      onClick={() => { setBenchOpen(false); go('/tradeone?sym=' + k); }}
                     >
                       <span className="bold">{k}</span>
                       <span className={'mono ' + (delta >= 0 ? 'up' : 'dn')}>
@@ -321,19 +322,19 @@ export default function Shell({ children, fill }) {
             <Link
               to="/dashboard"
               className={'to-nav-icon ' + (isActive(path, '/dashboard') ? 'active' : '')}
-              title="Home Workstation"
+              title="Home Dashboard"
             >
               <FiHome size={15} />
             </Link>
             <Link
-              to="/dashboard?view=overview"
+              to="/tradeone?view=overview"
               className={'to-nav-link ' + ((typeof location !== 'undefined' && location.hash.includes('view=overview')) ? 'active' : '')}
             >
               Markets
             </Link>
             <Link
-              to="/dashboard"
-              className={'to-nav-link ' + (isActive(path, '/dashboard') && !(typeof location !== 'undefined' && (location.hash.includes('view=overview') || location.hash.includes('dock=positions'))) ? 'active' : '')}
+              to="/tradeone"
+              className={'to-nav-link ' + (isActive(path, '/tradeone') && !(typeof location !== 'undefined' && (location.hash.includes('view=overview') || location.hash.includes('dock=positions'))) ? 'active' : '')}
             >
               TradeOne
             </Link>
@@ -350,7 +351,7 @@ export default function Shell({ children, fill }) {
               Orders
             </Link>
             <Link
-              to="/dashboard?dock=positions"
+              to="/tradeone?dock=positions"
               className={'to-nav-link ' + ((typeof location !== 'undefined' && location.hash.includes('dock=positions')) ? 'active' : '')}
             >
               Positions{posCount > 0 ? ` (${posCount})` : ''}
@@ -472,6 +473,9 @@ export default function Shell({ children, fill }) {
         <div className="to-mob-drawer">
           <div className="to-mob-drawer-grid">
             <Link to="/dashboard" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
+              <FiHome size={15} /> Home Dashboard
+            </Link>
+            <Link to="/tradeone" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
               <FiActivity size={15} /> TradeOne Workstation
             </Link>
             <Link to="/portfolio" className="to-mob-link" onClick={() => setMobMenuOpen(false)}>
@@ -504,13 +508,13 @@ export default function Shell({ children, fill }) {
       {/* Mobile Bottom Tab Bar */}
       <nav className="to-bnav" aria-label="Mobile Navigation">
         <Link to="/dashboard" className={isActive(path, '/dashboard') ? 'on' : ''}>
-          <FiActivity size={16} /><span>Workstation</span>
+          <FiHome size={16} /><span>Home</span>
+        </Link>
+        <Link to="/tradeone" className={isActive(path, '/tradeone') ? 'on' : ''}>
+          <FiActivity size={16} /><span>TradeOne</span>
         </Link>
         <Link to="/options" className={isActive(path, '/options') ? 'on' : ''}>
           <FiLayers size={16} /><span>Options</span>
-        </Link>
-        <Link to="/scalper" className={isActive(path, '/scalper') ? 'on' : ''}>
-          <FiZap size={16} /><span>Scalper</span>
         </Link>
         <Link to="/orders" className={isActive(path, '/orders') ? 'on' : ''}>
           <FiList size={16} /><span>Orders</span>

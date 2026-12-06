@@ -5,7 +5,7 @@ import {
   FiCrosshair, FiTrendingUp, FiMinus, FiSquare, FiTrash2, FiCornerUpLeft,
   FiGrid, FiCamera, FiSettings, FiList, FiBriefcase, FiMoreHorizontal,
   FiBookmark, FiLock, FiUnlock, FiCompass, FiEdit2, FiAlertOctagon, FiCornerUpRight,
-  FiPlay, FiPause, FiSkipBack, FiSkipForward, FiRefreshCw, FiCalendar, FiDownload, FiCode
+  FiPlay, FiPause, FiSkipBack, FiSkipForward, FiRefreshCw, FiCalendar, FiDownload, FiCode, FiShoppingBag
 } from 'react-icons/fi';
 import {
   useLive, getS, equity, dayPnl, available, unreal, blocked,
@@ -27,7 +27,7 @@ import Chart, {
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
 import IndicatorsModal, { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from '../components/IndicatorsModal.jsx';
 import CustomIndicatorModal from '../components/CustomIndicatorModal.jsx';
-import { SymbolPicker } from '../components/ui.jsx';
+import Ticket from '../components/Ticket.jsx';
 
 const WL_TABS = [
   { id: 'mywatchlist', label: 'My List' },
@@ -90,14 +90,11 @@ export default function Home() {
   const [wlTab, setWlTab] = useState('NIFTY 50');
   const [wlQuery, setWlQuery] = useState('');
   const [wlSort, setWlSort] = useState('none'); // 'none' | 'alpha' | 'pct'
-  const [rightDock, setRightDock] = useState(null); // null | 'positions' | 'orders' | 'depth' | 'more'
+  const [rightDock, setRightDock] = useState(() => (typeof window !== 'undefined' && window.innerWidth >= 1260 ? 'positions' : null)); // null | 'order' | 'positions' | 'orders' | 'depth' | 'more'
 
   // Chart controls
   const [tf, setTf] = useState(() => savedLayout.tf || '5m');
   const [chartType, setChartType] = useState(() => savedLayout.chartType || 'candle'); // 'candle' | 'heikin' | 'line' | 'area'
-  const [splitLayout, setSplitLayout] = useState(() => (['1', '2h', '2v', '4'].includes(savedLayout.splitLayout) ? savedLayout.splitLayout : '1'));
-  const [splitSyms, setSplitSyms] = useState(() => (Array.isArray(savedLayout.splitSyms) && savedLayout.splitSyms.length === 4 ? savedLayout.splitSyms : [sym, 'NIFTY', 'HDFCBANK', 'TCS']));
-  const [activeCell, setActiveCell] = useState(0);
   const [tool, setTool] = useState('cursor');
   const [indOpen, setIndOpen] = useState(false);
   const [ind, setInd] = useState(() => (savedLayout.ind && typeof savedLayout.ind === 'object' ? savedLayout.ind : { vol: true }));
@@ -258,9 +255,8 @@ export default function Home() {
         const hash = window.location.hash || '';
         const qIdx = hash.indexOf('?');
         if (qIdx === -1) {
-          if (hash === '#/dashboard' || hash === '#dashboard') {
+          if (hash === '#/tradeone' || hash === '#tradeone') {
             setCenterTab('chart');
-            setRightDock(null);
           }
           return;
         }
@@ -275,13 +271,8 @@ export default function Home() {
           setCenterTab(qView);
         }
         const qDock = sp.get('dock');
-        if (qDock === 'positions' || qDock === 'orders' || qDock === 'depth') {
+        if (qDock === 'order' || qDock === 'positions' || qDock === 'orders' || qDock === 'depth') {
           setRightDock(qDock);
-        }
-        const qSplit = sp.get('layout') || sp.get('split');
-        if (qSplit === '1' || qSplit === '2h' || qSplit === '2v' || qSplit === '4') {
-          setCenterTab('chart');
-          setSplitLayout(qSplit);
         }
       } catch (e) {}
     };
@@ -290,16 +281,10 @@ export default function Home() {
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
 
-  // Persist active symbol & sync active multi-split cell
+  // Persist active symbol & reset hovered bar
   useEffect(() => {
     try { localStorage.setItem('finora.wd.sym', sym); } catch (e) {}
-    setSplitSyms((prev) => {
-      if (prev[activeCell] === sym) return prev;
-      const next = [...prev];
-      next[activeCell] = sym;
-      return next;
-    });
-  }, [sym, activeCell]);
+  }, [sym]);
 
   useEffect(() => {
     setHoverBar(null);
@@ -652,11 +637,8 @@ export default function Home() {
             ))}
             <button
               className="wd-wl-add-btn"
-              title="Open Multi-Chart Split Layout"
-              onClick={() => {
-                setCenterTab('chart');
-                setSplitLayout((cur) => (cur === '1' ? '2h' : cur));
-              }}
+              title="Open Multi-Chart Layout"
+              onClick={() => go('/charts')}
             >
               <FiPlus size={13} />
             </button>
@@ -775,6 +757,15 @@ export default function Home() {
           </div>
 
           <div className="wd-sub-right">
+            <button
+              type="button"
+              className="mc-split-btn"
+              onClick={() => go('/charts?sym=' + encodeURIComponent(sym) + '&layout=2h')}
+              title="Switch to Multi-Chart Split View"
+            >
+              <FiGrid size={13} />
+              <span>Multi-Chart</span>
+            </button>
             <button
               className={'wd-scalper-pill ' + (scalperMode ? 'active' : '')}
               onClick={() => setScalperMode(!scalperMode)}
@@ -916,36 +907,12 @@ export default function Home() {
               </button>
 
               <button
-                className={'wd-tb-btn ' + (splitLayout !== '1' ? 'active' : '')}
-                onClick={() => setSplitLayout((cur) => (cur === '1' ? '2h' : '1'))}
-                title="Toggle Multi-Split Charts (1x / 2x / 4x)"
-                aria-label="Multi-Split Charts"
+                className="wd-tb-btn"
+                onClick={() => go('/charts?sym=' + sym)}
+                title="Open Multi-Pane Chart Grid"
               >
                 <FiGrid size={13} />
-                <span>{splitLayout === '1' ? 'Multi Split' : splitLayout.toUpperCase()}</span>
               </button>
-
-              {splitLayout !== '1' && (
-                <div className="wd-seg-group wd-split-seg" role="group" aria-label="Split Chart Layout">
-                  {[
-                    ['1', '1x'],
-                    ['2h', '2H'],
-                    ['2v', '2V'],
-                    ['4', '4x'],
-                  ].map(([k, lbl]) => (
-                    <button
-                      key={k}
-                      className={'wd-seg-btn ' + (splitLayout === k ? 'active' : '')}
-                      onClick={() => {
-                        setSplitLayout(k);
-                        if (k === '1') setActiveCell(0);
-                      }}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-              )}
 
               <span className="wd-tb-sep" />
 
@@ -998,8 +965,8 @@ export default function Home() {
                 className="wd-tb-btn hide-sm"
                 onClick={() => {
                   try {
-                    localStorage.setItem(WD_LAYOUT_KEY, JSON.stringify({ sym, tf, chartType, splitLayout, splitSyms, ind, paneOrder, paneHeights }));
-                    notify(`Workspace layout saved (${sym} ${tf} · ${splitLayout})`, 'ok');
+                    localStorage.setItem(WD_LAYOUT_KEY, JSON.stringify({ sym, tf, chartType, ind, paneOrder, paneHeights }));
+                    notify(`Workspace layout saved (${sym} ${tf})`, 'ok');
                   } catch (e) {
                     toastErr('Could not save workspace layout.');
                   }
@@ -1204,7 +1171,7 @@ export default function Home() {
               {/* Main Chart Canvas Container */}
               <div className="wd-canvas-outer">
                 {/* Floating OHLC Header + Instant BUY / QTY / SELL Widget */}
-                <div className={'wd-float-hud' + (splitLayout !== '1' ? ' is-split' : '')}>
+                <div className="wd-float-hud">
                   <div className="wd-ohlc-line">
                     <span className="wd-hud-sym">
                       {meta.id} · {tf.toUpperCase()} · {simOpen ? `SIM ${simCurDate}` : (meta.seg === 'COM' ? 'MCX' : 'NSE')}
@@ -1384,100 +1351,30 @@ export default function Home() {
                   onSaveBuiltIn={handleSaveBuiltInConfig}
                 />
 
-                {/* Live / Simulator Chart Component (Single or Multi-Split) */}
+                {/* Live / Simulator Chart Component */}
                 <div className="wd-canvas-mount">
-                  {splitLayout === '1' ? (
-                    <Chart
-                      sym={sym}
-                      tf={tf}
-                      type={chartType}
-                      ind={ind}
-                      tool={tool}
-                      trade={false}
-                      showLegend={false}
-                      onBarHover={setHoverBar}
-                      onToolDone={() => setTool('cursor')}
-                      onIndValues={setIndValues}
-                      onRemoveInd={(id) => setInd((p) => ({ ...p, [id]: false }))}
-                      onMovePane={movePane}
-                      onPaneHeightsChange={(next) => setPaneHeights((p) => ({ ...p, ...next }))}
-                      onEditIndicator={openIndicatorSettings}
-                      onTogglePlacement={toggleIndicatorPlacement}
-                      paneOrder={paneOrder}
-                      paneHeights={paneHeights}
-                      customIndicators={customIndicators}
-                      indConfig={indConfig}
-                      overrideBars={visibleOverrideBars}
-                    />
-                  ) : (
-                    <div className={'wd-split-grid layout-' + splitLayout} data-testid="wd-split-grid">
-                      {Array.from({ length: splitLayout === '4' ? 4 : 2 }, (_, idx) => {
-                        const cellSym = splitSyms[idx] || (idx === 0 ? sym : idx === 1 ? 'NIFTY' : idx === 2 ? 'HDFCBANK' : 'TCS');
-                        const cm = M[cellSym] || { ltp: 0, prev: 0 };
-                        const cpct = chgp(cellSym);
-                        const isFocused = activeCell === idx;
-                        return (
-                          <div
-                            key={idx}
-                            className={'wd-split-cell' + (isFocused ? ' focused' : '')}
-                            onMouseDown={() => {
-                              setActiveCell(idx);
-                              if (cellSym !== sym) setSym(cellSym);
-                            }}
-                          >
-                            <div className="wd-split-cell-hd">
-                              <span className={'wd-split-idx' + (isFocused ? ' active' : '')}>{idx + 1}</span>
-                              <div className="wd-split-picker" onMouseDown={(e) => e.stopPropagation()}>
-                                <SymbolPicker
-                                  placeholder={cellSym}
-                                  onPick={(picked) => {
-                                    setSplitSyms((prev) => {
-                                      const next = [...prev];
-                                      next[idx] = picked;
-                                      return next;
-                                    });
-                                    setActiveCell(idx);
-                                    setSym(picked);
-                                  }}
-                                />
-                              </div>
-                              <span className="mono wd-split-ltp">{fmt(cm.ltp)}</span>
-                              <span className={'mono wd-split-chg ' + (cpct >= 0 ? 'up' : 'dn')}>
-                                {cpct >= 0 ? '+' : ''}{Number(cpct || 0).toFixed(2)}%
-                              </span>
-                              <span className="grow" />
-                              <span className="mut sm">{tf}</span>
-                            </div>
-                            <div className="wd-split-cell-body">
-                              <Chart
-                                sym={cellSym}
-                                tf={tf}
-                                type={chartType}
-                                ind={ind}
-                                tool={isFocused ? tool : 'cursor'}
-                                trade={false}
-                                showLegend={false}
-                                compact={splitLayout === '4'}
-                                onBarHover={isFocused ? setHoverBar : undefined}
-                                onToolDone={() => setTool('cursor')}
-                                onIndValues={isFocused ? setIndValues : undefined}
-                                onRemoveInd={(id) => setInd((p) => ({ ...p, [id]: false }))}
-                                onMovePane={movePane}
-                                onPaneHeightsChange={(next) => setPaneHeights((p) => ({ ...p, ...next }))}
-                                onEditIndicator={openIndicatorSettings}
-                                onTogglePlacement={toggleIndicatorPlacement}
-                                paneOrder={paneOrder}
-                                paneHeights={paneHeights}
-                                customIndicators={customIndicators}
-                                indConfig={indConfig}
-                                overrideBars={isFocused ? visibleOverrideBars : undefined}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <Chart
+                    sym={sym}
+                    tf={tf}
+                    type={chartType}
+                    ind={ind}
+                    tool={tool}
+                    trade={false}
+                    showLegend={false}
+                    onBarHover={setHoverBar}
+                    onToolDone={() => setTool('cursor')}
+                    onIndValues={setIndValues}
+                    onRemoveInd={(id) => setInd((p) => ({ ...p, [id]: false }))}
+                    onMovePane={movePane}
+                    onPaneHeightsChange={(next) => setPaneHeights((p) => ({ ...p, ...next }))}
+                    onEditIndicator={openIndicatorSettings}
+                    onTogglePlacement={toggleIndicatorPlacement}
+                    paneOrder={paneOrder}
+                    paneHeights={paneHeights}
+                    customIndicators={customIndicators}
+                    indConfig={indConfig}
+                    overrideBars={visibleOverrideBars}
+                  />
                 </div>
 
                 {/* Bottom Range & IST Clock Strip */}
@@ -2171,7 +2068,9 @@ export default function Home() {
           <aside className="wd-drawer" aria-label="Trading Side Drawer">
             <div className="wd-drawer-hd">
               <span className="bold">
-                {rightDock === 'positions'
+                {rightDock === 'order'
+                  ? `Order Desk · ${sym}`
+                  : rightDock === 'positions'
                   ? `Positions (${posList.length})`
                   : rightDock === 'orders'
                   ? `Order Book (${ordersList.length})`
@@ -2185,6 +2084,9 @@ export default function Home() {
             </div>
 
             <div className="wd-drawer-body">
+              {/* Order Desk Drawer */}
+              {rightDock === 'order' && <Ticket iid={sym} />}
+
               {/* Positions Drawer */}
               {rightDock === 'positions' && (
                 <div>
@@ -2300,14 +2202,7 @@ export default function Home() {
                   <button className="to-pop-item" onClick={() => go('/options')}>
                     <FiLayers size={14} /> Strategy Payoff &amp; Greeks Builder
                   </button>
-                  <button
-                    className="to-pop-item"
-                    onClick={() => {
-                      setCenterTab('chart');
-                      setSplitLayout((cur) => (cur === '1' ? '2h' : cur));
-                      setRightDock(null);
-                    }}
-                  >
+                  <button className="to-pop-item" onClick={() => go('/charts')}>
                     <FiBarChart2 size={14} /> Multi-Chart Split View
                   </button>
                   <button className="to-pop-item" onClick={() => go('/portfolio')}>
@@ -2330,6 +2225,14 @@ export default function Home() {
           >
             <FiBookmark size={16} />
             <span>Watchlist</span>
+          </button>
+
+          <button
+            className={'wd-dock-item ' + (rightDock === 'order' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'order' ? null : 'order'))}
+          >
+            <FiShoppingBag size={16} />
+            <span>Order Desk</span>
           </button>
 
           <button

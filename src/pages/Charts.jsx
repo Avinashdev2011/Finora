@@ -1,52 +1,66 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  FiMousePointer, FiTrendingUp, FiMinus, FiSquare, FiTrash2,
-  FiChevronDown, FiCornerUpLeft, FiBarChart, FiGrid, FiMaximize2,
-  FiActivity, FiLayers, FiCheck, FiBookmark, FiBriefcase, FiList, FiBarChart2, FiX
+  FiActivity, FiLayers, FiGrid, FiMaximize2, FiMinimize2, FiZap,
+  FiBookmark, FiBriefcase, FiList, FiBarChart2, FiMoreHorizontal,
+  FiSliders, FiX, FiSearch, FiChevronRight, FiChevronDown,
+  FiShoppingBag, FiInfo, FiAlertOctagon, FiCheck
 } from 'react-icons/fi';
-import { useLive, getS, equity, activeList, inst, px } from '../lib/engine.js';
-import { M, META, TF, angelFeed, seriesSource } from '../lib/market.js';
-import { fmt, inr } from '../lib/util.js';
+import {
+  useLive, getS, equity, available, unreal, activeList, inst, px,
+  placeOrder, squareOff, squareOffAll, cancelOrder, notify, toastErr
+} from '../lib/engine.js';
+import { M, META, UNIVERSE, TF, chg, chgp, agg, preload } from '../lib/market.js';
+import { fmt, inr, sg, pc, cl } from '../lib/util.js';
 import Chart from '../components/Chart.jsx';
 import DrawingSidebar from '../components/DrawingSidebar.jsx';
 import IndicatorsModal, { INDICATOR_CATALOG, PANE_INDICATOR_IDS } from '../components/IndicatorsModal.jsx';
 import CustomIndicatorModal from '../components/CustomIndicatorModal.jsx';
-import { loadCustomIndicators, saveCustomIndicators, loadIndConfig, saveIndConfig } from '../lib/customInd.js';
+import { loadCustomIndicators, saveCustomIndicators, loadIndConfig } from '../lib/customInd.js';
 import Ticket from '../components/Ticket.jsx';
-import { Chg, SymbolPicker, Pills } from '../components/ui.jsx';
-import { PositionsTable, OrdersTable, TradesTable, HoldingsTable } from '../components/tables.jsx';
+import { SymbolPicker } from '../components/ui.jsx';
 import { go } from '../lib/router.jsx';
 import { openTicket } from '../lib/ui.js';
 
+const WL_TABS = [
+  { id: 'mywatchlist', label: 'My List' },
+  { id: 'NIFTY 50', label: 'NIFTY 50' },
+  { id: 'BANK', label: 'BANK' },
+  { id: 'MCX', label: 'MCX' },
+];
+
+const NIFTY_LIST = [
+  'RELIANCE', 'TCS', 'HDFCBANK', 'ICICIBANK', 'INFY', 'SBIN', 'BHARTIARTL',
+  'ITC', 'LT', 'AXISBANK', 'KOTAKBANK', 'BAJFINANCE', 'MARUTI', 'SUNPHARMA',
+  'ADANIENT', 'TATASTEEL', 'TITAN', 'WIPRO',
+];
+const BANK_LIST = ['BANKNIFTY', 'HDFCBANK', 'ICICIBANK', 'SBIN', 'AXISBANK', 'KOTAKBANK', 'INDUSINDBK', 'BAJFINANCE'];
+const MCX_LIST = ['GOLD', 'GOLDM', 'SILVER', 'SILVERM', 'CRUDEOIL', 'CRUDEOILM', 'NATURALGAS', 'COPPER'];
+
+const SPLIT_VIEWS = [
+  { id: '1', label: '1x Single Chart', short: '1x' },
+  { id: '2h', label: '2x Side by Side', short: '2x Split' },
+  { id: '2v', label: '2x Stacked', short: '2x Stack' },
+  { id: '3', label: '3x Trio Grid', short: '3x Grid' },
+  { id: '4', label: '4x Quad Grid', short: '4x Grid' },
+];
+
 let lastSym = 'RELIANCE';
-
-const TOOLS = [
-  ['cursor', 'Cursor', FiMousePointer],
-  ['tl', 'Trendline', FiTrendingUp],
-  ['hl', 'Horizontal Line', FiMinus],
-  ['vl', 'Vertical Line', FiMinus],
-  ['rc', 'Rectangle', FiSquare],
-  ['fib', 'Fibonacci Retracement', FiBarChart],
-];
-
-const IND = [
-  ['ema', 'EMA 20'],
-  ['sma', 'SMA 50'],
-  ['vwap', 'VWAP (Volume-Weighted)'],
-  ['st', 'Supertrend (10, 3)'],
-  ['bb', 'Bollinger Bands (20, 2)'],
-  ['vol', 'Volume Sub-panel'],
-  ['rsi', 'RSI 14 Sub-panel'],
-  ['macd', 'MACD (12, 26, 9) Sub-panel'],
-];
 
 export default function Charts() {
   useLive();
   const S = getS();
 
-  const [sym, setSymState] = useState(lastSym);
-  const [tf, setTf] = useState('5m');
-  const [type, setType] = useState('candle'); // 'candle', 'heikin', 'bar', 'line', 'area'
+  const [panes, setPanes] = useState([
+    { sym: lastSym, tf: '5m' },
+    { sym: 'NIFTY', tf: '5m' },
+    { sym: 'BANKNIFTY', tf: '5m' },
+    { sym: 'HDFCBANK', tf: '5m' },
+  ]);
+  const [activePane, setActivePane] = useState(0);
+  const [layout, setLayout] = useState('2h'); // Default 2x multi-chart view
+  const [splitMenuOpen, setSplitMenuOpen] = useState(false);
+
+  const [type, setType] = useState('candle');
   const [tool, setTool] = useState('cursor');
   const [ind, setInd] = useState(() => {
     try {
@@ -56,14 +70,60 @@ export default function Charts() {
       return { vol: true };
     }
   });
-
-  const [layout, setLayout] = useState('2h'); // '1', '2h', '4'
-  const [rightOpen, setRightOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 960 : true));
+  const [menu, setMenu] = useState(false);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [customIndicators, setCustomIndicators] = useState(() => loadCustomIndicators());
+  const [indConfig] = useState(() => loadIndConfig());
   const [paneOrder, setPaneOrder] = useState(() => [
     ...PANE_INDICATOR_IDS,
     ...loadCustomIndicators().map((c) => c.id),
   ]);
-  const [paneHeights, setPaneHeights] = useState(() => Object.fromEntries(PANE_INDICATOR_IDS.map((id) => [id, 115])));
+  const [paneHeights, setPaneHeights] = useState(() => Object.fromEntries(PANE_INDICATOR_IDS.map((id) => [id, 110])));
+
+  // Sidebars & modes
+  const [wlOpen, setWlOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 1050 : true));
+  const [wlTab, setWlTab] = useState('NIFTY 50');
+  const [wlQuery, setWlQuery] = useState('');
+  const [rightDock, setRightDock] = useState('order'); // Always show Right Sidebar drawer by default ('order' | 'positions' | 'orders' | 'depth' | 'info' | 'more' | null)
+  const [scalperMode, setScalperMode] = useState(false);
+  const [quickQty, setQuickQty] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [syncTf, setSyncTf] = useState(true);
+
+  const sym = panes[activePane]?.sym || 'RELIANCE';
+  const tf = panes[activePane]?.tf || '5m';
+
+  const setActiveSym = (nextSym) => {
+    lastSym = nextSym;
+    setPanes((prev) => prev.map((p, idx) => (idx === activePane ? { ...p, sym: nextSym } : p)));
+  };
+
+  const setActiveTf = (nextTf) => {
+    setPanes((prev) =>
+      prev.map((p, idx) => (syncTf || idx === activePane ? { ...p, tf: nextTf } : p))
+    );
+  };
+
+  useEffect(() => {
+    try {
+      const hash = window.location.hash || '';
+      const qIdx = hash.indexOf('?');
+      if (qIdx !== -1) {
+        const sp = new URLSearchParams(hash.slice(qIdx));
+        const s = sp.get('sym');
+        if (s) setPanes((prev) => [{ ...prev[0], sym: s }, ...prev.slice(1)]);
+        const lay = sp.get('layout');
+        if (lay && SPLIT_VIEWS.some((v) => v.id === lay)) setLayout(lay);
+      }
+    } catch (e) {}
+  }, []);
+
+  const toggleInd = (k) => {
+    const next = { ...ind, [k]: !ind[k] };
+    setInd(next);
+    try { localStorage.setItem('finora.chart.ind.v2', JSON.stringify(next)); } catch (e) {}
+  };
+
   const movePane = (id, dir) => {
     setPaneOrder((prev) => {
       const merged = [...prev];
@@ -86,111 +146,411 @@ export default function Charts() {
       return copy;
     });
   };
-  const [panes, setPanes] = useState(['RELIANCE', 'NIFTY', 'HDFCBANK', 'TCS']);
-  const [menu, setMenu] = useState(false);
-  const [customModalOpen, setCustomModalOpen] = useState(false);
-  const [customIndicators, setCustomIndicators] = useState(() => loadCustomIndicators());
-  const [indConfig, setIndConfig] = useState(() => loadIndConfig());
-  const [rt, setRt] = useState('watch');
-  const [bt, setBt] = useState('positions');
-  const [mt, setMt] = useState('chart');
 
-  const setSym = (s) => {
-    lastSym = s;
-    setSymState(s);
-    setPanes((prev) => [s, prev[1] || 'NIFTY', prev[2] || 'HDFCBANK', prev[3] || 'TCS']);
-  };
+  const m = M[sym] || { ltp: 0, prev: 0, open: 0, hi: 0, lo: 0, v: 0 };
+  const activeInst = inst(sym);
+  const buyPrice = activeInst ? px(activeInst, 'BUY') : m.ltp;
+  const sellPrice = activeInst ? px(activeInst, 'SELL') : m.ltp;
+  const posList = Object.entries(S.positions || {});
+  const ordersList = S.orders || [];
+
+  const wlSymbols = useMemo(() => {
+    let base = activeList() || [];
+    if (wlTab === 'NIFTY 50') base = NIFTY_LIST;
+    else if (wlTab === 'BANK') base = BANK_LIST;
+    else if (wlTab === 'MCX') base = MCX_LIST;
+    const q = wlQuery.trim().toLowerCase();
+    if (!q) return base;
+    return UNIVERSE.map((u) => u.id).filter((id) => {
+      const u = META.get(id);
+      return id.toLowerCase().includes(q) || (u && u.name.toLowerCase().includes(q));
+    });
+  }, [wlTab, wlQuery, S.wl, S.wls]);
+
+  const depthLevels = useMemo(() => {
+    const d = m.depth;
+    if (d && Array.isArray(d.buy) && Array.isArray(d.sell) && (d.buy.length || d.sell.length)) {
+      return Array.from({ length: 5 }, (_, idx) => ({
+        bidQty: d.buy[idx]?.quantity || 0,
+        bidPx: d.buy[idx]?.price || 0,
+        askPx: d.sell[idx]?.price || 0,
+        askQty: d.sell[idx]?.quantity || 0,
+      }));
+    }
+    const base = m.ltp || 0;
+    const step = base > 5000 ? 1 : 0.05;
+    return Array.from({ length: 5 }, (_, idx) => {
+      const n = idx + 1;
+      return {
+        bidQty: 0,
+        bidPx: base > 0 ? +(base - n * step).toFixed(2) : 0,
+        askPx: base > 0 ? +(base + n * step).toFixed(2) : 0,
+        askQty: 0,
+      };
+    });
+  }, [m.ltp, m.depth]);
+
+  const visiblePaneCount = layout === '1' ? 1 : layout === '2h' || layout === '2v' ? 2 : layout === '3' ? 3 : 4;
 
   useEffect(() => {
-    try {
-      const hash = window.location.hash || '';
-      const qIdx = hash.indexOf('?');
-      if (qIdx !== -1) {
-        const sp = new URLSearchParams(hash.slice(qIdx));
-        const s = sp.get('sym');
-        if (s) setSym(s);
-        const lay = sp.get('layout') || sp.get('split');
-        if (lay === '1' || lay === '2h' || lay === '4') setLayout(lay);
-      }
-    } catch(e) {}
-  }, []);
-
-  const toggleInd = (k) => {
-    const next = { ...ind, [k]: !ind[k] };
-    setInd(next);
-    try { localStorage.setItem('finora.chart.ind.v2', JSON.stringify(next)); } catch (e) {}
-  };
-
-  const m = M[sym] || { ltp: 0, prev: 0 };
-  const list = activeList().filter((s) => M[s]);
-  const activeInstrument = inst(sym);
+    panes.slice(0, visiblePaneCount).forEach((p) => {
+      if (p?.sym) preload(p.sym, TF[p.tf] || 5);
+    });
+  }, [panes, visiblePaneCount]);
+  const activeSplitLabel = SPLIT_VIEWS.find((v) => v.id === layout)?.short || 'Split';
 
   return (
-    <div className={'term' + (rightOpen ? '' : ' rp-closed')}>
-      {/* Top Chart View Tabs */}
-      <div className="ctabs" role="tablist" aria-label="Chart views">
-        <button role="tab" aria-selected={mt === 'chart'} onClick={() => setMt('chart')}><FiActivity /> Terminal Chart</button>
-        <button role="tab" aria-selected="false" onClick={() => go('/stock/' + sym)}>Stock Overview</button>
-        <button role="tab" aria-selected="false" onClick={() => go('/scalper')}>Scalper Desk</button>
-        <button role="tab" aria-selected="false" onClick={() => go('/dashboard?view=overview')}>Markets</button>
-        <span className="grow" />
-        <span
-          className="chip hide-s"
-          style={{
-            background: 'rgba(16, 185, 129, 0.12)',
-            color: 'var(--up)',
-            borderColor: 'rgba(16, 185, 129, 0.3)',
-          }}
-          title="Historical & Intraday Candles connected to Live Exchange Feed. Real trading is disabled; executions remain 100% paper trading."
-        >
-          <FiActivity /> Live Exchange Feed (Sub-100ms)
-        </span>
-        <span className="chip sim hide-s">REAL MARKET TICKS · VIRTUAL EXECUTION</span>
-      </div>
+    <div className={'wd-workstation' + (fullscreen ? ' is-fullscreen' : '')}>
+      {/* ── LEFT WATCHLIST SIDEBAR (No text wrapping) ─────────── */}
+      {wlOpen && !fullscreen && (
+        <aside className="wd-watchlist" aria-label="Chart Watchlist Sidebar">
+          <div className="wd-wl-head">
+            <span className="wd-wl-title">Watchlist</span>
+            <div className="wd-wl-head-actions">
+              <button type="button" className="wd-icon-xs" onClick={() => setWlOpen(false)} aria-label="Close Watchlist">
+                <FiX size={14} />
+              </button>
+            </div>
+          </div>
 
-      {/* Main Chart Control Toolbar */}
-      <div className="tbar">
-        {/* Symbol Selector */}
-        <div className="symsearch">
-          <SymbolPicker placeholder={sym} onPick={setSym} />
+          <div className="wd-wl-tabs" role="tablist">
+            {WL_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={wlTab === t.id}
+                className={'wd-wl-tab ' + (wlTab === t.id ? 'active' : '')}
+                onClick={() => setWlTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="wd-wl-search-wrap">
+            <div className="wd-wl-search">
+              <FiSearch size={13} className="mut" />
+              <input
+                type="search"
+                placeholder="Search symbol..."
+                value={wlQuery}
+                onChange={(e) => setWlQuery(e.target.value)}
+                aria-label="Search watchlist"
+              />
+            </div>
+          </div>
+
+          <div className="wd-wl-list">
+            {wlSymbols.map((id) => {
+              const d = M[id] || { ltp: 0 };
+              const u = META.get(id);
+              const delta = chg(id);
+              const pct = chgp(id);
+              const isUp = delta >= 0;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={'wd-wl-row ' + (id === sym ? 'active' : '')}
+                  onClick={() => setActiveSym(id)}
+                  title={`Load ${id} into active chart pane ${activePane + 1}`}
+                >
+                  <div className="wd-wl-sym-line">
+                    <span className="wd-wl-sym">{id}</span>
+                    <span className="wd-wl-exch">{u?.seg === 'COM' ? 'MCX' : 'NSE'}</span>
+                  </div>
+                  <div className="wd-wl-row-r">
+                    <div className={'wd-wl-ltp mono ' + (isUp ? 'up' : 'dn')}>{d.ltp > 0 ? fmt(d.ltp) : '—'}</div>
+                    <div className="wd-wl-chg mono">{d.ltp > 0 ? `${sg(delta)} (${pc(pct)})` : ''}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <button type="button" className="wd-wl-footer" onClick={() => go('/tradeone?view=options')}>
+            <span>OPTION CHAIN</span>
+            <span className="wd-wl-footer-arrow"><FiChevronRight size={13} /></span>
+          </button>
+        </aside>
+      )}
+
+      {/* ── CENTER MULTI-CHART WORKSPACE (multichart.txt) ──────── */}
+      <section className="wd-center" aria-label="Multi-Chart Workspace">
+        {/* Top Subbar matching multichart.txt: Chart | Overview | Option Chain + Switch View + Scalper Mode + Fullscreen */}
+        <div className="wd-subbar">
+          <div className="wd-sub-tabs">
+            {!wlOpen && !fullscreen && (
+              <button type="button" className="wd-sub-wl-restore" onClick={() => setWlOpen(true)}>
+                <FiBookmark size={13} /> Watchlist
+              </button>
+            )}
+            <button type="button" className="wd-sub-tab active">Chart</button>
+            <button type="button" className="wd-sub-tab" onClick={() => go('/tradeone?view=overview')}>Overview</button>
+            <button type="button" className="wd-sub-tab" onClick={() => go('/tradeone?view=options')}>Option Chain</button>
+          </div>
+
+          <div className="wd-sub-right">
+            {/* Switch View Multi-Chart Dropdown (from multichart.txt) */}
+            <div className="mc-split-wrap">
+              <button
+                type="button"
+                className="mc-split-btn"
+                onClick={() => setSplitMenuOpen((o) => !o)}
+                aria-expanded={splitMenuOpen}
+                title="Switch Multi-Chart Split View Layout"
+              >
+                <FiGrid size={13} />
+                <span>Switch View ({activeSplitLabel})</span>
+                <FiChevronDown size={13} />
+              </button>
+              {splitMenuOpen && (
+                <div className="mc-split-pop" role="menu">
+                  {SPLIT_VIEWS.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      className={'mc-split-opt ' + (layout === v.id ? 'active' : '')}
+                      onClick={() => {
+                        setLayout(v.id);
+                        setSplitMenuOpen(false);
+                        if (activePane >= (v.id === '1' ? 1 : v.id === '2h' || v.id === '2v' ? 2 : v.id === '3' ? 3 : 4)) {
+                          setActivePane(0);
+                        }
+                      }}
+                    >
+                      <span>{v.label}</span>
+                      {layout === v.id && <FiCheck size={13} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className={'wd-scalper-pill ' + (scalperMode ? 'active' : '')}
+              onClick={() => setScalperMode((v) => !v)}
+              title="Toggle Scalper Mode Quick Bar"
+            >
+              <FiZap size={13} />
+              <span>SCALPER MODE</span>
+            </button>
+
+            <button
+              type="button"
+              className="wd-icon-btn"
+              onClick={() => setFullscreen((f) => !f)}
+              title={fullscreen ? 'Exit Fullscreen' : 'Maximize Multi-Chart'}
+              aria-label="Toggle Fullscreen"
+            >
+              {fullscreen ? <FiMinimize2 size={14} /> : <FiMaximize2 size={14} />}
+            </button>
+          </div>
         </div>
 
-        {/* Live LTP & Change */}
-        <span className="mono ltpbig">{fmt(m.ltp)}</span>
-        <Chg id={sym} abs />
-        <span className="vs" />
+        {/* Optional Scalper Strip */}
+        {scalperMode && (
+          <div className="wd-scalper-strip">
+            <div className="wd-scalp-left">
+              <span className="wd-scalp-badge"><FiZap size={12} /> SCALPER ACTIVE</span>
+              <span className="mono bold">{sym}</span>
+              <div className="wd-scalp-lots">
+                {[1, 5, 10, 25, 50].map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    className={'wd-lot-chip ' + (quickQty === q ? 'active' : '')}
+                    onClick={() => setQuickQty(q)}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="wd-scalp-right">
+              <button
+                type="button"
+                className="wd-scalp-buy"
+                onClick={() => {
+                  const r = placeOrder({ iid: sym, side: 'BUY', qty: quickQty, type: 'MARKET', product: META.get(sym)?.seg === 'COM' ? 'NRML' : 'INTRADAY' });
+                  if (r.ok) notify(`Bought ${quickQty} ${sym}`, 'ok'); else toastErr(r.msg || 'Order failed');
+                }}
+              >
+                BUY {quickQty} @ {fmt(buyPrice)}
+              </button>
+              <button
+                type="button"
+                className="wd-scalp-sell"
+                onClick={() => {
+                  const r = placeOrder({ iid: sym, side: 'SELL', qty: quickQty, type: 'MARKET', product: META.get(sym)?.seg === 'COM' ? 'NRML' : 'INTRADAY' });
+                  if (r.ok) notify(`Sold ${quickQty} ${sym}`, 'ok'); else toastErr(r.msg || 'Order failed');
+                }}
+              >
+                SELL {quickQty} @ {fmt(sellPrice)}
+              </button>
+              <button type="button" className="to-btn-outline sm" onClick={() => go('/scalper')}>
+                Full Pro Scalper &rarr;
+              </button>
+            </div>
+          </div>
+        )}
 
-        {/* Timeframe Selector */}
-        <div className="seg sm" role="group" aria-label="Timeframe">
-          {Object.keys(TF).map((t) => (
-            <button key={t} aria-pressed={tf === t} onClick={() => setTf(t)}>{t}</button>
-          ))}
+        {/* Toolbar for Active Pane */}
+        <div className="wd-toolbar">
+          <div className="mc-active-badge">
+            <span>Pane {activePane + 1}:</span>
+            <b>{sym}</b>
+            <span className={'mono ' + cl(chg(sym))}>{m.ltp > 0 ? fmt(m.ltp) : '—'}</span>
+          </div>
+
+          <span className="wd-tb-sep" />
+
+          <div className="wd-tb-group">
+            {Object.keys(TF).map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={'wd-tb-btn ' + (tf === t ? 'active' : '')}
+                onClick={() => setActiveTf(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <span className="wd-tb-sep" />
+
+          <div className="wd-tb-group">
+            {[
+              ['candle', 'Candles'],
+              ['heikin', 'Heikin'],
+              ['bar', 'Bars'],
+              ['line', 'Line'],
+              ['area', 'Area'],
+            ].map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                className={'wd-tb-btn ' + (type === k ? 'active' : '')}
+                onClick={() => setType(k)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          <span className="wd-tb-sep" />
+
+          <button type="button" className={'wd-tb-btn ' + (menu ? 'active' : '')} onClick={() => setMenu(true)}>
+            <FiActivity size={13} /> <span>Indicators</span>
+          </button>
+
+          <button
+            type="button"
+            className={'wd-tb-btn ' + (syncTf ? 'active' : '')}
+            onClick={() => setSyncTf((v) => !v)}
+            title="Synchronize timeframe changes across all chart panes"
+          >
+            <span>{syncTf ? 'TF Synced' : 'Sync TF Off'}</span>
+          </button>
+
+          <span className="grow" />
+
+          <button
+            type="button"
+            className="wd-tb-btn"
+            onClick={() => openTicket(sym, 'BUY', { price: buyPrice, type: 'MARKET' })}
+          >
+            <span className="up bold">Quick Order</span>
+          </button>
         </div>
 
-        {/* Chart Types (Candles, Heikin Ashi, Bars, Line, Area) */}
-        <div className="seg sm" role="group" aria-label="Chart type">
-          {[
-            ['candle', 'Candles'],
-            ['heikin', 'Heikin Ashi'],
-            ['bar', 'Bars'],
-            ['line', 'Line'],
-            ['area', 'Area'],
-          ].map(([k, n]) => (
-            <button key={k} aria-pressed={type === k} onClick={() => setType(k)}>{n}</button>
-          ))}
+        {/* Chart Drawing Rail + Multi-Chart Grid Stage */}
+        <div className="wd-stage">
+          <DrawingSidebar sym={sym} tool={tool} setTool={setTool} />
+
+          <div className={'mc-grid mc-layout-' + layout}>
+            {Array.from({ length: visiblePaneCount }).map((_, idx) => {
+              const pane = panes[idx] || { sym: 'NIFTY', tf: '5m' };
+              const pMeta = M[pane.sym] || { ltp: 0 };
+              const pChg = chgp(pane.sym);
+              const isAct = activePane === idx;
+              const pInst = inst(pane.sym);
+              return (
+                <div
+                  key={idx}
+                  className={'mc-pane ' + (isAct ? 'is-active' : '')}
+                  onMouseDown={() => setActivePane(idx)}
+                >
+                  <div className="mc-pane-hd">
+                    <div className="mc-pane-sym">
+                      <span className="mc-pane-num">#{idx + 1}</span>
+                      <SymbolPicker
+                        placeholder={pane.sym}
+                        onPick={(nextS) =>
+                          setPanes((prev) => prev.map((x, j) => (j === idx ? { ...x, sym: nextS } : x)))
+                        }
+                      />
+                      <span className={'mono sm bold ' + cl(pChg)}>
+                        {pMeta.ltp > 0 ? `${fmt(pMeta.ltp)} (${pc(pChg)})` : '—'}
+                      </span>
+                    </div>
+                    <div className="mc-pane-acts">
+                      <span className="mc-pane-tf mono">{pane.tf}</span>
+                      {pInst && (
+                        <>
+                          <button
+                            type="button"
+                            className="wd-oc-b"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openTicket(pane.sym, 'BUY', { price: px(pInst, 'BUY'), type: 'MARKET' });
+                            }}
+                          >
+                            B
+                          </button>
+                          <button
+                            type="button"
+                            className="wd-oc-s"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openTicket(pane.sym, 'SELL', { price: px(pInst, 'SELL'), type: 'MARKET' });
+                            }}
+                          >
+                            S
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mc-pane-body">
+                    <Chart
+                      sym={pane.sym}
+                      tf={pane.tf}
+                      type={type}
+                      ind={ind}
+                      tool={isAct ? tool : 'cursor'}
+                      trade={false}
+                      compact={visiblePaneCount > 2}
+                      showLegend={visiblePaneCount === 1}
+                      onRemoveInd={toggleInd}
+                      onMovePane={movePane}
+                      onPaneHeightsChange={(next) => setPaneHeights((p) => ({ ...p, ...next }))}
+                      paneOrder={paneOrder}
+                      paneHeights={paneHeights}
+                      customIndicators={customIndicators}
+                      indConfig={indConfig}
+                      onToolDone={() => setTool('cursor')}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Multi-chart Layout Split ([1], [2], [4]) */}
-        <div className="seg sm" role="group" aria-label="Multi-chart layout">
-          <button title="Single Chart" aria-pressed={layout === '1'} onClick={() => setLayout('1')}>1x</button>
-          <button title="Split 2 Charts" aria-pressed={layout === '2h'} onClick={() => setLayout('2h')}>2x</button>
-          <button title="Quad 4 Charts" aria-pressed={layout === '4'} onClick={() => setLayout('4')}>4x</button>
-        </div>
-
-        {/* Technical Indicators Modal Trigger */}
-        <button className="btn sm" onClick={() => setMenu(true)} aria-expanded={menu}>
-          <FiLayers /> Indicators
-        </button>
         <IndicatorsModal
           open={menu}
           onClose={() => setMenu(false)}
@@ -231,271 +591,244 @@ export default function Charts() {
             try { localStorage.setItem('finora.chart.ind.v2', JSON.stringify(nextInd)); } catch (e) {}
           }}
         />
+      </section>
 
-        <button className="btn sm" onClick={() => go('/stock/' + sym)}>Details</button>
-      </div>
-
-      {/* Mobile Tab Switcher */}
-      <div className="mtabs">
-        <Pills label="Panel" value={mt} onChange={setMt} options={[['chart', 'Chart'], ['trade', 'Trade'], ['book', 'Positions']]} />
-      </div>
-
-      {/* Left Drawing Toolbar (Shared TradingView Sidebar) */}
-      <div className={'ltools' + (mt !== 'chart' ? ' hidem' : '')}>
-        <DrawingSidebar sym={sym} tool={tool} setTool={setTool} />
-      </div>
-
-      {/* Central Chart Workspace with Split Layout Support */}
-      <div className={'cwrap' + (mt !== 'chart' ? ' hidem' : '')}>
-        {layout === '1' && (
-          <div className="chart-grid-1">
-            <Chart
-              sym={sym} tf={tf} type={type} ind={ind} tool={tool} trade={false}
-              onRemoveInd={toggleInd}
-              onMovePane={movePane}
-              onPaneHeightsChange={(next) => setPaneHeights((p) => ({ ...p, ...next }))}
-              paneOrder={paneOrder}
-              paneHeights={paneHeights}
-              customIndicators={customIndicators}
-              indConfig={indConfig}
-              onToolDone={() => setTool('cursor')}
-            />
-          </div>
-        )}
-
-        {layout === '2h' && (
-          <div className="chart-grid-2h">
-            {[0, 1].map((idx) => {
-              const cellSym = panes[idx] || (idx === 0 ? sym : 'NIFTY');
-              const cm = M[cellSym] || { ltp: 0, prev: 0 };
-              return (
-                <div key={idx} className="chart-cell">
-                  <div className="wd-split-cell-hd">
-                    <span className={'wd-split-idx' + (idx === 0 ? ' active' : '')}>{idx + 1}</span>
-                    <div className="wd-split-picker">
-                      <SymbolPicker
-                        placeholder={cellSym}
-                        onPick={(s) => {
-                          const next = [...panes];
-                          next[idx] = s;
-                          setPanes(next);
-                          if (idx === 0) setSymState(s);
-                        }}
-                      />
-                    </div>
-                    <span className="mono wd-split-ltp">{fmt(cm.ltp)}</span>
-                    <Chg id={cellSym} />
-                    <span className="grow" />
-                    <span className="mut sm">{tf}</span>
-                  </div>
-                  <div className="wd-split-cell-body">
-                    <Chart
-                      sym={cellSym}
-                      tf={tf}
-                      type={type}
-                      ind={ind}
-                      tool={idx === 0 ? tool : 'cursor'}
-                      trade={false}
-                      onRemoveInd={toggleInd}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {layout === '4' && (
-          <div className="chart-grid-4">
-            {[0, 1, 2, 3].map((idx) => {
-              const currentSym = panes[idx] || (idx === 0 ? sym : idx === 1 ? 'NIFTY' : idx === 2 ? 'HDFCBANK' : 'TCS');
-              const cm = M[currentSym] || { ltp: 0, prev: 0 };
-              return (
-                <div key={idx} className="chart-cell">
-                  <div className="wd-split-cell-hd">
-                    <span className={'wd-split-idx' + (idx === 0 ? ' active' : '')}>{idx + 1}</span>
-                    <div className="wd-split-picker">
-                      <SymbolPicker
-                        placeholder={currentSym}
-                        onPick={(s) => {
-                          const next = [...panes];
-                          next[idx] = s;
-                          setPanes(next);
-                          if (idx === 0) setSymState(s);
-                        }}
-                      />
-                    </div>
-                    <span className="mono wd-split-ltp">{fmt(cm.ltp)}</span>
-                    <Chg id={currentSym} />
-                    <span className="grow" />
-                    <span className="mut sm">{tf}</span>
-                  </div>
-                  <div className="wd-split-cell-body">
-                    <Chart sym={currentSym} tf={tf} type={type} ind={ind} tool={idx === 0 ? tool : 'cursor'} trade={false} compact={true} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Quick Trade Floating Bar */}
-        {activeInstrument && layout === '1' && (
-          <div className="qtrade">
-            <button className="btn buy" onClick={() => openTicket(sym, 'BUY')}>
-              BUY @ {fmt(px(activeInstrument, 'BUY'))}
-            </button>
-            <button className="btn sell" onClick={() => openTicket(sym, 'SELL')}>
-              SELL @ {fmt(px(activeInstrument, 'SELL'))}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Trading & Order Panel */}
-      <div className={'bpanel' + (mt !== 'book' ? ' hidem' : '')}>
-        <div className="ptabs" role="tablist">
-          {[
-            ['positions', `Positions (${Object.keys(S.positions).length})`],
-            ['orders', `Orders (${S.orders.filter((o) => o.status === 'OPEN').length} Open)`],
-            ['holdings', `Holdings (${Object.keys(S.holdings).length})`],
-            ['trades', `Trades (${S.trades.length})`],
-          ].map(([k, n]) => (
-            <button key={k} role="tab" aria-selected={bt === k} onClick={() => setBt(k)}>
-              {n}
-            </button>
-          ))}
-          <span className="grow" />
-          <span className="mono mut sm padr">Virtual Equity: {inr(equity())}</span>
-        </div>
-        <div className="pbody">
-          {bt === 'positions' ? <PositionsTable /> : bt === 'orders' ? <OrdersTable limit={40} /> : bt === 'holdings' ? <HoldingsTable /> : <TradesTable limit={40} />}
-        </div>
-      </div>
-
-      {/* Right Drawer Panel: Watchlist, Ticket, Info */}
-      {rightOpen && (
-      <aside className={'rpanel' + (mt !== 'trade' ? ' hidem' : '')}>
-        <div className="ptabs" role="tablist">
-          {[
-            ['watch', 'Watchlist'],
-            ['order', 'Order Desk'],
-            ['info', 'Instrument Stats'],
-          ].map(([k, n]) => (
-            <button key={k} role="tab" aria-selected={rt === k} onClick={() => setRt(k)}>
-              {n}
-            </button>
-          ))}
-          <span className="grow" />
-          <button type="button" onClick={() => setRightOpen(false)} title="Collapse Right Panel" style={{ padding: '8px 10px' }}>
-            <FiX size={14} />
-          </button>
-        </div>
-        <div className="pbody">
-          {rt === 'watch' && list.map((s) => (
-            <div
-              key={s}
-              role="button"
-              tabIndex={0}
-              className={'wlrow' + (s === sym ? ' on' : '')}
-              onClick={() => setSym(s)}
-              onKeyDown={(e) => e.key === 'Enter' && setSym(s)}
-            >
-              <span>
-                <b>{s}</b>
-                <small>{META.get(s)?.sec || 'Stock'}</small>
+      {/* ── RIGHT SIDEBAR OF THE CHART (Always Displayed) ──────── */}
+      <div className="wd-right-wrap">
+        {rightDock && !fullscreen && (
+          <aside className="wd-drawer" aria-label="Right Chart Sidebar Drawer">
+            <div className="wd-drawer-hd">
+              <span className="bold">
+                {rightDock === 'order'
+                  ? `Order Desk · ${sym}`
+                  : rightDock === 'positions'
+                  ? `Positions (${posList.length})`
+                  : rightDock === 'orders'
+                  ? `Order Book (${ordersList.length})`
+                  : rightDock === 'depth'
+                  ? `Market Depth · ${sym}`
+                  : rightDock === 'info'
+                  ? `Instrument Stats · ${sym}`
+                  : 'Workstation Tools'}
               </span>
-              <span className="mono">{fmt(M[s].ltp)}</span>
-              <Chg id={s} />
+              <button type="button" className="wd-icon-xs" onClick={() => setRightDock(null)} aria-label="Close Right Sidebar">
+                <FiX size={14} />
+              </button>
             </div>
-          ))}
 
-          {rt === 'order' && <Ticket iid={sym} />}
+            <div className="wd-drawer-body">
+              {rightDock === 'order' && <Ticket iid={sym} />}
 
-          {rt === 'info' && (
-            <div className="tk">
-              <div>
-                <h3>{META.get(sym)?.name || sym}</h3>
-                <div className="mut">{sym} · {META.get(sym)?.sec || 'NSE'}</div>
-              </div>
-              <div className="kv2">
-                {[
-                  ['Open', fmt(m.open)],
-                  ['Prev Close', fmt(m.prev)],
-                  ['Day High', fmt(m.hi)],
-                  ['Day Low', fmt(m.lo)],
-                  ['Volume', fmt(m.v, 0)],
-                  ['Lot Size', META.get(sym)?.lot || 1],
-                ].map(([k, v]) => (
-                  <div key={k}>
-                    <small>{k}</small>
-                    <b className="mono">{v}</b>
+              {rightDock === 'positions' && (
+                <div>
+                  <div className="wd-drawer-summary">
+                    <div>
+                      <span className="mut sm">Unrealized P&amp;L</span>
+                      <b className={'mono ' + cl(unreal())}>{sg(unreal())}</b>
+                    </div>
+                    {posList.length > 0 && (
+                      <button type="button" className="to-btn-danger sm" onClick={() => squareOffAll()}>
+                        <FiAlertOctagon size={12} /> Exit All
+                      </button>
+                    )}
                   </div>
-                ))}
-              </div>
-              <div className="mut sm" style={{ marginTop: 10 }}>
-                Real prices from public feed. Active position lines & order triggers display directly on the chart canvas.
-              </div>
-            </div>
-          )}
-        </div>
-      </aside>
-      )}
+                  {!posList.length ? (
+                    <div className="wd-drawer-empty">No open positions yet. Place a trade from the Order Desk or chart.</div>
+                  ) : (
+                    posList.map(([key, pos]) => {
+                      const posInst = inst(pos.id);
+                      const curLtp = posInst ? posInst.ltp() : pos.avg;
+                      const pnl = (curLtp - pos.avg) * pos.qty;
+                      return (
+                        <div key={key} className="wd-pos-card">
+                          <div className="wd-pos-top">
+                            <b>{pos.id}</b>
+                            <span className="wd-pos-prod">{pos.product}</span>
+                          </div>
+                          <div className="wd-pos-mid mono sm">
+                            <span>Qty: <b className={pos.qty > 0 ? 'up' : 'dn'}>{pos.qty}</b></span>
+                            <span>Avg: {fmt(pos.avg)}</span>
+                            <b className={cl(pnl)}>{sg(pnl)}</b>
+                          </div>
+                          <button type="button" className="to-btn-outline sm" style={{ width: '100%', marginTop: 6 }} onClick={() => squareOff(key)}>
+                            Square Off
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
 
-      {/* Right-Side Persistent Dock Menu */}
-      <aside className="wd-dock-rail term-dock-rail" aria-label="Right Side Menu">
-        <button
-          className={'wd-dock-item ' + (rightOpen && rt === 'watch' ? 'active' : '')}
-          onClick={() => {
-            if (rightOpen && rt === 'watch') setRightOpen(false);
-            else { setRt('watch'); setRightOpen(true); }
-          }}
-        >
-          <FiBookmark size={16} />
-          <span>Watchlist</span>
-        </button>
-        <button
-          className={'wd-dock-item ' + (rightOpen && rt === 'order' ? 'active' : '')}
-          onClick={() => {
-            if (rightOpen && rt === 'order') setRightOpen(false);
-            else { setRt('order'); setRightOpen(true); }
-          }}
-        >
-          <FiBriefcase size={16} />
-          <span>Order</span>
-        </button>
-        <button
-          className={'wd-dock-item ' + (rightOpen && rt === 'info' ? 'active' : '')}
-          onClick={() => {
-            if (rightOpen && rt === 'info') setRightOpen(false);
-            else { setRt('info'); setRightOpen(true); }
-          }}
-        >
-          <FiBarChart2 size={16} />
-          <span>Stats</span>
-        </button>
-        <button
-          className="wd-dock-item"
-          onClick={() => go('/orders')}
-        >
-          <FiList size={16} />
-          <span>Orders</span>
-        </button>
-        <button
-          className="wd-dock-item"
-          onClick={() => go('/options')}
-        >
-          <FiLayers size={16} />
-          <span>Options</span>
-        </button>
-        <button
-          className="wd-dock-item"
-          onClick={() => go('/dashboard')}
-        >
-          <FiActivity size={16} />
-          <span>TradeOne</span>
-        </button>
-      </aside>
+              {rightDock === 'orders' && (
+                <div>
+                  {!ordersList.length ? (
+                    <div className="wd-drawer-empty">No orders placed in this session yet.</div>
+                  ) : (
+                    ordersList.slice(0, 15).map((o) => (
+                      <div key={o.id} className="wd-pos-card">
+                        <div className="wd-pos-top">
+                          <span>
+                            <span className={'wd-side-tag ' + (o.side === 'BUY' ? 'buy' : 'sell')}>{o.side}</span>{' '}
+                            <b>{o.label || o.iid}</b>
+                          </span>
+                          <span className="mut sm">{o.status}</span>
+                        </div>
+                        <div className="wd-pos-mid mono sm">
+                          <span>Qty: {o.qty}</span>
+                          <span>Px: {fmt(o.fill || o.price || 0)}</span>
+                        </div>
+                        {o.status === 'OPEN' && (
+                          <button type="button" className="to-btn-outline sm" style={{ width: '100%', marginTop: 6 }} onClick={() => cancelOrder(o.id)}>
+                            Cancel Order
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                  <button type="button" className="to-btn-outline sm" style={{ width: '100%', marginTop: 8 }} onClick={() => go('/orders')}>
+                    Open Full Order Book &rarr;
+                  </button>
+                </div>
+              )}
+
+              {rightDock === 'depth' && (
+                <div>
+                  <div className="wd-depth-head mut sm">
+                    <span>Bid Qty / Price</span>
+                    <span>Ask Price / Qty</span>
+                  </div>
+                  {depthLevels.map((lv, i) => (
+                    <div key={i} className="wd-depth-row mono sm">
+                      <span className="up">{lv.bidQty} &middot; {fmt(lv.bidPx)}</span>
+                      <span className="dn">{fmt(lv.askPx)} &middot; {lv.askQty}</span>
+                    </div>
+                  ))}
+                  <div className="wd-depth-actions">
+                    <button type="button" className="to-btn-buy" onClick={() => openTicket(sym, 'BUY', { price: buyPrice, type: 'MARKET' })}>
+                      BUY {sym}
+                    </button>
+                    <button type="button" className="to-btn-sell" onClick={() => openTicket(sym, 'SELL', { price: sellPrice, type: 'MARKET' })}>
+                      SELL {sym}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {rightDock === 'info' && (
+                <div className="mc-stats-box">
+                  <h3>{META.get(sym)?.name || sym}</h3>
+                  <div className="mut sm" style={{ marginBottom: 10 }}>{sym} · {META.get(sym)?.sec || 'NSE'}</div>
+                  <div className="kv2">
+                    {[
+                      ['LTP', fmt(m.ltp)],
+                      ['Open', fmt(m.open)],
+                      ['Prev Close', fmt(m.prev)],
+                      ['Day High', fmt(m.hi)],
+                      ['Day Low', fmt(m.lo)],
+                      ['Volume', fmt(m.v, 0)],
+                      ['Lot Size', META.get(sym)?.lot || 1],
+                      ['Virtual Cash', inr(available())],
+                    ].map(([k, v]) => (
+                      <div key={k}>
+                        <small>{k}</small>
+                        <b className="mono">{v}</b>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {rightDock === 'more' && (
+                <div className="wd-more-links">
+                  <button type="button" className="to-pop-item" onClick={() => go('/dashboard')}>
+                    <FiActivity size={14} /> Home Dashboard Overview
+                  </button>
+                  <button type="button" className="to-pop-item" onClick={() => go('/tradeone')}>
+                    <FiSliders size={14} /> TradeOne Single-Chart Desk
+                  </button>
+                  <button type="button" className="to-pop-item" onClick={() => go('/scalper')}>
+                    <FiZap size={14} /> Pro Scalper Dual-Chart Desk
+                  </button>
+                  <button type="button" className="to-pop-item" onClick={() => go('/options')}>
+                    <FiLayers size={14} /> Option Chain &amp; Payoff Builder
+                  </button>
+                  <button type="button" className="to-pop-item" onClick={() => go('/portfolio')}>
+                    <FiBriefcase size={14} /> Portfolio &amp; Holdings
+                  </button>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+
+        {/* Far-Right Vertical Chart Utility Sidebar */}
+        <aside className="wd-dock-rail" aria-label="Right Chart Sidebar">
+          <button
+            type="button"
+            className={'wd-dock-item ' + (wlOpen ? 'active' : '')}
+            onClick={() => setWlOpen((v) => !v)}
+          >
+            <FiBookmark size={16} />
+            <span>Watchlist</span>
+          </button>
+
+          <button
+            type="button"
+            className={'wd-dock-item ' + (rightDock === 'order' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'order' ? null : 'order'))}
+          >
+            <FiShoppingBag size={16} />
+            <span>Order Desk</span>
+          </button>
+
+          <button
+            type="button"
+            className={'wd-dock-item ' + (rightDock === 'positions' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'positions' ? null : 'positions'))}
+          >
+            <FiBriefcase size={16} />
+            <span>Positions</span>
+            {posList.length > 0 && <i className="wd-dock-badge">{posList.length}</i>}
+          </button>
+
+          <button
+            type="button"
+            className={'wd-dock-item ' + (rightDock === 'orders' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'orders' ? null : 'orders'))}
+          >
+            <FiList size={16} />
+            <span>Orders</span>
+          </button>
+
+          <button
+            type="button"
+            className={'wd-dock-item ' + (rightDock === 'depth' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'depth' ? null : 'depth'))}
+          >
+            <FiBarChart2 size={16} />
+            <span>Depth</span>
+          </button>
+
+          <button
+            type="button"
+            className={'wd-dock-item ' + (rightDock === 'info' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'info' ? null : 'info'))}
+          >
+            <FiInfo size={16} />
+            <span>Stats</span>
+          </button>
+
+          <button
+            type="button"
+            className={'wd-dock-item ' + (rightDock === 'more' ? 'active' : '')}
+            onClick={() => setRightDock((d) => (d === 'more' ? null : 'more'))}
+          >
+            <FiMoreHorizontal size={16} />
+            <span>More</span>
+          </button>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -88,7 +88,7 @@ function Donut({ parts }) {
               {p.n}
             </span>
             <span className="mono">
-              ₹{inr(p.v)} ({((Math.max(0, p.v) / total) * 100).toFixed(1)}%)
+              {inr(p.v)} ({((Math.max(0, p.v) / total) * 100).toFixed(1)}%)
             </span>
           </div>
         ))}
@@ -154,7 +154,7 @@ export default function Portfolio() {
 
       <div className="grid g4" style={{ marginTop: 12 }}>
         <Card>
-          <Stat label="Total Net Worth" value={`₹${inr(e)}`} />
+          <Stat label="Total Net Worth" value={inr(e)} />
         </Card>
         <Card>
           <Stat label="Today's Total P&L" value={sg(day)} cls={cl(day)} />
@@ -171,22 +171,22 @@ export default function Portfolio() {
         </Card>
 
         <Card>
-          <Stat label="Available Cash Margin" value={`₹${inr(available())}`} />
+          <Stat label="Available Cash Margin" value={inr(available())} />
         </Card>
         <Card>
-          <Stat label="Margin Utilized" value={`₹${inr(blocked())}`} />
+          <Stat label="Margin Utilized" value={inr(blocked())} />
         </Card>
         <Card>
           <Stat
             label="Holdings Market Value"
-            value={`₹${inr(hv)} (${sg(hv - hc)})`}
+            value={`${inr(hv)} (${sg(hv - hc)})`}
             cls={cl(hv - hc)}
           />
         </Card>
         <Card>
           <Stat
             label="Mutual Funds Portfolio"
-            value={`₹${inr(mv)} (${sg(mv - mi)})`}
+            value={`${inr(mv)} (${sg(mv - mi)})`}
             cls={cl(mv - mi)}
           />
         </Card>

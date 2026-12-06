@@ -12,6 +12,7 @@ import Compliance from './pages/Compliance.jsx';
 import About from './pages/About.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Home from './pages/Home.jsx';
+import DashboardHome from './pages/DashboardHome.jsx';
 import Charts from './pages/Charts.jsx';
 import Scalper from './pages/Scalper.jsx';
 import Options from './pages/Options.jsx';
@@ -21,8 +22,9 @@ import Account from './pages/Account.jsx';
 import Admin from './pages/Admin.jsx';
 
 const ROUTES = {
-  '/dashboard': ['TradeOne Workstation', Home, true],
-  '/charts': ['Trading Terminal', Charts, true],
+  '/dashboard': ['Home Dashboard', DashboardHome, true],
+  '/tradeone': ['TradeOne Workstation', Home, true],
+  '/charts': ['Multi-Chart Terminal', Charts, true],
   '/scalper': ['Pro Scalper', Scalper, true],
   '/options': ['Option Chain', Options],
   '/orders': ['Order & Trade Book', Orders],
@@ -137,6 +139,15 @@ export default function App() {
   // Explicit 404 route or any route not in ROUTES renders the 404 Not Found page
   if (path === '/404' || !ROUTES[path]) {
     return <NotFound />;
+  }
+
+  // Forward deep-linked chart params on /dashboard?sym=... or ?view= or ?dock= to TradeOne
+  if (path === '/dashboard' && typeof location !== 'undefined' && /(?:\?|&)(?:sym|view|dock)=/.test(location.hash || '')) {
+    const q = (location.hash || '').split('?')[1] || '';
+    if (user && user.phoneVerified) {
+      go('/tradeone?' + q);
+      return null;
+    }
   }
 
   // Protected Trading Desk Routes: Require active session and mandatory verified mobile number
