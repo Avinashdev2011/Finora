@@ -1,19 +1,19 @@
 /* FINORA: trading terminal theme. Dark first, light via data-theme or system. */
 :root {
-  --bg: #07080A;
-  --s1: #0E1013;
-  --s2: #15181D;
-  --s3: #1D2128;
-  --line: #23272F;
-  --fg: #E8EAED;
-  --mut: #8A919E;
-  --up: #17B88C;
-  --dn: #F05B6B;
-  --acc: #6B5BF5;
-  --acc-t: #8E9CFF;
-  --info: #4DA3FF;
-  --warn: #F5B700;
-  --on-acc: #fff;
+  --bg: #000000;
+  --s1: #000000;
+  --s2: #000000;
+  --s3: #000000;
+  --line: #FFFFFF;
+  --fg: #FFFFFF;
+  --mut: #FFFFFF;
+  --up: #089981;
+  --dn: #F23645;
+  --acc: #6E52FA;
+  --acc-t: #6E52FA;
+  --info: #6E52FA;
+  --warn: #F59E0B;
+  --on-acc: #FFFFFF;
   --shadow: 0 12px 40px rgba(0, 0, 0, .55);
   --r: 10px;
   --top: 54px;
@@ -22,32 +22,38 @@
 
 @media (prefers-color-scheme:light) {
   :root:not([data-theme="dark"]) {
-    --bg: #F2F5F9;
+    --bg: #FFFFFF;
     --s1: #FFFFFF;
-    --s2: #EDF1F6;
-    --s3: #E2E8F0;
-    --line: #D9E0EA;
-    --fg: #111827;
-    --mut: #5B6678;
-    --up: #0B8F6C;
-    --dn: #D92D43;
-    --acc: #5B4BE6;
-    --acc-t: #4B3FD1;
-    --info: #1E6FD9;
-    --warn: #B07A00;
-    --shadow: 0 12px 40px rgba(20, 30, 50, .18);
+    --s2: #FFFFFF;
+    --s3: #FFFFFF;
+    --line: #000000;
+    --fg: #000000;
+    --mut: #000000;
+    --up: #089981;
+    --dn: #F23645;
+    --acc: #6E52FA;
+    --acc-t: #6E52FA;
+    --info: #6E52FA;
+    --warn: #F59E0B;
+    --shadow: 0 12px 40px rgba(0, 0, 0, .12);
     color-scheme: light
   }
 }
 
 :root[data-theme="light"] {
-  --bg: #F2F5F9;
+  --bg: #FFFFFF;
   --s1: #FFFFFF;
-  --s2: #EDF1F6;
-  --s3: #E2E8F0;
-  --line: #D9E0EA;
-  --fg: #111827;
-  --mut: #5B6678;
+  --s2: #FFFFFF;
+  --s3: #FFFFFF;
+  --line: #000000;
+  --fg: #000000;
+  --mut: #000000;
+  --up: #089981;
+  --dn: #F23645;
+  --acc: #6E52FA;
+  --acc-t: #6E52FA;
+  --info: #6E52FA;
+  --warn: #F59E0B;
   --up: #0B8F6C;
   --dn: #D92D43;
   --acc: #5B4BE6;
