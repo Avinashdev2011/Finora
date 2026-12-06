@@ -19552,6 +19552,23 @@ textarea:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── True #000000 Black Dashboard & Terminal Surface Override ── */
+:root:not([data-theme="light"]) .to-shell,
+:root:not([data-theme="light"]) .to-hdr,
+:root:not([data-theme="light"]) .dh-wrap,
+:root:not([data-theme="light"]) .dh-hero-card,
+:root:not([data-theme="light"]) .dh-card,
+:root:not([data-theme="light"]) .dh-tile,
+:root:not([data-theme="light"]) .card,
+:root:not([data-theme="light"]) .desk-card,
+:root:not([data-theme="light"]) .scalper-body,
+:root:not([data-theme="light"]) .scalper-desk,
+:root:not([data-theme="light"]) .scalper-chart,
+:root:not([data-theme="light"]) .scalper-bottom {
+  background: #000000 !important;
+  background-color: #000000 !important;
+}
 .acc-shell {
   --acc-bg: #000000;
   --acc-surface: #09090B;
