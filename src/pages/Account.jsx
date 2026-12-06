@@ -11,7 +11,16 @@ import {
 import { feed, angelFeed, saveAngelConfig, M } from '../lib/market.js';
 import { applyTheme } from '../components/Shell.jsx';
 import FreeOtpCard from '../components/FreeOtpCard.jsx';
-import { useAuth, logout, sendEmailOtp, sendPhoneOtp, updateAccountContact } from '../lib/auth.js';
+import PhoneEmailButton from '../components/PhoneEmailButton.jsx';
+import {
+  useAuth,
+  logout,
+  sendEmailOtp,
+  sendPhoneOtp,
+  updateAccountContact,
+  completePhoneEmailAccountUpdate
+} from '../lib/auth.js';
+import { getVerifyHealth } from '../lib/verify.js';
 import { go } from '../lib/router.jsx';
 import { inr, sg, cl, dt } from '../lib/util.js';
 
@@ -31,6 +40,13 @@ export default function Account() {
   const [otpSentMeta, setOtpSentMeta] = useState(null);
   const [otpBusy, setOtpBusy] = useState(false);
   const [otpErr, setOtpErr] = useState('');
+  const [phoneEmailClientId, setPhoneEmailClientId] = useState('');
+
+  useEffect(() => {
+    getVerifyHealth().then((h) => {
+      if (h && h.phoneEmailClientId) setPhoneEmailClientId(String(h.phoneEmailClientId));
+    }).catch(() => {});
+  }, []);
 
   const openContactVerify = (ch) => {
     if (otpChannel === ch) {
@@ -247,11 +263,31 @@ export default function Account() {
                   <strong>
                     {otpChannel === 'email' ? 'Email OTP Verification' : 'Mobile SMS Verification'}
                   </strong>
-                  <span className="free-otp-cost-pill">{otpChannel === 'email' ? 'FREE · ₹0' : 'Firebase SMS'}</span>
+                  <span className="free-otp-cost-pill">
+                    {otpChannel === 'email' ? 'FREE · ₹0' : phoneEmailClientId ? 'Phone.Email Free' : 'Firebase SMS'}
+                  </span>
                 </div>
                 {otpErr && <div className="acct-otp-err">{otpErr}</div>}
 
-                {!otpSentMeta ? (
+                {otpChannel === 'phone' && phoneEmailClientId ? (
+                  <PhoneEmailButton
+                    clientId={phoneEmailClientId}
+                    onVerified={async ({ phone: verifiedPhone, phoneToken }) => {
+                      setOtpBusy(true);
+                      setOtpErr('');
+                      const res = await completePhoneEmailAccountUpdate(verifiedPhone, phoneToken);
+                      setOtpBusy(false);
+                      if (res.ok) {
+                        notify('Mobile number verified successfully!', 'ok');
+                        setOtpChannel('');
+                        setOtpSentMeta(null);
+                      } else {
+                        setOtpErr(res.msg || 'Could not update mobile number.');
+                      }
+                    }}
+                    onError={(m) => setOtpErr(m)}
+                  />
+                ) : !otpSentMeta ? (
                   <form className="acct-otp-inline-form" onSubmit={handleSendAccountOtp}>
                     <input
                       type={otpChannel === 'email' ? 'email' : 'tel'}

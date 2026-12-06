@@ -11,12 +11,15 @@ import {
   checkFirebaseEmailVerified,
   resendFirebaseEmailVerification,
   loginWithPhoneOnly,
+  completePhoneEmailLogin,
   completeVerifiedSignup,
   validateSignupFields,
   normPhone
 } from '../lib/auth.js';
+import { getVerifyHealth } from '../lib/verify.js';
 import LandingHeader from '../components/LandingHeader.jsx';
 import FreeOtpCard from '../components/FreeOtpCard.jsx';
+import PhoneEmailButton from '../components/PhoneEmailButton.jsx';
 import { FcGoogle } from 'react-icons/fc';
 import {
   FiUser,
@@ -68,6 +71,7 @@ export default function AuthPage({ mode = 'login' }) {
 
   // Free Email OTP preview (when free/console email provider is active)
   const [emailOtpMeta, setEmailOtpMeta] = useState(null);
+  const [phoneEmailClientId, setPhoneEmailClientId] = useState('');
 
   // Timers & cooldowns
   const [emailResendTimer, setEmailResendTimer] = useState(0);
@@ -77,6 +81,13 @@ export default function AuthPage({ mode = 'login' }) {
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Detect optional free Phone.Email Client ID from verification backend /health
+  useEffect(() => {
+    getVerifyHealth().then((h) => {
+      if (h && h.phoneEmailClientId) setPhoneEmailClientId(String(h.phoneEmailClientId));
+    }).catch(() => {});
+  }, []);
 
   // Sync tab with prop
   useEffect(() => {
@@ -551,7 +562,25 @@ export default function AuthPage({ mode = 'login' }) {
               {/* A. Phone OTP Login */}
               {loginMethod === 'phone' && (
                 <div>
-                  {!loginOtpSent ? (
+                  {phoneEmailClientId ? (
+                    <div style={{ padding: '8px 0' }}>
+                      <p className="mut sm" style={{ textAlign: 'center', margin: '0 0 8px', fontSize: 12.5 }}>
+                        Verify your mobile number via Phone.Email (Free SMS OTP) to sign in:
+                      </p>
+                      <PhoneEmailButton
+                        clientId={phoneEmailClientId}
+                        onVerified={async ({ phone: verifiedPhone, phoneToken }) => {
+                          setLoading(true);
+                          setErr('');
+                          const r = await completePhoneEmailLogin(verifiedPhone, phoneToken);
+                          setLoading(false);
+                          if (r.ok) go('/dashboard');
+                          else setErr(r.msg || 'Could not sign in with this mobile number.');
+                        }}
+                        onError={(m) => setErr(m)}
+                      />
+                    </div>
+                  ) : !loginOtpSent ? (
                     <form onSubmit={handleSendLoginPhoneOtp}>
                       <div className="field" style={{ marginBottom: 12 }}>
                         <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
@@ -965,7 +994,34 @@ export default function AuthPage({ mode = 'login' }) {
                     <span className="auth-status-badge verified">Verified</span>
                   </div>
 
-                  {!phoneOtpSent ? (
+                  {phoneEmailClientId ? (
+                    <div style={{ padding: '6px 0' }}>
+                      <p className="mut sm" style={{ textAlign: 'center', margin: '0 0 8px', fontSize: 12.5 }}>
+                        Verify your Indian mobile number using Phone.Email (Free SMS OTP):
+                      </p>
+                      <PhoneEmailButton
+                        clientId={phoneEmailClientId}
+                        onVerified={async ({ phone: verifiedPhone, phoneToken }) => {
+                          setLoading(true);
+                          setErr('');
+                          const r = await completeVerifiedSignup({
+                            name,
+                            email,
+                            phone: verifiedPhone,
+                            password,
+                            emailToken,
+                            firebaseEmailIdToken,
+                            phoneToken,
+                            firebaseGoogleIdToken
+                          });
+                          setLoading(false);
+                          if (r.ok) go('/dashboard');
+                          else setErr(r.msg || 'Could not finalize account registration.');
+                        }}
+                        onError={(m) => setErr(m)}
+                      />
+                    </div>
+                  ) : !phoneOtpSent ? (
                     <form onSubmit={handleSendMobileOtp}>
                       <div className="field" style={{ marginBottom: 12 }}>
                         <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>

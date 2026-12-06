@@ -42,14 +42,23 @@ const SECRET = env.OTP_SECRET || (PROD ? '' : crypto.randomBytes(32).toString('h
 if (!SECRET || SECRET.length < 24) { console.error('OTP_SECRET (24+ chars) is required in production.'); process.exit(1); }
 
 const FIREBASE_API_KEY = env.FIREBASE_API_KEY || 'AIzaSyAE9ZyMVhnNLXIwOwDWL3LBYjdei1nTdMk';
+const PHONE_EMAIL_CLIENT_ID = String(env.PHONE_EMAIL_CLIENT_ID || '').trim();
 
-// Auto-detect providers if keys are supplied in environment; defaults to 100% free built-in OTP
+// Auto-detect providers if keys are supplied in environment
 const emailProv =
   env.EMAIL_PROVIDER ||
   ((env.SMTP_USER && env.SMTP_PASS) ? 'smtp' : env.BREVO_API_KEY ? 'brevo' : 'free');
 const smsProv =
   env.SMS_PROVIDER ||
-  (env.FAST2SMS_API_KEY ? 'fast2sms' : env.TWILIO_SID ? 'twilio' : env.MSG91_AUTHKEY ? 'msg91' : 'firebase');
+  (PHONE_EMAIL_CLIENT_ID
+    ? 'phone_email'
+    : env.FAST2SMS_API_KEY
+    ? 'fast2sms'
+    : env.TWILIO_SID
+    ? 'twilio'
+    : env.MSG91_AUTHKEY
+    ? 'msg91'
+    : 'firebase');
 
 const CFG = {
   port: +env.PORT || 8787,
@@ -297,6 +306,9 @@ const senders = {
       console.log(`[Mobile SMS Code -> ${to}] ${code}`);
       return { delivered: true, free: true, provider: 'console', devCode: code };
     },
+    phone_email: async () => {
+      throw new Error('Mobile OTP is handled by the Phone.Email verification widget.');
+    },
     firebase: async () => {
       throw new Error('Mobile SMS OTP is handled directly via Firebase Phone Authentication.');
     },
@@ -368,6 +380,43 @@ function parseVerifyToken(token, ch, target) {
 }
 function verifyTokenRaw(p, s) { return safeEq(Buffer.from(s), Buffer.from(b64u(hmac('tok|' + p)))); }
 function verifyToken(token, ch, target) { return !!parseVerifyToken(token, ch, target); }
+
+async function handlePhoneEmailVerify(req, res, body) {
+  const rawUrl = String(body.userJsonUrl || body.user_json_url || '').trim();
+  let parsed;
+  try { parsed = new URL(rawUrl); } catch (e) { return bad(res, 400, 'Invalid Phone.Email verification URL.'); }
+  if (parsed.protocol !== 'https:' || parsed.hostname !== 'user.phone.email' || parsed.port) {
+    return bad(res, 400, 'Untrusted Phone.Email verification host.');
+  }
+  const replayKey = 'pe:' + parsed.pathname;
+  if (usedJti.has(replayKey)) {
+    return bad(res, 400, 'This Phone.Email verification proof has already been used.');
+  }
+  let r;
+  try {
+    r = await fetch(parsed.toString(), { signal: AbortSignal.timeout(10000) });
+  } catch (e) {
+    return bad(res, 502, 'Could not reach Phone.Email verification service.');
+  }
+  if (!r || !r.ok) return bad(res, 400, 'Phone.Email verification proof is invalid or expired.');
+  let data;
+  try { data = await r.json(); } catch (e) { return bad(res, 400, 'Malformed Phone.Email response.'); }
+
+  const cc = String(data.user_country_code || data.country_code || '+91').replace(/\D/g, '');
+  const num = String(data.user_phone_number || data.user_phone_no || data.phone_no || '').replace(/\D/g, '');
+  const formatted = normPhone(cc + num) || normPhone(num);
+  if (!formatted) {
+    return bad(res, 400, 'Phone.Email returned an unsupported mobile number format (10-digit Indian mobile expected).');
+  }
+  usedJti.add(replayKey);
+  return send(res, 200, {
+    ok: true,
+    verified: true,
+    channel: 'phone',
+    phone: formatted,
+    token: sign({ c: 'phone', t: formatted, exp: Date.now() + CFG.tokenTtl, j: crypto.randomUUID() }),
+  });
+}
 function parseSessionToken(token) {
   if (typeof token !== 'string') return null;
   const [p, s] = token.split('.');
@@ -789,7 +838,8 @@ const server = http.createServer(async (req, res) => {
         email: CFG.emailProvider,
         sms: CFG.smsProvider,
         freeEmail: ['free', 'ethereal', 'free_mail', 'free_code', 'console'].includes(CFG.emailProvider),
-        freeSms: ['free_code', 'free_sms', 'console'].includes(CFG.smsProvider),
+        freeSms: ['free_code', 'free_sms', 'console', 'phone_email'].includes(CFG.smsProvider),
+        phoneEmailClientId: PHONE_EMAIL_CLIENT_ID,
         angel: !!env.ANGEL_API_KEY,
       });
     }
@@ -941,6 +991,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (reqPath === '/api/otp/send') return await otpSend(req, res, body, clientIp(req));
     if (reqPath === '/api/otp/verify') return otpVerify(req, res, body);
+    if (reqPath === '/api/otp/phone-email') return await handlePhoneEmailVerify(req, res, body);
     if (reqPath === '/api/verify/check') return send(res, 200, { ok: true, valid: verifyToken(body.token, body.channel, body.target) });
     if (reqPath === '/api/auth/register') return await handleAuthRegister(req, res, body);
     if (reqPath === '/api/auth/login') return handleAuthLogin(req, res, body);

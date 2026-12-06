@@ -392,6 +392,23 @@ export async function verifyEmailOtp(email, code) {
 }
 
 // ── 5. Phone-Only Direct Sign-In (Requires already registered verified account) ──
+export async function completePhoneEmailLogin(phone, phoneToken) {
+  const formatted = normPhone(phone);
+  if (!formatted || !phoneToken) return { ok: false, msg: 'Invalid Phone.Email verification proof.' };
+  const res = await loginWithPhoneAccount({ phone: formatted, phoneToken });
+  if (res.ok && res.user) {
+    const s = { ...res.user, sessionToken: res.sessionToken, ts: Date.now() };
+    set(s);
+    mutate((st) => { st.name = s.name.split(' ')[0]; });
+    return { ok: true, user: s };
+  }
+  return {
+    ok: false,
+    needSignup: !!res.needSignup,
+    msg: res.error || 'No verified account found for this mobile number. Please sign up first.'
+  };
+}
+
 export async function loginWithPhoneOnly(phone, code) {
   const v = await verifyPhoneOtp(code, phone);
   if (!v.ok) return v;
@@ -555,6 +572,27 @@ export async function updateAccountContact({ channel, target, code }) {
   };
   set(nextSession);
   return { ok: true, user: nextSession };
+}
+
+export async function completePhoneEmailAccountUpdate(phone, phoneToken) {
+  const formatted = normPhone(phone);
+  const curSession = getAuth();
+  if (!formatted || !phoneToken || !curSession?.sessionToken) {
+    return { ok: false, msg: 'Could not bind verified phone number.' };
+  }
+  const res = await updateVerifiedContact({
+    sessionToken: curSession.sessionToken,
+    channel: 'phone',
+    target: formatted,
+    token: phoneToken
+  });
+  if (!res.ok) return { ok: false, msg: res.error || 'Could not update verified mobile number.' };
+  if (res.user && getAuth()) {
+    const nextSession = { ...curSession, ...res.user, sessionToken: res.sessionToken || curSession.sessionToken, ts: Date.now() };
+    set(nextSession);
+    return { ok: true, user: nextSession };
+  }
+  return { ok: false, msg: 'Session ended before update completed.' };
 }
 
 // ── 9. Sign Out ───────────────────────────────────────────────────

@@ -56,6 +56,12 @@ server.listen(0, async () => {
     assert.equal(s, 200);
     assert.equal(j.user.phone, '+919876543218');
 
+    // Phone.Email SSRF & host validation checks
+    [s, j] = await call('/api/otp/phone-email', { userJsonUrl: 'http://user.phone.email/test.json' });
+    assert.equal(s, 400);
+    [s, j] = await call('/api/otp/phone-email', { userJsonUrl: 'https://evil.example.com/test.json' });
+    assert.equal(s, 400);
+
     // Angel One SmartAPI Endpoint Tests
     const getStatus = await fetch(base + '/api/angel/status');
     assert.equal(getStatus.status, 200);
