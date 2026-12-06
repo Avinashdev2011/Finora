@@ -17096,3 +17096,383 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* ================================================================
+   WELCOME / LANDING INTERACTIVE CSS ANIMATIONS & EFFECTS
+   ================================================================ */
+@keyframes lpAuroraMove {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-2%, 2%, 0) scale(1.06);
+  }
+}
+
+@keyframes lpGradientFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes lpOrbitSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes lpTickerMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes lpTabFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lpFaqReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Scroll-reactive Floating Header */
+.lp-header.is-scrolled {
+  top: 10px;
+}
+
+.lp-header.is-scrolled .lp-header-row {
+  height: 54px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 36px -6px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(110, 82, 250, 0.16);
+}
+
+/* Interactive Aurora + Dot Grid Hero Backdrop */
+.lp-hero {
+  overflow: hidden;
+  padding-top: 108px;
+}
+
+.lp-hero > .lp-wrap {
+  position: relative;
+  z-index: 2;
+}
+
+.lp-hero-aurora {
+  position: absolute;
+  inset: -12% -10% -18% -10%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(640px 360px at 78% 28%, rgba(110, 82, 250, 0.14), transparent 65%),
+    radial-gradient(520px 320px at 18% 72%, rgba(0, 179, 134, 0.11), transparent 65%),
+    radial-gradient(420px 260px at 50% 10%, rgba(59, 130, 246, 0.09), transparent 65%),
+    radial-gradient(rgba(110, 82, 250, 0.13) 1px, transparent 1px);
+  background-size: auto, auto, auto, 24px 24px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 60%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 60%, transparent 100%);
+  animation: lpAuroraMove 14s ease-in-out infinite;
+}
+
+/* Animated Shimmer Gradient Headline Accent */
+.lp-accent {
+  background: linear-gradient(110deg, #6E52FA 0%, #3B82F6 35%, #00B386 68%, #6E52FA 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: lpGradientFlow 6s ease infinite;
+}
+
+/* Primary CTA Shine Sweep */
+.lp-btn-primary {
+  position: relative;
+  overflow: hidden;
+}
+
+.lp-btn-primary::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 75%;
+  height: 100%;
+  background: linear-gradient(110deg, transparent 10%, rgba(255, 255, 255, 0.34) 50%, transparent 90%);
+  transform: skewX(-18deg);
+  transition: left 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.lp-btn-primary:hover::before {
+  left: 140%;
+}
+
+/* Interactive 3D Perspective Tilt + Orbital Halo on Hero Visual */
+.lp-hero-visual {
+  perspective: 1100px;
+}
+
+.lp-hero-img-wrap.lp-tilt-stage {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), filter 0.3s ease;
+  transform-style: preserve-3d;
+}
+
+.lp-hero-img-wrap.lp-tilt-stage:hover {
+  filter: drop-shadow(0 24px 44px rgba(110, 82, 250, 0.2));
+}
+
+.lp-hero-orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 84%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(110, 82, 250, 0.28);
+  box-shadow: 0 0 60px rgba(110, 82, 250, 0.08);
+  pointer-events: none;
+  z-index: 0;
+  animation: lpOrbitSpin 32s linear infinite;
+}
+
+.lp-hero-img-wrap .lp-hero-img {
+  position: relative;
+  z-index: 2;
+}
+
+.lp-float-badge {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.2s ease;
+}
+
+.lp-float-badge:hover {
+  transform: translateY(-4px) scale(1.04) !important;
+  box-shadow: 0 18px 36px -6px rgba(110, 82, 250, 0.24);
+}
+
+/* Infinite Live Exchange Ticker Marquee */
+.lp-ticker-bar {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  background: linear-gradient(90deg, #f8f9fd, #ffffff, #f8f9fd);
+  border-top: 1px solid #ececf4;
+  border-bottom: 1px solid #ececf4;
+  padding: 10px 0;
+  position: relative;
+}
+
+.lp-ticker-bar::before,
+.lp-ticker-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 48px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.lp-ticker-bar::before {
+  left: 0;
+  background: linear-gradient(90deg, #ffffff, transparent);
+}
+
+.lp-ticker-bar::after {
+  right: 0;
+  background: linear-gradient(270deg, #ffffff, transparent);
+}
+
+.lp-ticker-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  animation: lpTickerMarquee 34s linear infinite;
+}
+
+.lp-ticker-bar:hover .lp-ticker-track {
+  animation-play-state: paused;
+}
+
+.lp-ticker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #e6e8f0;
+  border-radius: 999px;
+  padding: 5px 13px;
+  font-size: 12.5px;
+  color: #1e293b;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.lp-ticker-pill:hover {
+  border-color: #6E52FA;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(110, 82, 250, 0.14);
+}
+
+.lp-ticker-sym {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.lp-ticker-px {
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 600;
+  color: #334155;
+}
+
+.lp-ticker-chg.up {
+  color: #059669;
+  font-weight: 700;
+}
+
+.lp-ticker-chg.dn {
+  color: #e11d48;
+  font-weight: 700;
+}
+
+/* Pointer Spotlight Glow Cards */
+.lp-spotlight {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.lp-spotlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: radial-gradient(280px circle at var(--sx, 50%) var(--sy, 50%), rgba(110, 82, 250, 0.12), transparent 72%);
+  transition: opacity 0.25s ease;
+}
+
+.lp-spotlight:hover::after {
+  opacity: 1;
+}
+
+.lp-spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Smooth Tab Content Entrance & Active Pill Depth */
+.lp-tab-enter {
+  animation: lpTabFade 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lp-tabs-bar .lp-tab {
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.22s ease, transform 0.18s ease;
+}
+
+.lp-tabs-bar .lp-tab:hover:not(.active) {
+  transform: translateY(-1px);
+  color: #6E52FA;
+}
+
+.lp-suite-mini-card {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.22s ease;
+}
+
+.lp-suite-mini-card:hover {
+  transform: translateY(-3px);
+}
+
+/* Scroll-Triggered Stagger Reveal */
+.lp-reveal {
+  opacity: 0;
+  transform: translateY(20px) scale(0.988);
+  transition:
+    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lp-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Animated FAQ Accordion */
+.lp-faq-item {
+  transition: border-color 0.2s ease, box-shadow 0.24s ease, transform 0.2s ease;
+}
+
+.lp-faq-item:hover {
+  transform: translateY(-1px);
+}
+
+.lp-faq-icon {
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lp-faq-item.open .lp-faq-icon {
+  transform: rotate(180deg);
+}
+
+.lp-faq-a {
+  animation: lpFaqReveal 0.24s ease;
+}
+
+@media (max-width: 768px) {
+  .lp-hero {
+    padding-top: 96px;
+  }
+
+  .lp-hero-img-wrap.lp-tilt-stage {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-hero-aurora,
+  .lp-accent,
+  .lp-hero-orbit,
+  .lp-ticker-track,
+  .lp-float-top,
+  .lp-float-bottom,
+  .lp-eyebrow-dot,
+  .lp-pulse-dot::after {
+    animation: none !important;
+  }
+  .lp-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

@@ -593,6 +593,21 @@ const LEGAL = {
   },
 };
 
+const HERO_TICKER_ITEMS = [
+  { sym: 'NIFTY 50', px: '25,698.90', chg: '+0.44%', up: true },
+  { sym: 'SENSEX', px: '83,796.94', chg: '+0.41%', up: true },
+  { sym: 'BANKNIFTY', px: '64,118.75', chg: '+1.33%', up: true },
+  { sym: 'RELIANCE', px: '₹1,341.60', chg: '+0.44%', up: true },
+  { sym: 'TCS', px: '₹2,546.00', chg: '+1.84%', up: true },
+  { sym: 'ICICIBANK', px: '₹1,663.00', chg: '+1.22%', up: true },
+  { sym: 'INFY', px: '₹1,171.30', chg: '+1.69%', up: true },
+  { sym: 'TATASTEEL', px: '₹164.20', chg: '+4.85%', up: true },
+  { sym: 'CRUDEOIL MCX', px: '₹6,480.00', chg: '+1.65%', up: true },
+  { sym: 'GOLD 1KG', px: '₹72,450.00', chg: '+0.42%', up: true },
+  { sym: 'USDINR', px: '₹84.42', chg: '+0.09%', up: true },
+  { sym: 'NIFTY 25700 CE', px: '₹142.50', chg: '+18.4%', up: true },
+];
+
 /* ─── Main Component ───────────────────────────────────────── */
 
 export default function Landing() {
@@ -608,6 +623,8 @@ export default function Landing() {
   const [copiedCode, setCopiedCode] = useState(false);
   const [selectedPocket, setSelectedPocket] = useState(0);
   const [activeSuiteTab, setActiveSuiteTab] = useState(0);
+  const heroWrapRef = useRef(null);
+  const lpRootRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.classList.add('lp-mode');
@@ -617,6 +634,61 @@ export default function Landing() {
       document.body.classList.remove('lp-mode');
     };
   }, []);
+
+  // Scroll-reveal observer for smooth interactive section entrances
+  useEffect(() => {
+    const root = lpRootRef.current;
+    if (!root) return;
+    const targets = root.querySelectorAll(
+      '.lp-sec-hd, .lp-showcase-card, .lp-suite-mini-card, .lp-tab-card, .lp-market-analytics-banner, .lp-academy-card, .lp-pricing-banner, .lp-calc-box, .lp-price-card, .lp-cmp-card, .lp-faq-item, .lp-cta-grid'
+    );
+    targets.forEach((el) => el.classList.add('lp-reveal'));
+    if (typeof IntersectionObserver === 'undefined') {
+      targets.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+    );
+    targets.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  const handleHeroPointerMove = (e) => {
+    const el = heroWrapRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / Math.max(1, rect.width);
+    const y = (e.clientY - rect.top) / Math.max(1, rect.height);
+    const rx = (0.5 - y) * 10;
+    const ry = (x - 0.5) * 12;
+    el.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+    el.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+    el.style.setProperty('--px', `${(x * 100).toFixed(1)}%`);
+    el.style.setProperty('--py', `${(y * 100).toFixed(1)}%`);
+  };
+
+  const handleHeroPointerLeave = () => {
+    const el = heroWrapRef.current;
+    if (!el) return;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+  };
+
+  const handleSpotlightMove = (e) => {
+    const card = e.currentTarget;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--sx', `${Math.round(e.clientX - r.left)}px`);
+    card.style.setProperty('--sy', `${Math.round(e.clientY - r.top)}px`);
+  };
 
   const handleCopyCode = () => {
     try {
@@ -708,13 +780,14 @@ export default function Landing() {
   const annualSavings = calculatedBrokerFee * 12;
 
   return (
-    <div className="lp">
+    <div className="lp" ref={lpRootRef}>
 
       {/* ── Header ─────────────────────────────────── */}
       <LandingHeader onScrollTo={scrollTo} />
 
-      {/* ── Hero with Investment Target SVG Illustration ── */}
-      <section className="lp-hero">
+      {/* ── Hero with Interactive Aurora, Tilt & Orbit Visual ── */}
+      <section className="lp-hero" onPointerMove={handleHeroPointerMove} onPointerLeave={handleHeroPointerLeave}>
+        <div className="lp-hero-aurora" aria-hidden="true" />
         <div className="lp-wrap lp-hero-grid">
           <div className="lp-hero-content">
             <p className="lp-eyebrow lp-anim lp-anim-1">
@@ -743,7 +816,8 @@ export default function Landing() {
           </div>
 
           <div className="lp-hero-visual lp-anim lp-anim-3">
-            <div className="lp-hero-img-wrap">
+            <div className="lp-hero-img-wrap lp-tilt-stage" ref={heroWrapRef}>
+              <div className="lp-hero-orbit" aria-hidden="true" />
               {/* Pocketful-style floating badges */}
               <div className="lp-float-badge lp-float-top">
                 <span className="lp-float-icon">₹</span>
@@ -770,6 +844,24 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      {/* ── Infinite Live Exchange Ticker Marquee ── */}
+      <div className="lp-ticker-bar" aria-label="Live market snapshot ticker">
+        <div className="lp-ticker-track">
+          {[...HERO_TICKER_ITEMS, ...HERO_TICKER_ITEMS].map((item, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className="lp-ticker-pill"
+              onClick={() => go('/signup')}
+            >
+              <span className="lp-ticker-sym">{item.sym}</span>
+              <span className="lp-ticker-px">{item.px}</span>
+              <span className={'lp-ticker-chg ' + (item.up ? 'up' : 'dn')}>{item.chg}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* ── Stats Bar with Live Indicator ── */}
       <section className="lp-stats">
@@ -825,7 +917,7 @@ export default function Landing() {
           {(() => {
             const slide = SUITE_SHOWCASE_DATA[activeSuiteTab] || SUITE_SHOWCASE_DATA[0];
             return (
-              <div className="lp-showcase-card lp-suite-panel" id={slide.anchor}>
+              <div key={slide.id} className="lp-showcase-card lp-suite-panel lp-spotlight lp-tab-enter" id={slide.anchor} onPointerMove={handleSpotlightMove}>
                 <div className="lp-showcase-info">
                   <div className="lp-showcase-header">
                     <span className="lp-sec-pill">{slide.tag}</span>
@@ -901,7 +993,7 @@ export default function Landing() {
 
           {/* Interactive Card */}
           <div className="lp-tab-content">
-            <div className="lp-tab-card">
+            <div key={selectedMarket.id} className="lp-tab-card lp-spotlight lp-tab-enter" onPointerMove={handleSpotlightMove}>
               <div className="lp-tab-card-left">
                 <span className="lp-tab-tag">{selectedMarket.label}</span>
                 <h3 className="lp-tab-h3">{selectedMarket.headline}</h3>
@@ -989,7 +1081,7 @@ export default function Landing() {
 
           <div className="lp-academy-grid">
             {ACADEMY_TRACKS.map((t) => (
-              <div key={t.title} className="lp-academy-card">
+              <div key={t.title} className="lp-academy-card lp-spotlight" onPointerMove={handleSpotlightMove}>
                 <span className="lp-academy-tag">{t.tag}</span>
                 <h3 className="lp-academy-title">{t.title}</h3>
                 <p className="lp-academy-desc">{t.desc}</p>
@@ -1080,7 +1172,7 @@ export default function Landing() {
 
           <div className="lp-price-grid">
             {PRICING.map((p) => (
-              <div key={p.label} className="lp-price-card">
+              <div key={p.label} className="lp-price-card lp-spotlight" onPointerMove={handleSpotlightMove}>
                 <div className="lp-price-label">{p.label}</div>
                 <div className="lp-price-val">{p.price}</div>
                 <div className="lp-price-note">{p.note}</div>

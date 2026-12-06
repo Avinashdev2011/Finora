@@ -4,7 +4,15 @@ import { FiArrowRight, FiMenu, FiX } from 'react-icons/fi';
 
 export default function LandingHeader({ onScrollTo }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Close on Escape or click outside
   useEffect(() => {
@@ -36,7 +44,7 @@ export default function LandingHeader({ onScrollTo }) {
   };
 
   return (
-    <header className="lp-header">
+    <header className={'lp-header' + (scrolled ? ' is-scrolled' : '')}>
       <div className="lp-wrap lp-header-row">
         {/* Brand Logo */}
         <Link to="/" className="lp-logo" onClick={() => setMenuOpen(false)}>
