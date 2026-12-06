@@ -19003,6 +19003,33 @@ textarea:focus {
   }
 }
 
+/* ── Global Button Non-Wrapping & Zero-Overflow Guard ────────── */
+.btn,
+.lp-btn-primary,
+.lp-btn-ghost,
+.lp-nav-btn,
+.lp-tab,
+.lp-billing-btn,
+.lp-step-pill,
+.lp-plan-btn,
+.auth-submit-btn,
+.to-btn-primary {
+  white-space: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 480px) {
+  .lp-btn-lg,
+  .lp-plan-btn,
+  .lp-btn-primary,
+  .lp-btn-ghost {
+    padding-left: 16px;
+    padding-right: 16px;
+    font-size: 13.5px;
+  }
+}
+
 /* ── Virtual Capital Top-Up Info Banner (+₹5,00,000 for ₹50) ─── */
 .lp-topup-banner {
   display: grid;
