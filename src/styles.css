@@ -19202,15 +19202,24 @@ textarea:focus-visible {
 
 /* ── Modern User Profile & Account Dashboard Polish (Single-Hue) ── */
 .acct-page {
-  max-width: 1280px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 20px clamp(14px, 3vw, 28px) 48px;
+  padding: 24px clamp(14px, 3vw, 28px) 56px;
+}
+
+.acct-top-bar {
+  background: #12151E;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin-bottom: 22px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
 .acct-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 18px;
   align-items: start;
 }
 
@@ -19220,10 +19229,30 @@ textarea:focus-visible {
 }
 
 .acct-card {
+  background: #12151E !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  padding: 22px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
   box-sizing: border-box;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.acct-card:hover {
+  border-color: rgba(110, 82, 250, 0.42) !important;
+}
+
+.acct-verify-row {
+  background: #0B0D12 !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+.acct-kpi {
+  background: #0B0D12 !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
 }
 
 .acct-table-wrap,
