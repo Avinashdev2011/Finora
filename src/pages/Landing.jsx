@@ -546,6 +546,10 @@ const FAQS = [
     a: 'Pro Trader (₹299/mo or ₹1,999/yr) unlocks ₹25L virtual cash, 4-chart splits, 123+ studies, option Greeks, 5Y bar replay, and strategy backtesting. Quant Desk (₹499/mo or ₹3,499/yr) scales to ₹50L virtual cash, 8-chart matrix layouts, Custom Formula Studio, and Algo Webhooks.',
   },
   {
+    q: 'How do I increase my virtual trading capital?',
+    a: 'Every plan comes pre-funded (₹10L on Starter Free, ₹25L on Pro, ₹50L on Quant Desk). Anytime you want more virtual buying power on any plan, you can increase your virtual capital by +₹5,00,000 for just ₹50.',
+  },
+  {
     q: 'Can I lose any real money?',
     a: 'Never. All trades execute against your virtual paper balance with zero real deposits, zero withdrawals, and zero financial risk.',
   },
@@ -677,7 +681,7 @@ export default function Landing() {
     window.addEventListener('resize', onScroll, { passive: true });
 
     const revealGroups = [
-      { sel: '.lp-sec-hd, .lp-tabs-container, .lp-scrolly-grid, .lp-trial-banner, .lp-cmp-card', cls: 'lp-reveal' },
+      { sel: '.lp-sec-hd, .lp-tabs-container, .lp-scrolly-grid, .lp-trial-banner, .lp-topup-banner, .lp-cmp-card', cls: 'lp-reveal' },
       { sel: '.lp-stat, .lp-plan-card, .lp-faq-item', cls: 'lp-reveal', stagger: 85 },
       { sel: '.lp-faq-side, .lp-cta-text', cls: 'lp-reveal-left' },
       { sel: '.lp-cta-visual', cls: 'lp-reveal-right' },
@@ -1354,6 +1358,28 @@ export default function Landing() {
               </ul>
               <Link to="/signup" className="lp-btn-primary lp-plan-btn">
                 Start 2-Week Quant Trial <FiArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+
+          {/* Virtual Capital Top-Up Pack Banner */}
+          <div className="lp-topup-banner lp-spotlight" onPointerMove={handleSpotlightMove}>
+            <div className="lp-topup-left">
+              <span className="lp-sec-pill">INSTANT CAPITAL TOP-UP</span>
+              <h3 className="lp-topup-h3">
+                Increase Virtual Capital by <span className="lp-accent">+₹5,00,000</span> for ₹50.
+              </h3>
+              <p className="lp-topup-p">
+                Need extra virtual margin to scale multi-lot F&amp;O options or MCX trades? Top up your paper balance by <strong>₹5,00,000</strong> anytime for just <strong>₹50</strong>.
+              </p>
+            </div>
+            <div className="lp-topup-right">
+              <div className="lp-topup-pack">
+                <span className="lp-topup-amt">+₹5,00,000</span>
+                <span className="lp-topup-cost">for just <strong>₹50</strong></span>
+              </div>
+              <Link to="/signup" className="lp-btn-primary">
+                Increase Capital <FiArrowRight size={14} />
               </Link>
             </div>
           </div>
