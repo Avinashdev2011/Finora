@@ -16,6 +16,7 @@ import {
   normPhone
 } from '../lib/auth.js';
 import LandingHeader from '../components/LandingHeader.jsx';
+import FreeOtpCard from '../components/FreeOtpCard.jsx';
 import { FcGoogle } from 'react-icons/fc';
 import {
   FiUser,
@@ -64,6 +65,11 @@ export default function AuthPage({ mode = 'login' }) {
   const [loginPhone, setLoginPhone] = useState('');
   const [loginPhoneOtp, setLoginPhoneOtp] = useState('');
   const [loginOtpSent, setLoginOtpSent] = useState(false);
+
+  // Free OTP Virtual Inbox previews (only set when free provider / devCode is active)
+  const [loginOtpMeta, setLoginOtpMeta] = useState(null);
+  const [emailOtpMeta, setEmailOtpMeta] = useState(null);
+  const [phoneOtpMeta, setPhoneOtpMeta] = useState(null);
 
   // Timers & cooldowns
   const [emailResendTimer, setEmailResendTimer] = useState(0);
@@ -172,6 +178,7 @@ export default function AuthPage({ mode = 'login' }) {
       if (r.ok) {
         setLoginOtpSent(true);
         setPhoneResendTimer(30);
+        setLoginOtpMeta(r.devCode ? { code: r.devCode, provider: r.provider, target: '+91 ' + loginPhone } : null);
         setInfo(r.msg || `Verification code sent to +91 ${loginPhone}.`);
       } else {
         setErr(r.msg || 'Could not send SMS code.');
@@ -272,6 +279,11 @@ export default function AuthPage({ mode = 'login' }) {
           setEmailVerifyMode(emailRes.mode || 'otp');
           setStage(2); // Advance to Email OTP verification stage
           setEmailResendTimer(30);
+          setEmailOtpMeta(
+            emailRes.devCode
+              ? { code: emailRes.devCode, previewUrl: emailRes.previewUrl || '', provider: emailRes.provider, target: email.trim().toLowerCase() }
+              : null
+          );
           setInfo(emailRes.msg || `Verification code dispatched to ${email}.`);
         }
       } else {
@@ -300,6 +312,7 @@ export default function AuthPage({ mode = 'login' }) {
         if (r.emailToken) setEmailToken(r.emailToken);
         // Sequential redirect: Email is verified -> Immediately redirect to Mobile verification!
         setStage(3);
+        setEmailOtpMeta(null);
         setInfo('Email verified successfully! Now complete mandatory mobile verification.');
         // Auto-dispatch SMS if phone number was prefilled
         if (phone && phone.length === 10) {
@@ -307,6 +320,8 @@ export default function AuthPage({ mode = 'login' }) {
             if (pRes.ok) {
               setPhoneOtpSent(true);
               setPhoneResendTimer(30);
+              setPhoneOtpMeta(pRes.devCode ? { code: pRes.devCode, provider: pRes.provider, target: '+91 ' + phone } : null);
+              if (pRes.msg) setInfo(pRes.msg);
             }
           });
         }
@@ -355,6 +370,7 @@ export default function AuthPage({ mode = 'login' }) {
       if (r.ok) {
         setPhoneOtpSent(true);
         setPhoneResendTimer(30);
+        setPhoneOtpMeta(r.devCode ? { code: r.devCode, provider: r.provider, target: '+91 ' + phone } : null);
         setInfo(r.msg || `SMS verification code sent to +91 ${phone}.`);
       } else {
         setErr(r.msg || 'Could not send SMS code.');
@@ -582,6 +598,14 @@ export default function AuthPage({ mode = 'login' }) {
                     </form>
                   ) : (
                     <form onSubmit={handleVerifyLoginPhoneOtp}>
+                      {loginOtpMeta && (
+                        <FreeOtpCard
+                          channel="phone"
+                          target={loginOtpMeta.target}
+                          code={loginOtpMeta.code}
+                          onAutoFill={(c) => { setLoginPhoneOtp(c); setErr(''); }}
+                        />
+                      )}
                       <div className="field" style={{ marginBottom: 12 }}>
                         <div className="row between" style={{ marginBottom: 4 }}>
                           <label className="sm" style={{ fontWeight: 600, color: '#334155', fontSize: 13 }}>
@@ -615,7 +639,7 @@ export default function AuthPage({ mode = 'login' }) {
                           <button
                             type="button"
                             style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 11.5, cursor: 'pointer' }}
-                            onClick={() => { setLoginOtpSent(false); setLoginPhoneOtp(''); }}
+                            onClick={() => { setLoginOtpSent(false); setLoginPhoneOtp(''); setLoginOtpMeta(null); }}
                           >
                             Change Number
                           </button>
@@ -910,6 +934,16 @@ export default function AuthPage({ mode = 'login' }) {
                         We sent a 6-digit verification code to <b>{email}</b>.
                       </p>
 
+                      {emailOtpMeta && (
+                        <FreeOtpCard
+                          channel="email"
+                          target={emailOtpMeta.target}
+                          code={emailOtpMeta.code}
+                          previewUrl={emailOtpMeta.previewUrl}
+                          onAutoFill={(c) => { setEmailOtp(c); setErr(''); }}
+                        />
+                      )}
+
                       <div className="field" style={{ marginBottom: 12 }}>
                         <div className="auth-input-wrapper">
                           <input
@@ -930,10 +964,16 @@ export default function AuthPage({ mode = 'login' }) {
                             disabled={emailResendTimer > 0 || loading}
                             onClick={async () => {
                               setLoading(true);
+                              setErr('');
                               const res = await sendEmailOtp(email, password, name);
                               setLoading(false);
                               if (res.ok) {
                                 setEmailResendTimer(30);
+                                setEmailOtpMeta(
+                                  res.devCode
+                                    ? { code: res.devCode, previewUrl: res.previewUrl || '', provider: res.provider, target: email.trim().toLowerCase() }
+                                    : null
+                                );
                                 setInfo(res.msg);
                               } else setErr(res.msg);
                             }}
@@ -1009,6 +1049,14 @@ export default function AuthPage({ mode = 'login' }) {
                     </form>
                   ) : (
                     <form onSubmit={handleVerifyMobileAndComplete}>
+                      {phoneOtpMeta && (
+                        <FreeOtpCard
+                          channel="phone"
+                          target={phoneOtpMeta.target}
+                          code={phoneOtpMeta.code}
+                          onAutoFill={(c) => { setPhoneOtp(c); setErr(''); }}
+                        />
+                      )}
                       <div className="field" style={{ marginBottom: 12 }}>
                         <div className="row between" style={{ marginBottom: 4 }}>
                           <label className="sm" style={{ fontWeight: 600, color: '#334155', fontSize: 13 }}>
@@ -1042,7 +1090,7 @@ export default function AuthPage({ mode = 'login' }) {
                           <button
                             type="button"
                             style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 11.5, cursor: 'pointer' }}
-                            onClick={() => { setPhoneOtpSent(false); setPhoneOtp(''); }}
+                            onClick={() => { setPhoneOtpSent(false); setPhoneOtp(''); setPhoneOtpMeta(null); }}
                           >
                             Change Number
                           </button>
@@ -1078,7 +1126,7 @@ export default function AuthPage({ mode = 'login' }) {
           {/* Footer Security Badge */}
           <div className="auth-card-footer-badge">
             <FiShield className="up" />
-            <span>100% Risk-Free Simulation · Firebase Secured</span>
+            <span>100% Risk-Free Simulation · Free Email &amp; Mobile OTP</span>
           </div>
         </div>
       </div>

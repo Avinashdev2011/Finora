@@ -23,12 +23,29 @@ const base = () => {
 
 export const verifyEnabled = () => !!base();
 
+async function getJson(url) {
+  const r = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(4000) });
+  return await r.json();
+}
+
+export async function getVerifyHealth() {
+  const primaryBase = base();
+  try {
+    return await getJson(primaryBase + '/health');
+  } catch (e) {
+    if (primaryBase) {
+      try { return await getJson('/health'); } catch (e2) {}
+    }
+    return { ok: false, unreachable: true };
+  }
+}
+
 async function postJson(url, body) {
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(12000)
+    signal: AbortSignal.timeout(15000)
   });
   return await r.json();
 }
@@ -60,3 +77,4 @@ export const registerAccount = (payload) => call('/api/auth/register', payload);
 export const loginAccount = (payload) => call('/api/auth/login', payload);
 export const loginWithPhoneAccount = (payload) => call('/api/auth/login-phone', payload);
 export const loginWithGoogleAccount = (payload) => call('/api/auth/google', payload);
+export const updateVerifiedContact = (payload) => call('/api/auth/update-contact', payload);

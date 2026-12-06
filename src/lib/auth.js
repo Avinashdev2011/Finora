@@ -20,7 +20,8 @@ import {
   registerAccount,
   loginAccount,
   loginWithPhoneAccount,
-  loginWithGoogleAccount
+  loginWithGoogleAccount,
+  updateVerifiedContact
 } from './verify.js';
 
 const SK = 'finora.auth';
@@ -131,14 +132,36 @@ export async function loginWithGoogle() {
   }
 }
 
-// ── 2. Firebase Phone Number OTP Dispatch ──────────────────────────
+// ── 2. Free / Backend Mobile OTP Dispatch (with Firebase fallback only if backend offline) ──
 export async function sendPhoneOtp(phone, containerId = 'recaptcha-container') {
   const formatted = normPhone(phone);
   if (!formatted) {
     return { ok: false, msg: 'Please enter a valid 10-digit Indian mobile number.' };
   }
 
-  // Attempt Firebase Phone Auth with invisible reCAPTCHA first
+  const rawDigits = formatted.replace('+91', '');
+
+  // Try free/configured backend SMS OTP gateway first (instant, ₹0 cost in free_code mode)
+  try {
+    const backendRes = await sendOtp('phone', rawDigits);
+    if (backendRes.ok) {
+      activePhoneConfirmation = { backend: true, phone: rawDigits };
+      return {
+        ok: true,
+        provider: backendRes.provider || 'free_sms',
+        isFree: !!backendRes.isFree,
+        devCode: backendRes.devCode || '',
+        msg: backendRes.hint || `Verification code sent to ${formatted}.`
+      };
+    }
+    if (!backendRes.unreachable) {
+      return { ok: false, msg: backendRes.error || 'Failed to send SMS code. Please try again.' };
+    }
+  } catch (serverErr) {
+    // Only fall back to Firebase if backend server is unreachable
+  }
+
+  // Fallback to Firebase Phone Auth ONLY when verification backend is offline
   try {
     if (typeof window !== 'undefined') {
       const container = document.getElementById(containerId);
@@ -162,6 +185,7 @@ export async function sendPhoneOtp(phone, containerId = 'recaptcha-container') {
           return {
             ok: true,
             provider: 'firebase',
+            isFree: true,
             msg: `SMS verification code sent to ${formatted} via Firebase.`
           };
         })();
@@ -174,30 +198,14 @@ export async function sendPhoneOtp(phone, containerId = 'recaptcha-container') {
       }
     }
   } catch (fbErr) {
-    console.warn('Firebase SMS provider fallback active:', fbErr.message);
+    console.warn('Firebase SMS fallback failed:', fbErr.message);
     if (activeRecaptchaVerifier) {
       try { activeRecaptchaVerifier.clear(); } catch (e) {}
       activeRecaptchaVerifier = null;
     }
   }
 
-  // Fallback to backend SMS OTP gateway
-  try {
-    const rawDigits = formatted.replace('+91', '');
-    const backendRes = await sendOtp('phone', rawDigits);
-    if (backendRes.ok) {
-      activePhoneConfirmation = { backend: true, phone: rawDigits };
-      return {
-        ok: true,
-        provider: backendRes.provider || 'backend',
-        devCode: backendRes.devCode,
-        msg: backendRes.hint || `Verification code sent to ${formatted}.`
-      };
-    }
-    return { ok: false, msg: backendRes.error || 'Failed to send SMS code. Please try again.' };
-  } catch (serverErr) {
-    return { ok: false, msg: 'Network error sending phone OTP.' };
-  }
+  return { ok: false, msg: 'Could not reach verification server. Ensure the backend is running on port 8787.' };
 }
 
 // ── 3. Phone OTP Verification ──────────────────────────────────────
@@ -255,8 +263,10 @@ export async function sendEmailOtp(email, password = '', name = '') {
         ok: true,
         mode: 'otp',
         provider: res.provider,
+        isFree: !!res.isFree,
         delivered: !!res.delivered,
-        devCode: res.devCode,
+        devCode: res.devCode || '',
+        previewUrl: res.previewUrl || '',
         msg: res.hint || `6-digit verification code sent to ${norm}.`
       };
     }
@@ -464,7 +474,55 @@ export async function login(email, password) {
   return { ok: false, msg: res.error || 'Invalid email or password.' };
 }
 
-// ── 8. Sign Out ───────────────────────────────────────────────────
+// ── 8. Update / Re-verify Account Email or Phone via Free OTP ─────
+export async function updateAccountContact({ channel, target, code }) {
+  const ch = channel === 'email' ? 'email' : 'phone';
+  const cleanCode = String(code || '').trim();
+  if (!/^\d{6}$/.test(cleanCode)) {
+    return { ok: false, msg: 'Enter the 6-digit verification code.' };
+  }
+  const normalizedTarget = ch === 'email'
+    ? String(target || '').trim().toLowerCase()
+    : normPhone(target);
+  if (!normalizedTarget) {
+    return { ok: false, msg: ch === 'email' ? 'Enter a valid email address.' : 'Enter a valid 10-digit Indian mobile number.' };
+  }
+
+  const otpTarget = ch === 'email' ? normalizedTarget : normalizedTarget.replace('+91', '');
+  const ver = await checkOtp(ch, otpTarget, cleanCode);
+  if (!ver.ok || !ver.token) {
+    return { ok: false, msg: ver.error || 'Invalid or expired verification code.' };
+  }
+
+  const curSession = getAuth();
+  if (curSession && curSession.sessionToken) {
+    const res = await updateVerifiedContact({
+      sessionToken: curSession.sessionToken,
+      channel: ch,
+      target: normalizedTarget,
+      token: ver.token
+    });
+    if (!res.ok) {
+      return { ok: false, msg: res.error || 'Could not update verified contact.' };
+    }
+    if (res.user) {
+      const nextSession = { ...curSession, ...res.user, sessionToken: res.sessionToken || curSession.sessionToken, ts: Date.now() };
+      set(nextSession);
+      return { ok: true, user: nextSession };
+    }
+  }
+
+  // Local fallback if session lacked a backend token (e.g. Firebase-only restored session)
+  const nextSession = {
+    ...(curSession || {}),
+    ...(ch === 'email' ? { email: normalizedTarget, emailVerified: true } : { phone: normalizedTarget, phoneVerified: true }),
+    ts: Date.now()
+  };
+  set(nextSession);
+  return { ok: true, user: nextSession };
+}
+
+// ── 9. Sign Out ───────────────────────────────────────────────────
 export async function logout() {
   try {
     await fbSignOut(auth);

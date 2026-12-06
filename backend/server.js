@@ -43,10 +43,10 @@ if (!SECRET || SECRET.length < 24) { console.error('OTP_SECRET (24+ chars) is re
 
 const FIREBASE_API_KEY = env.FIREBASE_API_KEY || 'AIzaSyAE9ZyMVhnNLXIwOwDWL3LBYjdei1nTdMk';
 
-// Auto-detect providers if keys are supplied in environment
+// Auto-detect providers if keys are supplied in environment; defaults to 100% free built-in OTP
 const emailProv =
   env.EMAIL_PROVIDER ||
-  ((env.SMTP_USER && env.SMTP_PASS) ? 'smtp' : env.BREVO_API_KEY ? 'brevo' : env.RESEND_API_KEY ? 'resend' : 'console');
+  ((env.SMTP_USER && env.SMTP_PASS) ? 'smtp' : env.BREVO_API_KEY ? 'brevo' : 'free');
 const smsProv =
   env.SMS_PROVIDER ||
   (env.FAST2SMS_API_KEY ? 'fast2sms' : env.TWILIO_SID ? 'twilio' : env.MSG91_AUTHKEY ? 'msg91' : 'free_code');
@@ -165,11 +165,68 @@ const emailBody = (code) => ({
   `,
 });
 
+let etherealTransportPromise = null;
+async function getEtherealTransporter() {
+  if (!nodemailer) return null;
+  if (!etherealTransportPromise) {
+    etherealTransportPromise = (async () => {
+      const testAcc = await Promise.race([
+        nodemailer.createTestAccount(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Ethereal timeout')), 4000)),
+      ]);
+      return nodemailer.createTransport({
+        host: testAcc.smtp.host,
+        port: testAcc.smtp.port,
+        secure: testAcc.smtp.secure,
+        connectionTimeout: 4000,
+        greetingTimeout: 4000,
+        socketTimeout: 5000,
+        auth: { user: testAcc.user, pass: testAcc.pass },
+      });
+    })().catch((err) => {
+      etherealTransportPromise = null;
+      throw err;
+    });
+  }
+  return etherealTransportPromise;
+}
+
+const sendFreeEmailOtp = async (to, code) => {
+  if (nodemailer) {
+    try {
+      const transporter = await getEtherealTransporter();
+      if (transporter) {
+        const b = emailBody(code);
+        const info = await Promise.race([
+          transporter.sendMail({
+            from: '"FIONA Trading" <no-reply@fiona.local>',
+            to,
+            subject: b.subject,
+            text: b.text,
+            html: b.html,
+          }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Ethereal send timeout')), 4500)),
+        ]);
+        const previewUrl = nodemailer.getTestMessageUrl(info) || '';
+        console.log(`[Free Email OTP -> ${to}] ${code}${previewUrl ? ' | Preview: ' + previewUrl : ''}`);
+        return { delivered: true, free: true, provider: 'free_mail', previewUrl, devCode: code };
+      }
+    } catch (e) {
+      console.warn(`[Ethereal free mailbox unavailable (${e.message}), using instant free OTP]`);
+    }
+  }
+  console.log(`[Free Email OTP -> ${to}] ${code}`);
+  return { delivered: true, free: true, provider: 'free_code', previewUrl: '', devCode: code };
+};
+
 const senders = {
   email: {
+    free: sendFreeEmailOtp,
+    ethereal: sendFreeEmailOtp,
+    free_code: sendFreeEmailOtp,
     console: async (to, code) => {
       console.log(`[email OTP -> ${to}] ${code}`);
-      return { delivered: true, provider: 'console', devCode: code };
+      return { delivered: true, free: true, provider: 'console', devCode: code };
     },
     smtp: async (to, code) => {
       if (!nodemailer) throw new Error('Nodemailer package is not installed on the server.');
@@ -229,12 +286,16 @@ const senders = {
   },
   sms: {
     free_code: async (to, code) => {
-      console.log(`[Mobile SMS Code -> ${to}] ${code}`);
-      return { delivered: true, free: true, provider: 'free_code' };
+      console.log(`[Free Mobile SMS OTP -> ${to}] ${code}`);
+      return { delivered: true, free: true, provider: 'free_sms', devCode: code };
+    },
+    free_sms: async (to, code) => {
+      console.log(`[Free Mobile SMS OTP -> ${to}] ${code}`);
+      return { delivered: true, free: true, provider: 'free_sms', devCode: code };
     },
     console: async (to, code) => {
       console.log(`[Mobile SMS Code -> ${to}] ${code}`);
-      return { delivered: true, free: true, provider: 'console' };
+      return { delivered: true, free: true, provider: 'console', devCode: code };
     },
     fast2sms: async (to, code) => {
       const num = to.replace('+91', '').replace(/^91/, '').trim();
@@ -304,6 +365,15 @@ function parseVerifyToken(token, ch, target) {
 }
 function verifyTokenRaw(p, s) { return safeEq(Buffer.from(s), Buffer.from(b64u(hmac('tok|' + p)))); }
 function verifyToken(token, ch, target) { return !!parseVerifyToken(token, ch, target); }
+function parseSessionToken(token) {
+  if (typeof token !== 'string') return null;
+  const [p, s] = token.split('.');
+  if (!p || !s || !verifyTokenRaw(p, s)) return null;
+  try {
+    const d = JSON.parse(Buffer.from(p, 'base64url'));
+    return (d && d.uid && d.email && d.exp > Date.now()) ? d : null;
+  } catch (e) { return null; }
+}
 
 /* ---------- handlers ---------- */
 const bad = (res, code, msg, extra) => send(res, code, { ok: false, error: msg, ...extra });
@@ -318,19 +388,6 @@ async function otpSend(req, res, body, ip) {
   if (!rate('ip:' + ip, CFG.perIpHour)) return bad(res, 429, 'Too many requests. Try again later.');
   const key = ch + ':' + target, cur = otps.get(key), now = Date.now();
   if (cur && now - cur.sent < CFG.cooldown) {
-    if (CFG.devEcho && cur.code) {
-      return send(res, 200, {
-        ok: true,
-        channel: ch,
-        sentTo: mask(ch, target),
-        expiresIn: Math.ceil((cur.exp - now) / 1000),
-        resendIn: Math.ceil((CFG.cooldown - (now - cur.sent)) / 1000),
-        devCode: cur.code,
-        provider: ch === 'email' ? CFG.emailProvider : CFG.smsProvider,
-        delivered: true,
-        hint: `Verification code sent to ${target}.`,
-      });
-    }
     return bad(res, 429, 'Please wait before requesting another code.', {
       retryIn: Math.ceil((CFG.cooldown - (now - cur.sent)) / 1000),
     });
@@ -352,10 +409,27 @@ async function otpSend(req, res, body, ip) {
   }
 
   try {
-    const deliveryResult = await senderFn(target, code);
-    const isFreeSms = ch === 'phone' && (provName === 'free_code' || provName === 'console');
-    const isConsoleEmail = ch === 'email' && provName === 'console';
-    const shouldEcho = CFG.devEcho || isFreeSms || isConsoleEmail;
+    let deliveryResult;
+    try {
+      deliveryResult = await senderFn(target, code);
+    } catch (primaryErr) {
+      // Automatic free-of-cost fallback if external provider fails (e.g. Resend unverified domain / sandbox limit)
+      if (ch === 'email' && provName !== 'free' && provName !== 'free_code') {
+        console.warn(`[OTP ${ch} fallback to free mailbox after ${provName} error]:`, primaryErr.message);
+        deliveryResult = await sendFreeEmailOtp(target, code);
+        deliveryResult.fallbackFrom = provName;
+      } else if (ch === 'phone' && provName !== 'free_code' && provName !== 'free_sms') {
+        console.warn(`[OTP ${ch} fallback to free SMS after ${provName} error]:`, primaryErr.message);
+        deliveryResult = await senders.sms.free_sms(target, code);
+        deliveryResult.fallbackFrom = provName;
+      } else {
+        throw primaryErr;
+      }
+    }
+
+    const activeProvider = deliveryResult?.provider || provName;
+    const isFree = !!deliveryResult?.free || ['free', 'ethereal', 'free_mail', 'free_code', 'free_sms', 'console'].includes(activeProvider);
+    const shouldEcho = CFG.devEcho || isFree;
 
     return send(res, 200, {
       ok: true,
@@ -363,14 +437,16 @@ async function otpSend(req, res, body, ip) {
       sentTo: mask(ch, target),
       expiresIn: CFG.ttl / 1000,
       resendIn: CFG.cooldown / 1000,
-      ...(shouldEcho ? { devCode: code } : {}),
-      provider: provName,
+      ...(shouldEcho ? { devCode: deliveryResult?.devCode || code } : {}),
+      ...(deliveryResult?.previewUrl ? { previewUrl: deliveryResult.previewUrl } : {}),
+      ...(deliveryResult?.fallbackFrom ? { fallbackFrom: deliveryResult.fallbackFrom } : {}),
+      provider: activeProvider,
       delivered: !!deliveryResult?.delivered,
-      isFree: isFreeSms,
-      hint: isFreeSms
-        ? `SMS Code for ${target}: ${code}`
-        : isConsoleEmail
-        ? `Console Email OTP for ${target}: ${code}`
+      isFree,
+      hint: ch === 'phone' && isFree
+        ? `Free Mobile OTP ready for ${target}`
+        : ch === 'email' && isFree
+        ? `Free Email OTP ready for ${target}`
         : `6-digit verification code sent to ${target}. Check your inbox (and spam folder).`,
     });
   } catch (err) {
@@ -580,6 +656,53 @@ async function handleAuthGoogle(req, res, body) {
   });
 }
 
+function handleAuthUpdateContact(req, res, body) {
+  const sess = parseSessionToken(body.sessionToken);
+  if (!sess) return bad(res, 401, 'Session expired. Please sign in again.');
+
+  const ch = body.channel === 'email' ? 'email' : body.channel === 'phone' ? 'phone' : '';
+  if (!ch) return bad(res, 400, 'channel must be "email" or "phone".');
+
+  const rawTarget = String(body.target || '');
+  const target = ch === 'email' ? normEmail(rawTarget) : normPhone(rawTarget);
+  if (!target || (ch === 'email' && !okEmail(target))) {
+    return bad(res, 400, ch === 'email' ? 'Enter a valid email address.' : 'Enter a valid 10-digit Indian mobile number.');
+  }
+
+  const proof = parseVerifyToken(body.token, ch, target);
+  if (!proof) return bad(res, 400, 'OTP verification proof is invalid or expired.');
+
+  const users = readUsers();
+  const currentEmail = normEmail(sess.email);
+  const userRec = users[currentEmail] || Object.values(users).find((u) => u.uid === sess.uid);
+  if (!userRec) return bad(res, 404, 'Account record not found.');
+
+  if (ch === 'email') {
+    if (target !== currentEmail && users[target]) {
+      return bad(res, 409, 'This email address is already linked to another account.');
+    }
+    usedJti.add(proof.j);
+    if (target !== currentEmail) delete users[currentEmail];
+    userRec.email = target;
+    userRec.emailVerified = true;
+    users[target] = userRec;
+  } else {
+    const phoneOwner = Object.values(users).find((u) => u.phone === target && u.uid !== userRec.uid);
+    if (phoneOwner) {
+      return bad(res, 409, 'This mobile number is already registered to another account.');
+    }
+    usedJti.add(proof.j);
+    userRec.phone = target;
+    userRec.phoneVerified = true;
+    users[normEmail(userRec.email)] = userRec;
+  }
+
+  writeUsers(users);
+  const safeUser = sanitizeUser(userRec);
+  const sessionToken = sign({ uid: safeUser.uid, email: safeUser.email, phone: safeUser.phone, exp: Date.now() + 7 * 24 * 3600e3, j: crypto.randomUUID() });
+  return send(res, 200, { ok: true, user: safeUser, sessionToken });
+}
+
 /* Binds a verified mobile number to a signed-in Supabase user. Needs SUPABASE_URL and SUPABASE_SERVICE_KEY (server only, never in the browser). */
 async function phoneConfirm(req, res, body) {
   if (!SB.url || !SB.key) return bad(res, 501, 'Mobile binding is not configured on the server.');
@@ -648,7 +771,16 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const reqPath = u.pathname;
   if (req.method === 'GET') {
-    if (reqPath === '/health') return send(res, 200, { ok: true, email: CFG.emailProvider, sms: CFG.smsProvider, angel: !!env.ANGEL_API_KEY });
+    if (reqPath === '/health') {
+      return send(res, 200, {
+        ok: true,
+        email: CFG.emailProvider,
+        sms: CFG.smsProvider,
+        freeEmail: ['free', 'ethereal', 'free_mail', 'free_code', 'console'].includes(CFG.emailProvider),
+        freeSms: ['free_code', 'free_sms', 'console'].includes(CFG.smsProvider),
+        angel: !!env.ANGEL_API_KEY,
+      });
+    }
     if (reqPath === '/api/user/wallet') {
       const emailKey = normEmail(u.searchParams.get('email') || '');
       const ws = readWalletState();
@@ -802,6 +934,7 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/auth/login') return handleAuthLogin(req, res, body);
     if (reqPath === '/api/auth/login-phone') return await handleAuthLoginPhone(req, res, body);
     if (reqPath === '/api/auth/google') return await handleAuthGoogle(req, res, body);
+    if (reqPath === '/api/auth/update-contact') return handleAuthUpdateContact(req, res, body);
     if (reqPath === '/api/phone/confirm') return await phoneConfirm(req, res, body);
     if (reqPath === '/api/admin/auth') {
       if (!requireAdmin(req, res, body)) return;

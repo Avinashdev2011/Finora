@@ -10,7 +10,8 @@ import {
 } from '../lib/engine.js';
 import { feed, angelFeed, saveAngelConfig, M } from '../lib/market.js';
 import { applyTheme } from '../components/Shell.jsx';
-import { useAuth, logout } from '../lib/auth.js';
+import FreeOtpCard from '../components/FreeOtpCard.jsx';
+import { useAuth, logout, sendEmailOtp, sendPhoneOtp, updateAccountContact } from '../lib/auth.js';
 import { go } from '../lib/router.jsx';
 import { inr, sg, cl, dt } from '../lib/util.js';
 
@@ -22,6 +23,78 @@ export default function Account() {
   const [angelForm, setAngelForm] = useState({ apiKey: '', clientCode: angelFeed.clientCode || '', mpin: '', totpKey: '' });
   const [angelSaving, setAngelSaving] = useState(false);
   const [angelMsg, setAngelMsg] = useState('');
+
+  // Inline Free OTP contact verification / update state
+  const [otpChannel, setOtpChannel] = useState(''); // '' | 'email' | 'phone'
+  const [otpTarget, setOtpTarget] = useState('');
+  const [otpCodeInput, setOtpCodeInput] = useState('');
+  const [otpSentMeta, setOtpSentMeta] = useState(null);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpErr, setOtpErr] = useState('');
+
+  const openContactVerify = (ch) => {
+    if (otpChannel === ch) {
+      setOtpChannel('');
+      setOtpSentMeta(null);
+      setOtpErr('');
+      return;
+    }
+    const preset = ch === 'email'
+      ? (user.email || '')
+      : String(user.phone || '').replace('+91', '').replace(/\D/g, '').slice(-10);
+    setOtpChannel(ch);
+    setOtpTarget(preset);
+    setOtpCodeInput('');
+    setOtpSentMeta(null);
+    setOtpErr('');
+  };
+
+  const handleSendAccountOtp = async (e) => {
+    e.preventDefault();
+    setOtpBusy(true);
+    setOtpErr('');
+    try {
+      const res = otpChannel === 'email'
+        ? await sendEmailOtp(otpTarget)
+        : await sendPhoneOtp(otpTarget);
+      if (res.ok) {
+        setOtpSentMeta({
+          sent: true,
+          code: res.devCode || '',
+          previewUrl: res.previewUrl || '',
+          target: otpChannel === 'email' ? otpTarget.trim().toLowerCase() : '+91 ' + otpTarget.replace(/\D/g, '').slice(-10)
+        });
+        notify(res.msg || 'Free OTP sent', 'ok');
+      } else {
+        setOtpErr(res.msg || 'Could not dispatch OTP.');
+      }
+    } catch (err) {
+      setOtpErr(err.message || 'Error sending OTP.');
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const handleConfirmAccountOtp = async (e) => {
+    e.preventDefault();
+    setOtpBusy(true);
+    setOtpErr('');
+    try {
+      const res = await updateAccountContact({ channel: otpChannel, target: otpTarget, code: otpCodeInput });
+      if (res.ok) {
+        notify(`${otpChannel === 'email' ? 'Email' : 'Mobile number'} verified successfully!`, 'ok');
+        setOtpChannel('');
+        setOtpSentMeta(null);
+        setOtpCodeInput('');
+      } else {
+        setOtpErr(res.msg || 'Invalid or expired OTP.');
+      }
+    } catch (err) {
+      setOtpErr(err.message || 'Verification failed.');
+    } finally {
+      setOtpBusy(false);
+    }
+  };
 
   useEffect(() => {
     syncServerWallet(user.email || '');
@@ -131,9 +204,18 @@ export default function Account() {
                   <strong className="acct-val-sm">{user.email || 'Not linked'}</strong>
                 </div>
               </div>
-              <span className={'acct-pill ' + (user.emailVerified ? 'ok' : 'warn')}>
-                <FiCheckCircle size={12} /> {user.emailVerified ? 'Verified' : 'Pending'}
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className={'acct-pill ' + (user.emailVerified ? 'ok' : 'warn')}>
+                  <FiCheckCircle size={12} /> {user.emailVerified ? 'Verified' : 'Pending'}
+                </span>
+                <button
+                  type="button"
+                  className="to-btn-outline sm"
+                  onClick={() => openContactVerify('email')}
+                >
+                  {otpChannel === 'email' ? 'Close' : user.emailVerified ? 'Change' : 'Verify Free'}
+                </button>
+              </div>
             </div>
 
             <div className="acct-verify-row">
@@ -144,10 +226,73 @@ export default function Account() {
                   <strong className="acct-val-sm mono">{user.phone || 'Not linked'}</strong>
                 </div>
               </div>
-              <span className={'acct-pill ' + (user.phoneVerified ? 'ok' : 'warn')}>
-                <FiCheckCircle size={12} /> {user.phoneVerified ? 'Verified' : 'Pending'}
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className={'acct-pill ' + (user.phoneVerified ? 'ok' : 'warn')}>
+                  <FiCheckCircle size={12} /> {user.phoneVerified ? 'Verified' : 'Pending'}
+                </span>
+                <button
+                  type="button"
+                  className="to-btn-outline sm"
+                  onClick={() => openContactVerify('phone')}
+                >
+                  {otpChannel === 'phone' ? 'Close' : user.phoneVerified ? 'Change' : 'Verify Free'}
+                </button>
+              </div>
             </div>
+
+            {otpChannel && (
+              <div className="acct-otp-inline">
+                <div className="acct-otp-inline-hd">
+                  <strong>
+                    {otpChannel === 'email' ? 'Free Email OTP Verification' : 'Free Mobile SMS OTP Verification'}
+                  </strong>
+                  <span className="free-otp-cost-pill">FREE · ₹0</span>
+                </div>
+                {otpErr && <div className="acct-otp-err">{otpErr}</div>}
+
+                {!otpSentMeta ? (
+                  <form className="acct-otp-inline-form" onSubmit={handleSendAccountOtp}>
+                    <input
+                      type={otpChannel === 'email' ? 'email' : 'tel'}
+                      required
+                      maxLength={otpChannel === 'phone' ? 10 : 120}
+                      placeholder={otpChannel === 'email' ? 'Enter email address' : '10-digit mobile number'}
+                      value={otpTarget}
+                      onChange={(e) => setOtpTarget(otpChannel === 'phone' ? e.target.value.replace(/\D/g, '') : e.target.value)}
+                    />
+                    <button type="submit" className="to-btn-primary sm" disabled={otpBusy}>
+                      {otpBusy ? 'Sending...' : 'Send Free OTP'}
+                    </button>
+                  </form>
+                ) : (
+                  <form className="acct-otp-verify-wrap" onSubmit={handleConfirmAccountOtp}>
+                    {otpSentMeta.code && (
+                      <FreeOtpCard
+                        channel={otpChannel}
+                        target={otpSentMeta.target}
+                        code={otpSentMeta.code}
+                        previewUrl={otpSentMeta.previewUrl}
+                        onAutoFill={(c) => { setOtpCodeInput(c); setOtpErr(''); }}
+                      />
+                    )}
+                    <div className="acct-otp-inline-form">
+                      <input
+                        type="text"
+                        required
+                        maxLength={6}
+                        className="mono"
+                        placeholder="Enter 6-digit OTP"
+                        value={otpCodeInput}
+                        onChange={(e) => setOtpCodeInput(e.target.value.replace(/\D/g, ''))}
+                      />
+                      <button type="submit" className="to-btn-primary sm" disabled={otpBusy || otpCodeInput.length !== 6}>
+                        {otpBusy ? 'Verifying...' : 'Verify & Save'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Market Connectivity & Angel One SmartAPI Gateway */}
