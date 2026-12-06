@@ -747,7 +747,8 @@ export default function Landing() {
           if (entry.isIntersecting) {
             entry.target.classList.add('is-visible');
             if (entry.target === statsBar) runStatCountUp();
-            io.unobserve(entry.target);
+          } else if (entry.boundingClientRect.top > 0) {
+            entry.target.classList.remove('is-visible');
           }
         });
       },
@@ -992,6 +993,26 @@ export default function Landing() {
           ))}
         </div>
       </section>
+
+      {/* ── Scroll-Scrubbed Kinetic Capability Ribbon ─────── */}
+      <div className="lp-scroll-ribbon" aria-hidden="true">
+        <div className="lp-scroll-ribbon-track lp-ribbon-left">
+          {['REAL-TIME NSE & BSE', 'MULTI-CHART 8x WORKSPACE', '123+ QUANT INDICATORS', 'OPTIONS CHAIN & GREEKS', 'ZERO REAL EXPOSURE', '5-YEAR BAR REPLAY', '77+ DRAFTING TOOLS', 'INSTANT ORDER EXECUTION', 'REAL-TIME NSE & BSE', 'MULTI-CHART 8x WORKSPACE', '123+ QUANT INDICATORS', 'OPTIONS CHAIN & GREEKS'].map((txt, idx) => (
+            <span key={idx} className="lp-ribbon-item">
+              <span className="lp-ribbon-dot" />
+              {txt}
+            </span>
+          ))}
+        </div>
+        <div className="lp-scroll-ribbon-track lp-ribbon-right">
+          {['BRACKET & COVER ORDERS', 'TRADINGVIEW PINE FORMULAS', '₹10,00,000 VIRTUAL CASH', 'MCX EVENING SESSION', 'AUTOMATED JOURNAL P&L', 'NO DEMAT OR KYC NEEDED', 'STRATEGY PAYOFF ENGINE', 'FREE FOREVER SIMULATOR', 'BRACKET & COVER ORDERS', 'TRADINGVIEW PINE FORMULAS', '₹10,00,000 VIRTUAL CASH', 'MCX EVENING SESSION'].map((txt, idx) => (
+            <span key={idx} className="lp-ribbon-item">
+              <span className="lp-ribbon-dot" />
+              {txt}
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* ── MODERN STATIC TRADING SUITE SHOWCASE (NO SCROLL-HIJACK SLIDER) ── */}
       <section className="lp-section lp-alt" id="trading-suite">

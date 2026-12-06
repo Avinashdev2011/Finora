@@ -17446,36 +17446,140 @@ textarea:focus {
 
 .lp-anim-target {
   opacity: 0;
+  filter: blur(5px);
   transition:
-    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-    translate 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-    scale 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 0.78s cubic-bezier(0.22, 1, 0.36, 1),
+    translate 0.78s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.78s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 0.78s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
-  will-change: opacity, translate, scale;
+  will-change: opacity, translate, scale, filter;
 }
 
 .lp-reveal {
-  translate: 0 28px;
-  scale: 0.985;
+  translate: 0 44px;
+  scale: 0.96;
+}
+
+.lp-sec-hd.lp-reveal {
+  clip-path: inset(0 0 22% 0);
+}
+
+.lp-sec-hd.lp-reveal.is-visible {
+  clip-path: inset(0 0 0 0);
 }
 
 .lp-reveal-left {
-  translate: -26px 12px;
+  translate: -40px 16px;
 }
 
 .lp-reveal-right {
-  translate: 26px 12px;
+  translate: 40px 16px;
 }
 
 .lp-reveal-zoom {
-  translate: 0 18px;
-  scale: 0.955;
+  translate: 0 28px;
+  scale: 0.92;
 }
 
 .lp-anim-target.is-visible {
   opacity: 1;
+  filter: blur(0);
   translate: 0 0;
   scale: 1;
+}
+
+/* Scroll-Scrubbed Opposing Horizontal Ribbon */
+.lp-scroll-ribbon {
+  width: 100%;
+  overflow: hidden;
+  background: #F8FAFC;
+  border-top: 1px solid #EAEAF2;
+  border-bottom: 1px solid #EAEAF2;
+  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: none;
+}
+
+.lp-scroll-ribbon-track {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  white-space: nowrap;
+  width: max-content;
+  will-change: transform;
+}
+
+.lp-ribbon-left {
+  transform: translate3d(calc(var(--scroll-prog, 0) * -320px), 0, 0);
+}
+
+.lp-ribbon-right {
+  transform: translate3d(calc(-260px + var(--scroll-prog, 0) * 320px), 0, 0);
+}
+
+.lp-ribbon-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #334155;
+}
+
+.lp-ribbon-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6E52FA;
+  flex-shrink: 0;
+}
+
+/* Native GPU Scroll-Driven View Timelines (3D Perspective Unfold + SVG Scrub) */
+@keyframes lpViewUnfold {
+  0% {
+    transform: perspective(1100px) rotateX(9deg) scale(0.92);
+    clip-path: inset(8% 3% 4% 3% round 20px);
+  }
+  100% {
+    transform: perspective(1100px) rotateX(0deg) scale(1);
+    clip-path: inset(0% 0% 0% 0% round 20px);
+  }
+}
+
+@keyframes lpViewSvgPop {
+  0% {
+    transform: scale(0.86) translateY(22px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .lp-showcase-with-art,
+  .lp-market-analytics-banner,
+  .lp-academy-banner,
+  .lp-pricing-banner,
+  .lp-cta-grid {
+    animation: lpViewUnfold linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 28%;
+  }
+
+  .lp-analytics-svg,
+  .lp-academy-svg,
+  .lp-pricing-svg,
+  .lp-faq-svg,
+  .lp-cta-svg {
+    animation: lpViewSvgPop linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 34%;
+  }
 }
 
 /* Floating Scroll-to-Top Progress Ring Button */
@@ -17582,14 +17686,34 @@ textarea:focus {
   .lp-reveal,
   .lp-reveal-left,
   .lp-reveal-right,
-  .lp-reveal-zoom {
+  .lp-reveal-zoom,
+  .lp-sec-hd.lp-reveal {
     opacity: 1 !important;
+    filter: none !important;
     translate: none !important;
     scale: 1 !important;
+    clip-path: none !important;
     transition: none !important;
   }
-  .lp-hero-parallax {
+  .lp-hero-parallax,
+  .lp-ribbon-left,
+  .lp-ribbon-right {
     translate: none !important;
+    transform: none !important;
+  }
+  .lp-showcase-with-art,
+  .lp-market-analytics-banner,
+  .lp-academy-banner,
+  .lp-pricing-banner,
+  .lp-cta-grid,
+  .lp-analytics-svg,
+  .lp-academy-svg,
+  .lp-pricing-svg,
+  .lp-faq-svg,
+  .lp-cta-svg {
+    animation: none !important;
+    transform: none !important;
+    clip-path: none !important;
   }
 }
 
