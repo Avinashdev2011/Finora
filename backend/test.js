@@ -65,12 +65,35 @@ server.listen(0, async () => {
     // Angel One SmartAPI Endpoint Tests
     const getStatus = await fetch(base + '/api/angel/status');
     assert.equal(getStatus.status, 200);
+    assert.equal(getStatus.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(getStatus.headers.get('x-frame-options'), 'DENY');
     const statusJson = await getStatus.json();
     assert.equal(statusJson.ok, true);
     assert.equal(statusJson.clientCode, 'AACG150673');
     assert(statusJson.symbolsSupported >= 50);
 
-    console.log('all backend and Angel One tests passed');
+    // Security & Bug Detection Regression Suite
+    const adminNoKey = await fetch(base + '/api/admin/users');
+    assert.equal(adminNoKey.status, 403, 'Unauthenticated admin users list must return 403');
+    [s, j] = await call('/api/admin/funds/add', { targetEmail: 'test@fiona.in', amount: 100000 });
+    assert.equal(s, 403, 'Unauthenticated admin fund credit must return 403');
+    [s, j] = await call('/api/angel/config', { clientCode: 'X' });
+    assert.equal(s, 401, 'Unauthenticated angel config must return 401');
+    [s, j] = await call('/api/history/5y/download', { symbol: 'NIFTY' });
+    assert.equal(s, 401, 'Unauthenticated 5Y archive sync must return 401');
+
+    // SSRF & traversal defense on /yf and /mf proxies
+    const yfSsrf = await fetch(base + '/yf/..@evil.com/secret');
+    assert.equal(yfSsrf.status, 400, 'SSRF/traversal on /yf proxy must be blocked with 400');
+    const mfSsrf = await fetch(base + '/mf/119551%40evil.com');
+    assert.equal(mfSsrf.status, 400, 'Encoded @/SSRF on /mf proxy must be blocked with 400');
+
+    // Enumeration-resistant login error normalization
+    [s, j] = await call('/api/auth/login', { email: 'nonexistent.user@example.com', password: 'WrongPassword1' });
+    assert.equal(s, 401);
+    assert.equal(j.error, 'Invalid email or password.');
+
+    console.log('all backend, security and Angel One tests passed');
   } finally {
     if (origUsersRaw !== null) fs.writeFileSync(usersFile, origUsersRaw, 'utf8');
     else if (fs.existsSync(usersFile)) fs.unlinkSync(usersFile);

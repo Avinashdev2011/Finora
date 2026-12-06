@@ -125,9 +125,16 @@ export async function checkAngelStatus() {
 export async function saveAngelConfig(cfg) {
   const base = getApiBase();
   if (!base) throw new Error('Backend server is required to store Angel One credentials.');
+  let sessTok = '';
+  try {
+    sessTok = JSON.parse(localStorage.getItem('finora.auth') || '{}')?.sessionToken || '';
+  } catch (e) {}
   const res = await fetch(base + '/api/angel/config', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(sessTok ? { Authorization: 'Bearer ' + sessTok } : {}),
+    },
     body: JSON.stringify(cfg),
   });
   const j = await res.json().catch(() => ({}));

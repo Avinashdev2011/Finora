@@ -68,12 +68,48 @@ class Boundary extends Component {
 }
 
 export default function App() {
-  const { path, parts, query } = useRoute();
+  const { path, rawPath, parts, query } = useRoute();
   const user = useAuth();
 
   useEffect(() => {
-    document.title = 'Fiona · Paper Trading Platform';
-  }, []);
+    const ROUTE_SEO = {
+      '/': ['Fiona — Free Paper Trading Simulator for NSE, BSE, F&O & MCX', 'Practice stocks, NIFTY/BankNifty options with live Greeks, MCX commodities, and strategy backtesting with ₹10,00,000 virtual funds at ₹0 cost.', true],
+      '/login': ['Log In | Fiona Paper Trading Simulator', 'Sign in to access your Fiona ₹10 Lakh virtual paper trading desk for NSE, BSE, and MCX.', true],
+      '/signup': ['Create Free Account | Fiona Paper Trading Simulator', 'Open a free ₹0 paper trading account with ₹10,00,000 virtual capital and zero brokerage.', true],
+      '/about': ['About Fiona | Free Educational Trading Simulator', 'Learn how Fiona empowers Indian traders to test equities, F&O, and commodities risk-free.', true],
+      '/terms': ['Terms of Service | Fiona Paper Trading', 'Read the terms and educational usage policy of the Fiona paper trading platform.', true],
+      '/privacy': ['Privacy Policy | Fiona Paper Trading', 'Read how Fiona protects your email, mobile OTP verification, and account privacy.', true],
+      '/disclaimer': ['Paper Trading Disclosures | Fiona', 'Educational simulation disclaimer — no real money or SEBI advisory activity occurs on Fiona.', true],
+      '/compliance': ['Regulatory Compliance | Fiona Paper Trading', 'Regulatory notice and simulation disclosures for Fiona educational paper trading.', true],
+    };
+    const [t, desc, indexable] = ROUTE_SEO[path] || [
+      (ROUTES[path]?.[0] ? `${ROUTES[path][0]} | Fiona` : 'Fiona · Paper Trading Platform'),
+      'Fiona live paper trading terminal for NSE, BSE, MCX, multi-chart analytics, and backtesting.',
+      false,
+    ];
+    document.title = t;
+    const setMeta = (attr, key, val) => {
+      let el = document.querySelector(`meta[${attr}="${key}"]`);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', val);
+    };
+    setMeta('name', 'description', desc);
+    setMeta('name', 'robots', indexable ? 'index, follow' : 'noindex, nofollow');
+    setMeta('property', 'og:title', t);
+    setMeta('property', 'og:description', desc);
+    let canon = document.querySelector('link[rel="canonical"]');
+    if (!canon) {
+      canon = document.createElement('link');
+      canon.setAttribute('rel', 'canonical');
+      document.head.appendChild(canon);
+    }
+    const cleanUrl = (typeof window !== 'undefined' ? window.location.origin : 'https://fiona.trade') + (rawPath || '/');
+    canon.setAttribute('href', cleanUrl);
+  }, [path, rawPath]);
 
   useEffect(() => {
     if (user?.email) syncServerWallet(user.email);

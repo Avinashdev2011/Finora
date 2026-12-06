@@ -629,9 +629,23 @@ export default function Landing() {
   useEffect(() => {
     document.documentElement.classList.add('lp-mode');
     document.body.classList.add('lp-mode');
+    const faqSchema = document.createElement('script');
+    faqSchema.type = 'application/ld+json';
+    faqSchema.id = 'fiona-faq-ld';
+    faqSchema.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: FAQS.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    });
+    document.head.appendChild(faqSchema);
     return () => {
       document.documentElement.classList.remove('lp-mode');
       document.body.classList.remove('lp-mode');
+      document.getElementById('fiona-faq-ld')?.remove();
     };
   }, []);
 

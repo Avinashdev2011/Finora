@@ -87,8 +87,25 @@ if (watch) {
       return;
     }
 
-    let p = path.join(out, cleanUrl);
-    if (p.endsWith(path.sep) || !fs.existsSync(p)) p = path.join(out, 'index.html');
+    let p;
+    try {
+      const decoded = decodeURIComponent(cleanUrl);
+      if (decoded.includes('\0')) {
+        res.writeHead(400, { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' });
+        return res.end('Bad Request');
+      }
+      const distRoot = path.resolve(out);
+      const cand = path.resolve(distRoot, '.' + (decoded.startsWith('/') ? decoded : '/' + decoded));
+      if ((cand === distRoot || cand.startsWith(distRoot + path.sep)) && fs.existsSync(cand) && fs.statSync(cand).isFile()) {
+        p = cand;
+      } else {
+        p = path.join(distRoot, 'index.html');
+      }
+    } catch (e) {
+      res.writeHead(400, { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' });
+      return res.end('Bad Request');
+    }
+    const ext = path.extname(p);
     const types = {
       '.js': 'text/javascript',
       '.css': 'text/css',
@@ -98,10 +115,23 @@ if (watch) {
       '.ico': 'image/x-icon',
       '.webmanifest': 'application/manifest+json',
       '.json': 'application/json',
+      '.xml': 'application/xml',
+      '.txt': 'text/plain; charset=utf-8',
       '.woff2': 'font/woff2',
       '.woff': 'font/woff',
     };
-    res.setHeader('Content-Type', types[path.extname(p)] || 'application/octet-stream');
+    res.setHeader('Content-Type', types[ext] || 'application/octet-stream');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    if (ext === '.html') {
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com https://www.phone.email; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' http://127.0.0.1:8787 http://localhost:8787 https://*.workers.dev https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.google-analytics.com https://region1.google-analytics.com https://query1.finance.yahoo.com https://query2.finance.yahoo.com https://api.mfapi.in https://user.phone.email https://www.phone.email wss:; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.phone.email; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+      );
+    }
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     fs.createReadStream(p).pipe(res);
   });

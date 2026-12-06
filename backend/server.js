@@ -601,21 +601,31 @@ async function handleAuthRegister(req, res, body) {
   return send(res, 201, { ok: true, user: safeUser, sessionToken });
 }
 
+const DUMMY_PW = hashPassword('fiona-timing-pad-2026');
 function handleAuthLogin(req, res, body) {
+  const ip = clientIp(req);
+  if (!allowAuthAttempt('login:' + ip)) {
+    return bad(res, 429, 'Too many login attempts. Please wait 15 minutes and try again.');
+  }
   const email = normEmail(body.email);
   const password = String(body.password || '');
   if (!email || !password) return bad(res, 400, 'Enter both email and password.');
 
   const users = readUsers();
   const userRec = users[email];
-  if (!userRec) return bad(res, 401, 'No account found with this email. Please sign up first.');
-  if (!userRec.pwHash || !checkPassword(password, userRec.salt, userRec.pwHash)) {
-    return bad(res, 401, 'Incorrect email or password.');
+  if (!userRec || !userRec.pwHash) {
+    // Perform constant-time dummy scrypt comparison to defeat email timing enumeration
+    try { checkPassword(password, DUMMY_PW.salt, DUMMY_PW.hash); } catch (e) {}
+    return bad(res, 401, 'Invalid email or password.');
+  }
+  if (!checkPassword(password, userRec.salt, userRec.pwHash)) {
+    return bad(res, 401, 'Invalid email or password.');
   }
   if (!userRec.emailVerified || !userRec.phoneVerified) {
     return bad(res, 403, 'Both email and mobile verification are required before signing in.');
   }
 
+  clearAuthAttempts('login:' + ip);
   const safeUser = sanitizeUser(userRec);
   const sessionToken = sign({ uid: safeUser.uid, email: safeUser.email, phone: safeUser.phone, exp: Date.now() + 7 * 24 * 3600e3, j: crypto.randomUUID() });
   return send(res, 200, { ok: true, user: safeUser, sessionToken });
@@ -809,15 +819,54 @@ const FALLBACK_NEWS = [
 ];
 
 /* ---------- http ---------- */
+function applySecurityHeaders(res) {
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
+  res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('cross-origin-resource-policy', 'same-site');
+}
+
 function cors(req, res) {
   const o = req.headers.origin;
   if (o && (CFG.origins.includes('*') || CFG.origins.includes(o))) { res.setHeader('access-control-allow-origin', CFG.origins.includes('*') ? '*' : o); res.setHeader('vary', 'origin'); }
-  res.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS'); res.setHeader('access-control-allow-headers', 'content-type,x-admin-key'); res.setHeader('access-control-max-age', '600');
+  res.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS'); res.setHeader('access-control-allow-headers', 'content-type,x-admin-key,authorization'); res.setHeader('access-control-max-age', '600');
+}
+
+const authAttempts = new Map();
+function allowAuthAttempt(key, max = 25, windowMs = 15 * 60 * 1000) {
+  const now = Date.now();
+  const rec = authAttempts.get(key);
+  if (!rec || rec.resetAt <= now) {
+    authAttempts.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (++rec.count > max) return false;
+  return true;
+}
+function clearAuthAttempts(key) { authAttempts.delete(key); }
+
+function safeProxyUrl(baseOrigin, prefixLen, rawPath, rawSearch) {
+  const suffix = String(rawPath || '').slice(prefixLen);
+  if (!suffix || suffix.includes('..') || suffix.includes('\\') || suffix.includes('@') || /[\s\0<>]/.test(suffix)) return null;
+  if (/%2e/i.test(suffix) || /%5c/i.test(suffix) || /%40/i.test(suffix)) return null;
+  try {
+    const parsed = new URL(baseOrigin + '/' + suffix.replace(/^\/+/, '') + (rawSearch || ''));
+    const expectedHost = new URL(baseOrigin).hostname;
+    if (parsed.protocol !== 'https:' || parsed.hostname !== expectedHost) return null;
+    return parsed.toString();
+  } catch (e) {
+    return null;
+  }
 }
 
 /* ---------- Admin-only Wallet Credits & Account Reset Store ---------- */
 const WALLET_FILE = path.join(__dirname, 'wallet_state.json');
-const ADMIN_PASSKEY = String(env.ADMIN_KEY || 'FIONA-ADMIN-2026');
+const ADMIN_PASSKEY = String(env.ADMIN_KEY || (PROD ? '' : 'FIONA-ADMIN-2026'));
+if (PROD && (!ADMIN_PASSKEY || ADMIN_PASSKEY === 'FIONA-ADMIN-2026')) {
+  console.error('Strong ADMIN_KEY environment variable is required in production.');
+  process.exit(1);
+}
 function readWalletState() {
   try {
     if (fs.existsSync(WALLET_FILE)) {
@@ -834,28 +883,55 @@ function writeWalletState(st) {
   fs.writeFileSync(WALLET_FILE, JSON.stringify(st, null, 2), 'utf8');
 }
 function isAdminKeyValid(keyStr) {
+  if (!ADMIN_PASSKEY) return false;
   const a = Buffer.from(String(keyStr || ''));
   const b = Buffer.from(ADMIN_PASSKEY);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 function requireAdmin(req, res, body) {
+  const ip = clientIp(req);
+  if (!allowAuthAttempt('admin:' + ip, 25, 15 * 60 * 1000)) {
+    bad(res, 429, 'Too many administrator authentication attempts. Please retry later.');
+    return false;
+  }
   const provided = req.headers['x-admin-key'] || body?.adminKey || '';
   if (!isAdminKeyValid(provided)) {
     bad(res, 403, 'Administrator access required. Users are not permitted to add funds.');
     return false;
   }
+  clearAuthAttempts('admin:' + ip);
   return true;
 }
-function send(res, code, obj) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify(obj)); }
+function requireSessionOrAdmin(req, res, body) {
+  const adminKey = req.headers['x-admin-key'] || body?.adminKey || '';
+  if (adminKey && isAdminKeyValid(adminKey)) return true;
+  const authHdr = String(req.headers['authorization'] || '');
+  const bearer = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
+  const tok = bearer || String(body?.sessionToken || '');
+  const sess = tok ? parseSessionToken(tok) : null;
+  if (!sess) {
+    bad(res, 401, 'Authentication required. Sign in or supply administrator credentials.');
+    return false;
+  }
+  return true;
+}
+function send(res, code, obj) { applySecurityHeaders(res); res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); }
 const readBody = (req) => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', (d) => { n += d.length; if (n > 16384) { no(new Error('big')); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch (e) { no(new Error('json')); } }); req.on('error', no); });
 const clientIp = (req) => (CFG.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'x';
 
 const snapCache = new Map();
 
 const server = http.createServer(async (req, res) => {
+  applySecurityHeaders(res);
   cors(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-  const u = new URL(req.url, 'http://x');
+  let u;
+  try {
+    if (String(req.url || '').includes('\0')) return bad(res, 400, 'Invalid request URL.');
+    u = new URL(req.url, 'http://x');
+  } catch (e) {
+    return bad(res, 400, 'Malformed request URL.');
+  }
   const reqPath = u.pathname;
   if (req.method === 'GET') {
     if (reqPath === '/health') {
@@ -955,11 +1031,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, history5y.getArchiveStatus());
     }
     if (reqPath.startsWith('/yf/')) {
-      const target = 'https://query1.finance.yahoo.com/' + reqPath.slice(4) + (u.search || '');
+      const target = safeProxyUrl('https://query1.finance.yahoo.com', 4, reqPath, u.search);
+      if (!target) return bad(res, 400, 'Invalid Yahoo Finance proxy path.');
       try {
         const r = await fetch(target, {
           headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 5.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
             'Accept': 'application/json',
           },
           signal: AbortSignal.timeout(12000),
@@ -976,7 +1053,8 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (reqPath.startsWith('/mf/')) {
-      const target = 'https://api.mfapi.in/' + reqPath.slice(4) + (u.search || '');
+      const target = safeProxyUrl('https://api.mfapi.in', 4, reqPath, u.search);
+      if (!target) return bad(res, 400, 'Invalid MF API proxy path.');
       try {
         const r = await fetch(target, { signal: AbortSignal.timeout(12000) });
         const data = await r.text();
@@ -1085,6 +1163,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, resetEpoch: nowEpoch, target });
     }
     if (reqPath === '/api/angel/config') {
+      if (!requireSessionOrAdmin(req, res, body)) return;
       try {
         const status = await angel.saveConfig(body || {}, env);
         return send(res, 200, status);
@@ -1093,6 +1172,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (reqPath === '/api/history/5y/download') {
+      if (!requireSessionOrAdmin(req, res, body)) return;
       try {
         if (body && body.symbol) {
           const rec = await history5y.downloadAndSyncSymbol(body.symbol, env, !!body.force);
