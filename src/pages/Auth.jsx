@@ -120,13 +120,12 @@ export default function AuthPage({ mode = 'login' }) {
       if (user.phoneVerified) {
         go('/dashboard');
       } else if (user.emailVerified) {
-        // Direct user to mandatory mobile verification stage
         setTab('signup');
         setStage(3);
         if (user.name) setName(user.name);
         if (user.email) setEmail(user.email);
         setEmailVerified(true);
-        setInfo('Your email is verified. Please complete your mandatory mobile verification.');
+        setInfo('');
       }
     }
   }, [user]);
@@ -142,14 +141,14 @@ export default function AuthPage({ mode = 'login' }) {
         if (res.user.phoneVerified) {
           go('/dashboard');
         } else {
-          // Redirect immediately to mandatory mobile verification without creating account yet
+          // Redirect to mobile verification before creating account
           setTab('signup');
           setStage(3);
           setName(res.user.name || '');
           setEmail(res.user.email || '');
           setEmailVerified(true);
           if (res.firebaseGoogleIdToken) setFirebaseGoogleIdToken(res.firebaseGoogleIdToken);
-          setInfo('Gmail confirmed. Please verify your mandatory mobile number to create your account.');
+          setInfo('');
         }
       } else {
         setErr(res.msg || 'Google sign-in could not be completed.');
@@ -224,11 +223,11 @@ export default function AuthPage({ mode = 'login' }) {
         if (r.user.phoneVerified) {
           go('/dashboard');
         } else {
-          // If phone is not verified, redirect to mandatory mobile stage
+          // Redirect to mobile verification stage
           setTab('signup');
           setStage(3);
           setEmailVerified(true);
-          setInfo('Please verify your mandatory mobile number to continue.');
+          setInfo('');
         }
       } else {
         setErr(r.msg || 'Invalid email or password.');
@@ -330,7 +329,7 @@ export default function AuthPage({ mode = 'login' }) {
         setEmailVerified(true);
         if (r.firebaseEmailIdToken) setFirebaseEmailIdToken(r.firebaseEmailIdToken);
         setStage(3);
-        setInfo('Email verified via Firebase! Now complete mandatory mobile verification.');
+        setInfo('Email verified via Firebase.');
       } else {
         setErr(r.msg);
       }
