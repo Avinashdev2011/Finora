@@ -631,8 +631,11 @@ export default function Landing() {
   const [copiedCode, setCopiedCode] = useState(false);
   const [selectedPocket, setSelectedPocket] = useState(0);
   const [activeSuiteTab, setActiveSuiteTab] = useState(0);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [statCounts, setStatCounts] = useState({ studies: 123, tools: 77, free: 100 });
   const heroWrapRef = useRef(null);
   const lpRootRef = useRef(null);
+  const statsAnimatedRef = useRef(false);
 
   useEffect(() => {
     document.documentElement.classList.add('lp-mode');
@@ -657,31 +660,109 @@ export default function Landing() {
     };
   }, []);
 
-  // Scroll-reveal observer for smooth interactive section entrances
+  // Scroll choreography: progress bar, header elevation, parallax, staggered reveals & count-up
   useEffect(() => {
     const root = lpRootRef.current;
     if (!root) return;
-    const targets = root.querySelectorAll(
-      '.lp-sec-hd, .lp-showcase-card, .lp-suite-mini-card, .lp-tab-card, .lp-market-analytics-banner, .lp-academy-card, .lp-pricing-banner, .lp-calc-box, .lp-price-card, .lp-cmp-card, .lp-faq-item, .lp-cta-grid'
-    );
-    targets.forEach((el) => el.classList.add('lp-reveal'));
-    if (typeof IntersectionObserver === 'undefined') {
-      targets.forEach((el) => el.classList.add('is-visible'));
-      return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let rafId = 0;
+    const syncScrollMetrics = () => {
+      rafId = 0;
+      const y = window.scrollY || window.pageYOffset || 0;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const prog = Math.min(1, Math.max(0, y / maxScroll));
+      root.style.setProperty('--scroll-prog', prog.toFixed(4));
+      if (!prefersReduced) {
+        const pxOffset = Math.max(-36, Math.min(0, -y * 0.065));
+        root.style.setProperty('--hero-parallax', `${pxOffset.toFixed(1)}px`);
+      }
+      root.classList.toggle('is-scrolled', y > 28);
+      setShowScrollTop(y > 420);
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncScrollMetrics);
+    };
+
+    syncScrollMetrics();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    const revealGroups = [
+      { sel: '.lp-sec-hd, .lp-tabs-container, .lp-tab-content, .lp-calc-box, .lp-cmp-card', cls: 'lp-reveal' },
+      { sel: '.lp-stat, .lp-suite-mini-card, .lp-academy-card, .lp-price-card, .lp-faq-item', cls: 'lp-reveal', stagger: 65 },
+      { sel: '.lp-market-analytics-visual, .lp-academy-banner-text, .lp-pricing-banner-text, .lp-faq-side, .lp-cta-text', cls: 'lp-reveal-left' },
+      { sel: '.lp-market-analytics-text, .lp-academy-banner-visual, .lp-pricing-banner-visual, .lp-cta-visual', cls: 'lp-reveal-right' },
+      { sel: '.lp-footer-conv-card', cls: 'lp-reveal-zoom' },
+    ];
+
+    const allTargets = [];
+    revealGroups.forEach(({ sel, cls, stagger }) => {
+      const nodes = root.querySelectorAll(sel);
+      nodes.forEach((el, idx) => {
+        el.classList.add('lp-anim-target', cls);
+        if (stagger) {
+          el.style.setProperty('--reveal-delay', `${Math.min((idx % 4) * stagger, 240)}ms`);
+        }
+        allTargets.push(el);
+      });
+    });
+
+    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
+      allTargets.forEach((el) => el.classList.add('is-visible'));
+      return () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+        window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', onScroll);
+      };
     }
+
+    const statsBar = root.querySelector('.lp-stats');
+    const runStatCountUp = () => {
+      if (statsAnimatedRef.current) return;
+      statsAnimatedRef.current = true;
+      const start = performance.now();
+      const duration = 720;
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        setStatCounts({
+          studies: Math.max(1, Math.round(123 * eased)),
+          tools: Math.max(1, Math.round(77 * eased)),
+          free: Math.max(1, Math.round(100 * eased)),
+        });
+        if (t < 1) window.requestAnimationFrame(tick);
+      };
+      window.requestAnimationFrame(tick);
+    };
+
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add('is-visible');
+            if (entry.target === statsBar) runStatCountUp();
             io.unobserve(entry.target);
           }
         });
       },
-      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+      { threshold: 0.08, rootMargin: '0px 0px -36px 0px' }
     );
-    targets.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+
+    allTargets.forEach((el) => io.observe(el));
+    if (statsBar) io.observe(statsBar);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      io.disconnect();
+    };
   }, []);
 
   const handleHeroPointerMove = (e) => {
@@ -808,6 +889,9 @@ export default function Landing() {
   return (
     <div className="lp" ref={lpRootRef}>
 
+      {/* ── Single-Hue Reading Scroll Progress Bar ────────── */}
+      <div className="lp-scroll-progress" aria-hidden="true" />
+
       {/* ── Header ─────────────────────────────────── */}
       <LandingHeader onScrollTo={scrollTo} />
 
@@ -841,7 +925,7 @@ export default function Landing() {
             </ul>
           </div>
 
-          <div className="lp-hero-visual lp-anim lp-anim-3">
+          <div className="lp-hero-visual lp-anim lp-anim-3 lp-hero-parallax">
             <div className="lp-hero-img-wrap lp-tilt-stage" ref={heroWrapRef}>
               <div className="lp-hero-orbit" aria-hidden="true" />
               {/* Pocketful-style floating badges */}
@@ -893,13 +977,13 @@ export default function Landing() {
       <section className="lp-stats">
         <div className="lp-wrap lp-stats-row">
           {[
-            { val: '123+ Studies', label: 'Built-in indicators & Custom Formulas' },
-            { val: '77+ Tools', label: 'Vector drafting, AVWAP & FRVP' },
+            { val: `${statCounts.studies}+ Studies`, label: 'Built-in indicators & Custom Formulas' },
+            { val: `${statCounts.tools}+ Tools`, label: 'Vector drafting, AVWAP & FRVP' },
             { val: 'Split Options', label: 'Live Chain, Greeks & Charting', live: true },
-            { val: '100% Free', label: 'NSE · BSE · MCX Simulator' },
+            { val: `${statCounts.free}% Free`, label: 'NSE · BSE · MCX Simulator' },
           ].map((s) => (
             <div key={s.label} className="lp-stat">
-              <div className="lp-stat-val">
+              <div className="lp-stat-val lp-stat-num">
                 {s.live && <span className="lp-pulse-dot" />}
                 {s.val}
               </div>
@@ -1547,6 +1631,20 @@ export default function Landing() {
           </div>
         </div>
       )}
+
+      {/* ── Scroll Back to Top with Progress Ring ──── */}
+      <button
+        type="button"
+        className={'lp-scroll-top' + (showScrollTop ? ' visible' : '')}
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        aria-label="Scroll back to top"
+      >
+        <svg className="lp-scroll-ring" viewBox="0 0 44 44" aria-hidden="true">
+          <circle className="lp-scroll-ring-track" cx="22" cy="22" r="19" />
+          <circle className="lp-scroll-ring-fill" cx="22" cy="22" r="19" />
+        </svg>
+        <FiChevronUp size={18} />
+      </button>
 
     </div>
   );
