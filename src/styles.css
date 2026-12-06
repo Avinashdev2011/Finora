@@ -19200,7 +19200,21 @@ textarea:focus-visible {
   }
 }
 
-/* ── Modern User Profile & Account Dashboard Polish (Single-Hue) ── */
+/* ── Account Shell Edge-to-Edge Responsive Rules ─────────────── */
+.acct-shell {
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+@media (max-width: 768px) {
+  .acct-layout > aside {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    border-right: none !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+}
 .acct-page {
   max-width: 1180px;
   margin: 0 auto;

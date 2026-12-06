@@ -192,8 +192,8 @@ export default function Account() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0B0D12', color: '#F8FAFC', fontFamily: 'var(--font-text, Inter, sans-serif)', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', flex: 1, width: '100%', maxWidth: 1440, margin: '0 auto', flexWrap: 'wrap' }}>
+    <div className="acct-shell" style={{ minHeight: '100vh', width: '100%', background: '#0B0D12', color: '#F8FAFC', fontFamily: 'var(--font-text, Inter, sans-serif)', display: 'flex', flexDirection: 'column' }}>
+      <div className="acct-layout" style={{ display: 'flex', flex: 1, width: '100%', margin: 0, flexWrap: 'wrap' }}>
 
         {/* Left SaaS Sidebar (Matches Reference Images) */}
         <aside style={{
