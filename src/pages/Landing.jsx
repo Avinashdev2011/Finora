@@ -525,13 +525,13 @@ const PLAN_COMPARISON = [
   ['Multi-Chart Workspaces', '1 Chart · 3 Indicators', '4-Chart Split · 123+ Studies', '8-Chart Matrix · Custom Formulas'],
   ['Option Chain & Live Greeks', 'LTP, OI & Volume', 'Live Delta/Gamma/Theta/Vega', 'Live Greeks + Payoff Simulator'],
   ['Historical Bar Replay', '3 Replays / mo (90 Days)', 'Unlimited (5 Years)', 'Unlimited (Full Archive + Engine)'],
-  ['Backtesting & Trade CSV Export', '30-Day Journal Stats', 'Strategy Backtester + CSV Export', 'Full Lifetime Suite + Priority'],
+  ['Backtesting & Trade CSV Export', '30-Day Journal Stats', 'Strategy Backtester + CSV Export', 'Full Quant Suite + Algo SDK'],
 ];
 
 const FAQS = [
   {
     q: 'How does the 2-week (14-day) free trial work?',
-    a: 'Every new account unlocks all Pro features completely free for 14 days—with no credit card required. After 2 weeks, you can stay on Starter Free (₹0 forever) or upgrade anytime.',
+    a: 'Every new account unlocks full Pro tools completely free for 14 days—with no credit card required. After 2 weeks, you can stay on Starter Free (₹0 forever) or upgrade anytime.',
   },
   {
     q: 'Do I need a Demat account, KYC, or credit card?',
@@ -542,8 +542,8 @@ const FAQS = [
     a: 'Yes. Fiona streams live market quotes across Indian Equities, Futures & Options, and MCX Commodities while keeping every order 100% virtual and risk-free.',
   },
   {
-    q: 'What is included in Pro vs Lifetime plans?',
-    a: 'Pro (₹299/mo or ₹1,999/yr) gives ₹25L virtual cash, 4-chart splits, 123+ studies, option Greeks, 5Y bar replay, and strategy backtesting. Lifetime (₹2,999 one-time) boosts virtual cash to ₹50L, 8-chart splits, and never expires.',
+    q: 'What is included in Pro Trader vs Quant Desk?',
+    a: 'Pro Trader (₹299/mo or ₹1,999/yr) unlocks ₹25L virtual cash, 4-chart splits, 123+ studies, option Greeks, 5Y bar replay, and strategy backtesting. Quant Desk (₹499/mo or ₹3,499/yr) scales to ₹50L virtual cash, 8-chart matrix layouts, Custom Formula Studio, and Algo Webhooks.',
   },
   {
     q: 'Can I lose any real money?',
@@ -1241,7 +1241,7 @@ export default function Landing() {
               Try Everything <span className="lp-accent">Free for 2 Weeks</span>.
             </h2>
             <p className="lp-sec-sub">
-              Unlock 14 days of full Pro simulation free—zero credit card needed. Continue free forever or pick Starter, Pro, or Lifetime.
+              Unlock 14 days of full Pro simulation free—zero credit card needed. Continue free forever or pick Starter Free, Pro Trader, or Quant Desk.
             </p>
           </div>
 
@@ -1332,28 +1332,28 @@ export default function Landing() {
               </Link>
             </div>
 
-            {/* Tier 3: Lifetime Obsidian Plan */}
+            {/* Tier 3: Quant Desk Plan */}
             <div className="lp-plan-card lp-plan-lifetime lp-spotlight" onPointerMove={handleSpotlightMove}>
               <div className="lp-plan-top">
-                <span className="lp-plan-badge lifetime">LIFETIME PASS</span>
-                <h3 className="lp-plan-name">Lifetime Elite</h3>
-                <p className="lp-plan-tagline">Pay once, unlock every workstation feature permanently.</p>
-                <div className="lp-plan-price-row">
-                  <span className="lp-plan-price">₹2,999</span>
-                  <span className="lp-plan-period">one-time</span>
+                <span className="lp-plan-badge lifetime">QUANT &amp; ALGO DESK</span>
+                <h3 className="lp-plan-name">Quant Desk</h3>
+                <p className="lp-plan-tagline">Institutional 8-chart matrix, custom formulas &amp; API webhooks.</p>
+                <div key={billingCycle} className="lp-plan-price-row lp-price-pop">
+                  <span className="lp-plan-price">{billingCycle === 'annual' ? '₹3,499' : '₹499'}</span>
+                  <span className="lp-plan-period">{billingCycle === 'annual' ? '/ year (₹292/mo)' : '/ month'}</span>
                 </div>
-                <div className="lp-plan-cap">₹50,00,000 Virtual Capital · Never Expires</div>
+                <div className="lp-plan-cap">₹50,00,000 Virtual Capital · 2 Weeks Free</div>
               </div>
               <ul className="lp-plan-list">
-                <li><FiCheck size={14} /> Lifetime access — zero recurring renewals</li>
-                <li><FiCheck size={14} /> Everything in Pro unlocked permanently</li>
+                <li><FiCheck size={14} /> Everything in Pro Trader unlocked</li>
                 <li><FiCheck size={14} /> 8-Chart multi-screen workspace terminal</li>
-                <li><FiCheck size={14} /> Unlimited watchlists, price alerts &amp; templates</li>
+                <li><FiCheck size={14} /> Python SDK &amp; Webhook Algo Paper Desk</li>
                 <li><FiCheck size={14} /> Custom Formula Studio &amp; bracket automation</li>
-                <li><FiCheck size={14} /> Priority platform upgrades &amp; SimLab 24/7</li>
+                <li><FiCheck size={14} /> Unlimited watchlists, price alerts &amp; templates</li>
+                <li><FiCheck size={14} /> Host private Trading Battles (up to 50 traders)</li>
               </ul>
               <Link to="/signup" className="lp-btn-primary lp-plan-btn">
-                Unlock Lifetime Pass <FiArrowRight size={14} />
+                Start 2-Week Quant Trial <FiArrowRight size={14} />
               </Link>
             </div>
           </div>
@@ -1363,7 +1363,7 @@ export default function Landing() {
             <div className="lp-cmp-hd">
               <div>
                 <span className="lp-sec-pill">SIDE-BY-SIDE PLAN BREAKDOWN</span>
-                <h3>Compare Free, Pro &amp; Lifetime Plans</h3>
+                <h3>Compare Free, Pro Trader &amp; Quant Desk</h3>
               </div>
               <Link to="/signup" className="lp-btn-primary">
                 Start 14-Day Free Trial <FiArrowRight size={14} />
@@ -1376,16 +1376,16 @@ export default function Landing() {
                     <th>Feature</th>
                     <th>Starter Free (₹0)</th>
                     <th className="fiona-col">Pro ({billingCycle === 'annual' ? '₹1,999/yr' : '₹299/mo'})</th>
-                    <th>Lifetime (₹2,999)</th>
+                    <th>Quant Desk ({billingCycle === 'annual' ? '₹3,499/yr' : '₹499/mo'})</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {PLAN_COMPARISON.map(([feat, freeVal, proVal, lifeVal]) => (
+                  {PLAN_COMPARISON.map(([feat, freeVal, proVal, quantVal]) => (
                     <tr key={feat}>
                       <td>{feat}</td>
                       <td className="mut">{freeVal}</td>
                       <td className="fiona-col"><FiCheck size={13} /> {proVal}</td>
-                      <td><strong>{lifeVal}</strong></td>
+                      <td><strong>{quantVal}</strong></td>
                     </tr>
                   ))}
                 </tbody>
@@ -1480,7 +1480,7 @@ export default function Landing() {
               <div className="lp-footer-col-title">Plans &amp; Guides</div>
               <button className="lp-footer-link" onClick={scrollTo('pricing')}>2-Week Free Trial</button>
               <button className="lp-footer-link" onClick={scrollTo('pricing')}>Pro Monthly &amp; Annual</button>
-              <button className="lp-footer-link" onClick={scrollTo('pricing')}>Lifetime Pass</button>
+              <button className="lp-footer-link" onClick={scrollTo('pricing')}>Quant Desk Edition</button>
               <button className="lp-footer-link" onClick={scrollTo('markets')}>Strategy &amp; Backtester</button>
               <button className="lp-footer-link" onClick={scrollTo('how')}>3-Step Onboarding</button>
               <button className="lp-footer-link" onClick={scrollTo('faq')}>Simulator FAQs</button>
