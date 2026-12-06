@@ -19115,6 +19115,37 @@ textarea:focus {
   }
 }
 
+/* ── Global Accessibility, Table Wrap & 320px Small-Mobile Polish ── */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #6E52FA;
+  outline-offset: 2px;
+}
+
+.acct-card-hd {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.scalper-chart-hd,
+.scalper-subhead {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 400px) {
+  .acct-funds-card .btn.pri.sm {
+    width: 100%;
+    justify-content: center;
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+}
+
 /* ── Virtual Capital Top-Up Info Banner (+₹5,00,000 for ₹50) ─── */
 .lp-topup-banner {
   display: grid;
