@@ -19200,6 +19200,104 @@ textarea:focus-visible {
   }
 }
 
+/* ── Modern User Profile & Account Dashboard Polish (Single-Hue) ── */
+.acct-page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px clamp(14px, 3vw, 28px) 48px;
+}
+
+.acct-top-bar {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.acct-card {
+  border-radius: 16px !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+  transition: border-color 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
+}
+
+.acct-card:hover {
+  border-color: rgba(110, 82, 250, 0.38) !important;
+}
+
+.acct-avatar-lg {
+  width: 60px !important;
+  height: 60px !important;
+  border-radius: 16px !important;
+  background: #6E52FA !important;
+  box-shadow: 0 8px 20px rgba(110, 82, 250, 0.32);
+  font-size: 22px !important;
+}
+
+.acct-badge-verified {
+  background: rgba(8, 153, 129, 0.12);
+  color: #089981;
+  border: 1px solid rgba(8, 153, 129, 0.28);
+  border-radius: 9999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.acct-verify-row {
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.acct-verify-row:hover {
+  border-color: rgba(110, 82, 250, 0.3);
+}
+
+.acct-kpi {
+  border-radius: 12px !important;
+  padding: 14px !important;
+  border: 1px solid var(--line);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.acct-kpi:hover {
+  transform: translateY(-2px);
+  border-color: rgba(110, 82, 250, 0.35);
+}
+
+.acct-kpi strong {
+  font-size: 17px !important;
+  margin-top: 4px;
+}
+
+.acct-ledger-tag {
+  background: rgba(110, 82, 250, 0.12);
+  color: #6E52FA;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .acct-top-bar {
+    padding: 14px;
+  }
+
+  .acct-top-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .acct-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
 /* ── Virtual Capital Top-Up Info Banner (+₹5,00,000 for ₹50) ─── */
 .lp-topup-banner {
   display: grid;
