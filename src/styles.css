@@ -4673,6 +4673,7 @@ canvas.cv {
 }
 
 .lp-nav-btn {
+  position: relative;
   background: none;
   border: none;
   color: #525252;
@@ -4682,12 +4683,31 @@ canvas.cv {
   padding: 8px 14px;
   border-radius: 9999px;
   font-family: inherit;
-  transition: color 0.18s ease, background-color 0.18s ease;
+  transition: color 0.22s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.22s ease;
+}
+
+.lp-nav-btn::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 9999px;
+  background: #6E52FA;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.36s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 .lp-nav-btn:hover {
   color: #6E52FA;
-  background-color: rgba(110, 82, 250, 0.06);
+  background-color: rgba(110, 82, 250, 0.05);
+}
+
+.lp-nav-btn:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
 }
 
 .lp-hdr-right {
@@ -4835,6 +4855,9 @@ canvas.cv {
 }
 
 .lp-btn-ghost {
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4845,22 +4868,38 @@ canvas.cv {
   font-weight: 500;
   padding: 10px 20px;
   border-radius: 9999px;
-  border: 1px solid #E8E8EE;
+  border: 1px solid #E2E8F0;
   text-decoration: none;
   cursor: pointer;
   font-family: inherit;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 0.18s ease,
-    color 0.18s ease,
-    border-color 0.18s ease;
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.32s cubic-bezier(0.77, 0, 0.175, 1),
+    border-color 0.26s ease,
+    box-shadow 0.26s ease;
   will-change: transform;
 }
 
+.lp-btn-ghost::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #6E52FA;
+  z-index: -1;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.42s cubic-bezier(0.77, 0, 0.175, 1);
+}
+
 .lp-btn-ghost:hover {
-  background-color: rgba(110, 82, 250, 0.04);
-  color: #6E52FA !important;
+  color: #ffffff !important;
   border-color: #6E52FA;
   transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(110, 82, 250, 0.22);
+}
+
+.lp-btn-ghost:hover::before {
+  transform: scaleX(1);
+  transform-origin: left;
 }
 
 .lp-btn-ghost:active {
@@ -17383,9 +17422,22 @@ textarea:focus {
   z-index: 1;
 }
 
-/* Smooth Tab Content Entrance & Active Pill Depth */
+/* Endfield-Style HUD Center-Out Wipe Tab Entrance */
+@keyframes lpHudWipe {
+  0% {
+    opacity: 0;
+    clip-path: polygon(0 42%, 100% 42%, 100% 58%, 0 58%);
+    transform: scaleY(0.9);
+  }
+  100% {
+    opacity: 1;
+    clip-path: polygon(0 0%, 100% 0%, 100% 100%, 0 100%);
+    transform: scaleY(1);
+  }
+}
+
 .lp-tab-enter {
-  animation: lpTabFade 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: lpHudWipe 0.44s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .lp-tabs-bar .lp-tab {
@@ -17940,4 +17992,116 @@ textarea:focus {
     -webkit-text-stroke: 1.5px rgba(110, 82, 250, 0.24) !important;
     transition: none !important;
   }
+  .lp-showcase-visual::after,
+  .lp-academy-banner-visual::after,
+  .lp-faq-visual::after {
+    display: none !important;
+  }
+  .lp-btn-ghost::before,
+  .lp-nav-btn::after {
+    transition: none !important;
+  }
+}
+
+/* ── Top Brand Flagship Animations: Endfield HUD Chamfer/Scanline + Bugatti/F1/H&M Hover Zoom ── */
+.lp-showcase-visual,
+.lp-academy-banner-visual,
+.lp-faq-visual {
+  position: relative;
+  overflow: hidden;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 16px) 0,
+    100% 16px,
+    100% 100%,
+    16px 100%,
+    0 calc(100% - 16px)
+  );
+  transition: border-color 0.3s ease, box-shadow 0.35s ease;
+}
+
+/* Endfield Horizontal Telemetry Scanline Sweep on Hover */
+.lp-showcase-visual::after,
+.lp-academy-banner-visual::after,
+.lp-faq-visual::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 36%;
+  background: linear-gradient(180deg, transparent 0%, rgba(110, 82, 250, 0.1) 50%, transparent 100%);
+  transform: translateY(-110%);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+}
+
+.lp-showcase-visual:hover::after,
+.lp-academy-banner-visual:hover::after,
+.lp-faq-visual:hover::after {
+  opacity: 1;
+  animation: lpHudScanSweep 0.9s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@keyframes lpHudScanSweep {
+  0% { transform: translateY(-110%); }
+  100% { transform: translateY(310%); }
+}
+
+/* H&M & Bugatti Weighted Showcase Image Zoom */
+.lp-showcase-svg,
+.lp-analytics-svg,
+.lp-academy-svg,
+.lp-pricing-svg,
+.lp-faq-svg,
+.lp-cta-svg {
+  transition: transform 0.7s cubic-bezier(0.25, 1, 0.5, 1), filter 0.5s ease;
+  filter: saturate(0.94);
+}
+
+.lp-showcase-visual:hover .lp-showcase-svg,
+.lp-market-analytics-banner:hover .lp-analytics-svg,
+.lp-academy-banner:hover .lp-academy-svg,
+.lp-pricing-banner:hover .lp-pricing-svg,
+.lp-faq-visual:hover .lp-faq-svg,
+.lp-cta:hover .lp-cta-svg {
+  transform: scale(1.04);
+  filter: saturate(1.06);
+}
+
+/* F1 / Editorial Sweeping Underline on Footer & Academy Links */
+.lp-footer-link,
+.lp-academy-link {
+  position: relative;
+}
+
+.lp-academy-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  background: #6E52FA;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.34s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.lp-academy-link:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* Telemetry Pill Micro-Tracking Shift (Endfield / F1 Grid Vibe) */
+.lp-sec-pill {
+  transition: letter-spacing 0.3s cubic-bezier(0.25, 1, 0.5, 1), transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.lp-sec-hd:hover .lp-sec-pill,
+.lp-showcase-with-art:hover .lp-sec-pill,
+.lp-academy-banner:hover .lp-sec-pill {
+  letter-spacing: 0.14em;
+  box-shadow: 0 4px 12px rgba(110, 82, 250, 0.16);
 }
