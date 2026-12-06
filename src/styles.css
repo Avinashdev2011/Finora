@@ -19280,20 +19280,21 @@ textarea:focus-visible {
    ACCOUNT PAGE (.acc-*) — CLEAN DARK OBSIDIAN SAAS ARCHITECTURE
    ================================================================ */
 .acc-shell {
-  --acc-bg: #0B0D12;
-  --acc-surface: #12151E;
-  --acc-sidebar: #0F1117;
-  --acc-border: rgba(255, 255, 255, 0.08);
+  --acc-bg: #000000;
+  --acc-surface: #09090B;
+  --acc-sidebar: #040405;
+  --acc-border: #1F1F23;
   --acc-accent: #6E52FA;
-  --acc-text: #F8FAFC;
-  --acc-mut: #94A3B8;
+  --acc-text: #FAFAFA;
+  --acc-mut: #71717A;
   min-height: 100vh;
   width: 100%;
   background: var(--acc-bg);
   color: var(--acc-text);
-  font-family: var(--font-text, Inter, sans-serif);
+  font-family: var(--font-text, Inter, -apple-system, sans-serif);
   overflow-x: clip;
   box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
 }
 
 .acc-layout {
@@ -19301,26 +19302,42 @@ textarea:focus-visible {
   width: 100%;
   min-height: 100vh;
   align-items: stretch;
+  background: #000000;
 }
 
 .acc-sidebar {
-  width: 256px;
-  flex: 0 0 256px;
+  width: 240px;
+  flex: 0 0 240px;
   background: var(--acc-sidebar);
   border-right: 1px solid var(--acc-border);
-  padding: 20px 14px;
+  padding: 18px 12px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
   box-sizing: border-box;
 }
 
 .acc-main {
   flex: 1 1 auto;
   min-width: 0;
-  padding: clamp(20px, 3vw, 36px) clamp(16px, 3.5vw, 44px) 56px;
+  background: #000000;
+  padding: clamp(20px, 3vw, 32px) clamp(16px, 3.5vw, 40px) 56px;
   box-sizing: border-box;
+}
+
+.acc-card {
+  background: var(--acc-surface);
+  border: 1px solid var(--acc-border);
+  border-radius: 8px;
+  padding: 18px;
+  box-sizing: border-box;
+  min-width: 0;
+  transition: border-color 0.15s ease;
+}
+
+.acc-card:hover {
+  border-color: #3F3F46;
 }
 
 .acc-panel-hd {
