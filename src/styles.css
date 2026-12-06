@@ -19280,7 +19280,8 @@ textarea:focus-visible {
    ACCOUNT PAGE (.kx-*) — KORSAT X PARMAGA CURVED SIDEBAR + #000000
    ================================================================ */
 .kx-shell {
-  --kx-accent: #6E52FA;
+  --kx-accent: #FFFFFF;
+  --kx-sidebar-bg: #111113;
   --kx-bg: #000000;
   --kx-card: #09090B;
   --kx-border: #1F1F23;
@@ -19298,8 +19299,9 @@ textarea:focus-visible {
 .kx-nav {
   width: 270px;
   flex: 0 0 270px;
-  background: var(--kx-accent);
-  border-left: 10px solid var(--kx-accent);
+  background: var(--kx-sidebar-bg);
+  border-left: 10px solid var(--kx-sidebar-bg);
+  border-right: 1px solid var(--kx-border);
   transition: width 0.35s ease, flex-basis 0.35s ease;
   overflow: hidden;
   display: flex;
@@ -19449,14 +19451,19 @@ textarea:focus-visible {
 }
 
 .kx-kpi:hover {
-  background: var(--kx-accent);
-  border-color: var(--kx-accent);
+  background: #FFFFFF;
+  border-color: #FFFFFF;
+  color: #000000;
 }
 
 .kx-kpi-num {
   font-size: clamp(18px, 2vw, 24px);
   font-weight: 800;
   color: var(--kx-text);
+}
+
+.kx-kpi:hover .kx-kpi-num {
+  color: #000000;
 }
 
 .kx-kpi-lbl {
@@ -19466,7 +19473,7 @@ textarea:focus-visible {
 }
 
 .kx-kpi:hover .kx-kpi-lbl {
-  color: rgba(255, 255, 255, 0.85);
+  color: #52525B;
 }
 
 .kx-details {
