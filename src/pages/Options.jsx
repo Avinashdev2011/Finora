@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import {
   useLive, getS, available, placeOrder, notify, toastErr, inst, px, LOT_SIZES
 } from '../lib/engine.js';
+import { getUserPlanInfo } from '../lib/plans.js';
 import { openTicket } from '../lib/ui.js';
 import { M, META } from '../lib/market.js';
 import { fmt, inr, pc, sg, cl, arrow } from '../lib/util.js';
@@ -358,8 +359,32 @@ export default function Options() {
             {chainMode === 'standard' ? (
               <div className="seg sm">
                 <button aria-pressed={chainMatrix === 'price'} onClick={() => setChainMatrix('price')}>LTP & OI</button>
-                <button aria-pressed={chainMatrix === 'greeks'} onClick={() => setChainMatrix('greeks')}>Option Greeks</button>
-                <button aria-pressed={chainMatrix === 'all'} onClick={() => setChainMatrix('all')}>Full Matrix</button>
+                <button
+                  aria-pressed={chainMatrix === 'greeks'}
+                  onClick={() => {
+                    const { limits } = getUserPlanInfo(null, getS());
+                    if (!limits.optionGreeks) {
+                      notify('Option Greeks require Pro Trader or Quant Desk plan. Upgrade in Account.', 'info');
+                      return;
+                    }
+                    setChainMatrix('greeks');
+                  }}
+                >
+                  Option Greeks
+                </button>
+                <button
+                  aria-pressed={chainMatrix === 'all'}
+                  onClick={() => {
+                    const { limits } = getUserPlanInfo(null, getS());
+                    if (!limits.optionGreeks) {
+                      notify('Full Matrix (with Greeks) requires Pro Trader or Quant Desk plan. Upgrade in Account.', 'info');
+                      return;
+                    }
+                    setChainMatrix('all');
+                  }}
+                >
+                  Full Matrix
+                </button>
               </div>
             ) : chainMode === 'scalp' ? (
               <div className="row wrap" style={{ gap: 8 }}>

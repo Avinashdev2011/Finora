@@ -148,6 +148,14 @@ export default function Charts() {
   }, []);
 
   const toggleInd = (k) => {
+    if (!ind[k]) {
+      const { limits } = getUserPlanInfo(null, getS());
+      const activeCount = Object.values(ind).filter(Boolean).length;
+      if (activeCount >= limits.maxIndicators) {
+        notify(`Your plan allows up to ${limits.maxIndicators} active indicators. Upgrade in Account for more.`, 'info');
+        return;
+      }
+    }
     const next = { ...ind, [k]: !ind[k] };
     setInd(next);
     try { localStorage.setItem('finora.chart.ind.v2', JSON.stringify(next)); } catch (e) {}

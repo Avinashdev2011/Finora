@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import {
-  FiPlay, FiDownload, FiTrendingUp, FiActivity, FiSliders, FiBarChart2, FiCheckCircle
+  FiPlay, FiDownload, FiTrendingUp, FiActivity, FiSliders, FiBarChart2, FiCheckCircle, FiLock
 } from 'react-icons/fi';
 import {
   fetch5YHistory, ema, rsi, macd, boll, supertrend, META, M
 } from '../lib/market.js';
-import { notify, toastErr } from '../lib/engine.js';
+import { notify, toastErr, getS } from '../lib/engine.js';
+import { getUserPlanInfo } from '../lib/plans.js';
+import { go } from '../lib/router.jsx';
 import { fmt, inr, sg, cl } from '../lib/util.js';
 import { Card, Stat, SymbolPicker, Table } from '../components/ui.jsx';
 
@@ -92,6 +94,7 @@ function BacktestCurve({ curve, initialCap }) {
 }
 
 export default function Backtest() {
+  const { limits, displayPlan } = getUserPlanInfo(null, getS());
   const [sym, setSym] = useState('NIFTY');
   const [strategy, setStrategy] = useState('ema_cross');
   const [lookback, setLookback] = useState('2Y');
@@ -100,6 +103,28 @@ export default function Backtest() {
   const [tpPct, setTpPct] = useState(6);
   const [running, setRunning] = useState(false);
   const [report, setReport] = useState(null);
+
+  if (!limits.backtester) {
+    return (
+      <div style={{ maxWidth: 620, margin: '48px auto', padding: '0 16px' }}>
+        <Card>
+          <div style={{ textAlign: 'center', padding: '32px 20px' }}>
+            <div style={{ width: 52, height: 52, borderRadius: 12, background: 'rgba(110,82,250,0.14)', color: '#6E52FA', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
+              <FiLock size={24} />
+            </div>
+            <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700 }}>Strategy Backtester Locked</h2>
+            <p style={{ margin: '0 0 20px', fontSize: 13.5, color: '#94A3B8', lineHeight: 1.5 }}>
+              Your current plan (<strong style={{ color: '#FFFFFF' }}>{displayPlan.name}</strong>) does not include the Strategy Backtester.
+              Upgrade to <strong style={{ color: '#FFFFFF' }}>Pro Trader</strong> or <strong style={{ color: '#FFFFFF' }}>Quant Desk</strong> to run historical strategy simulations and export trade logs.
+            </p>
+            <button type="button" className="btn pri" onClick={() => go('/account')}>
+              Upgrade Plan
+            </button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const runSimulation = async (targetSym = sym, targetStrat = strategy) => {
     setRunning(true);
