@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, go } from '../lib/router.jsx';
+import FionaLogo from './FionaLogo.jsx';
 import { FiArrowRight, FiMenu, FiX } from 'react-icons/fi';
 
 export default function LandingHeader({ onScrollTo }) {
@@ -48,8 +49,7 @@ export default function LandingHeader({ onScrollTo }) {
       <div className="lp-wrap lp-header-row">
         {/* Brand Logo */}
         <Link to="/" className="lp-logo" onClick={() => setMenuOpen(false)}>
-          <span className="lp-logo-mark">F</span>
-          <span className="lp-logo-name">FIONA</span>
+          <FionaLogo size={28} showText={true} />
         </Link>
 
         {/* Desktop Navigation Links */}

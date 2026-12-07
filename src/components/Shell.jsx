@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import FionaLogo from './FionaLogo.jsx';
 import {
   FiHome, FiBarChart2, FiActivity, FiZap, FiList, FiBriefcase,
   FiSearch, FiX, FiMenu, FiLayers, FiBell, FiChevronDown,
@@ -243,7 +244,7 @@ export default function Shell({ children, fill }) {
           </button>
 
           <Link to="/dashboard" className="to-brand" title="Fiona TradeOne Workstation">
-            <span className="to-brand-mark">F</span>
+            <FionaLogo size={28} showText={false} />
           </Link>
 
           <div className="to-indices" ref={benchRef}>
