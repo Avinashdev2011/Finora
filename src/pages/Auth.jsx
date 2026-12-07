@@ -739,7 +739,7 @@ export default function AuthPage({ mode = 'login' }) {
                 <span className="sm" style={{ color: '#FFFFFF' }}>New to Fiona? </span>
                 <Link
                   to="/signup"
-                  style={{ color: '#6E52FA', fontWeight: 600, fontSize: 13 }}
+                  style={{ color: '#6E52FA', fontWeight: 700, fontSize: 13, textDecoration: 'underline' }}
                   onClick={() => { setTab('signup'); setStage(1); setErr(''); setInfo(''); }}
                 >
                   Open Free Account
