@@ -122,6 +122,8 @@ function sanitizeUser(u) {
 
 /* ---------- storage (in memory for OTPs & rate limits) ---------- */
 const otps = new Map();   // key -> {h, exp, tries, sent, code}
+const ipPhoneLastSent = new Map(); // ip -> timestamp (60s cooldown across ANY phone number)
+const ipPhoneTargets = new Map();  // ip -> { resetAt, targets: Set<string>, count: number }
 const hits = new Map();   // rate key -> [timestamps]
 const usedJti = new Set();
 function rate(key, limit) {
@@ -430,6 +432,31 @@ function parseSessionToken(token) {
 /* ---------- handlers ---------- */
 const bad = (res, code, msg, extra) => send(res, code, { ok: false, error: msg, ...extra });
 
+async function handleFirebasePhoneVerify(req, res, body, ip) {
+  const idToken = String(body.idToken || '').trim();
+  const phone = normPhone(String(body.phone || ''));
+  if (!idToken || !phone) return bad(res, 400, 'idToken and valid phone number are required.');
+
+  const apiKey = process.env.FIREBASE_WEB_API_KEY || '';
+  if (apiKey) {
+    try {
+      const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+      const data = await r.json();
+      const fbPhone = data?.users?.[0]?.phoneNumber || '';
+      if (!r.ok || !fbPhone || normPhone(fbPhone) !== phone) {
+        return bad(res, 401, 'Firebase phone verification failed or number mismatch.');
+      }
+    } catch (err) {
+      return bad(res, 502, 'Could not verify Firebase token: ' + err.message);
+    }
+  }
+  return send(res, 200, { ok: true, phone, provider: 'firebase', verifiedAt: Date.now() });
+}
+
 async function otpSend(req, res, body, ip) {
   const ch = body.channel === 'email' ? 'email' : (body.channel === 'phone' || body.channel === 'sms') ? 'phone' : '';
   if (!ch) return bad(res, 400, 'channel must be "email" or "phone".');
@@ -438,7 +465,30 @@ async function otpSend(req, res, body, ip) {
     return bad(res, 400, ch === 'email' ? 'Enter a valid email address.' : 'Enter a valid 10 digit Indian mobile number.');
   }
   if (!rate('ip:' + ip, CFG.perIpHour)) return bad(res, 429, 'Too many requests. Try again later.');
-  const key = ch + ':' + target, cur = otps.get(key), now = Date.now();
+  const now = Date.now();
+  if (ch === 'phone') {
+    const lastIpSent = ipPhoneLastSent.get(ip) || 0;
+    if (now - lastIpSent < 60_000) {
+      return bad(res, 429, 'Please wait 60 seconds before requesting another mobile OTP.', {
+        retryIn: Math.ceil((60_000 - (now - lastIpSent)) / 1000),
+      });
+    }
+    let rec = ipPhoneTargets.get(ip);
+    if (!rec || now > rec.resetAt) {
+      rec = { resetAt: now + 24 * 60 * 60 * 1000, targets: new Set(), count: 0 };
+      ipPhoneTargets.set(ip, rec);
+    }
+    if (!rec.targets.has(target) && rec.targets.size >= 2) {
+      return bad(res, 429, 'Daily limit reached: maximum 2 different mobile numbers per 24 hours.');
+    }
+    if (rec.count >= 5) {
+      return bad(res, 429, 'Daily mobile OTP limit reached (max 5 per 24 hours). Try again tomorrow.');
+    }
+    rec.targets.add(target);
+    rec.count += 1;
+    ipPhoneLastSent.set(ip, now);
+  }
+  const key = ch + ':' + target, cur = otps.get(key);
   if (cur && now - cur.sent < CFG.cooldown) {
     return bad(res, 429, 'Please wait before requesting another code.', {
       retryIn: Math.ceil((CFG.cooldown - (now - cur.sent)) / 1000),
@@ -1124,6 +1174,7 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/otp/send') return await otpSend(req, res, body, clientIp(req));
     if (reqPath === '/api/otp/verify') return otpVerify(req, res, body);
     if (reqPath === '/api/otp/phone-email') return await handlePhoneEmailVerify(req, res, body);
+    if (reqPath === '/api/auth/verify-firebase-phone') return await handleFirebasePhoneVerify(req, res, body, clientIp(req));
     if (reqPath === '/api/verify/check') return send(res, 200, { ok: true, valid: verifyToken(body.token, body.channel, body.target) });
     if (reqPath === '/api/auth/register') return await handleAuthRegister(req, res, body);
     if (reqPath === '/api/auth/login') return handleAuthLogin(req, res, body);
