@@ -247,7 +247,6 @@ export default function Scalper() {
               <div className="row wrap" style={{ gap: 6 }}>
                 <b>{sym}</b>
                 <span className="mono sm mut">₹{fmt(pM.ltp)}</span>
-                <span className="tag sm">SPOT / UNDERLYING</span>
               </div>
               <div className="row wrap" style={{ gap: 6 }}>
                 <div className="seg sm">
@@ -255,16 +254,10 @@ export default function Scalper() {
                     <button key={t} aria-pressed={tf === t} onClick={() => setTf(t)}>{t}</button>
                   ))}
                 </div>
-                <button
-                  className={'scalper-trade-pill ' + (tradeTarget === 'primary' ? 'active' : '')}
-                  onClick={() => setTradeTarget('primary')}
-                >
-                  <FiCheckCircle /> Trade This
-                </button>
               </div>
             </div>
             <div style={{ flex: 1, position: 'relative' }}>
-              <Chart sym={sym} tf={tf} type="candle" ind={{ vol: true }} tool="cursor" trade={false} />
+              <Chart sym={sym} tf={tf} type="candle" ind={{ vol: true }} tool="cursor" trade={true} />
             </div>
           </div>
 
@@ -300,7 +293,7 @@ export default function Scalper() {
                 </div>
               </div>
               <div style={{ flex: 1, position: 'relative' }}>
-                <Chart sym={currentSecSym} tf={tf2} type="candle" ind={{ vol: true }} tool="cursor" trade={false} />
+                <Chart sym={currentSecSym} tf={tf2} type="candle" ind={{ vol: true }} tool="cursor" trade={true} />
               </div>
             </div>
           )}
