@@ -25,7 +25,7 @@ export default function Scalper() {
   });
   const [dualChart, setDualChart] = useState(true);
   const [ticketSide, setTicketSide] = useState(null);
-  const [tradeTarget, setTradeTarget] = useState('primary'); // 'primary' (sym) or 'secondary' (secSym)
+  const [tradeTarget, setTradeTarget] = useState('secondary'); // 'primary' (sym) or 'secondary' (secSym)
   const [secSym, setSecSym] = useState('');
   const [secType, setSecType] = useState('CE'); // 'CE' or 'PE'
   const [strikeOffset, setStrikeOffset] = useState(0); // 0 = ATM, 1 = +1 step, -1 = -1 step
