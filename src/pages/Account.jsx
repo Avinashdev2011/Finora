@@ -127,7 +127,7 @@ export default function Account() {
     });
   };
 
-  const handleProceedToVerify = () => {
+  const handleProceedToVerify = async () => {
     const v = payInput.trim();
     if (payMethod === 'upi' && !v.includes('@')) {
       setPayErr('Enter a valid UPI ID (e.g. name@okaxis)');
@@ -141,20 +141,59 @@ export default function Account() {
       setPayErr('Please enter payment details');
       return;
     }
+    setPayBusy(true);
     setPayErr('');
-    setPayUtr('');
-    setPayStep('verify');
+    try {
+      const res = await fetch('/api/payment/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amountInr: payModal.amountInr,
+          kind: payModal.kind,
+          planId: payModal.planId || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.order?.orderId) {
+        setPayErr(data?.error || 'Could not create payment order. Try again.');
+        setPayBusy(false);
+        return;
+      }
+      setPayModal((prev) => (prev ? { ...prev, orderId: data.order.orderId } : prev));
+      setPayUtr('');
+      setPayStep('verify');
+    } catch (err) {
+      setPayErr('Payment gateway unreachable. Please try again.');
+    } finally {
+      setPayBusy(false);
+    }
   };
 
-  const handleConfirmPayment = () => {
+  const handleConfirmPayment = async () => {
     const utr = payUtr.trim().toUpperCase();
     if (!/^[A-Z0-9]{8,24}$/.test(utr)) {
       setPayErr('Enter a valid 8–24 character UTR / Transaction Reference ID after completing payment');
       return;
     }
     setPayBusy(true);
-    setTimeout(() => {
-      const txnId = utr;
+    setPayErr('');
+    try {
+      const res = await fetch('/api/payment/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: payModal.orderId,
+          utr,
+          method: payMethod,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setPayErr(data?.error || 'Payment verification failed.');
+        setPayBusy(false);
+        return;
+      }
+      const txnId = data.txnId || utr;
       if (payModal.kind === 'topup') {
         mutate((st) => {
           st.cash = (st.cash || 0) + TOPUP_AMOUNT;
@@ -182,11 +221,14 @@ export default function Account() {
         });
         notify(`Payment ₹${payModal.amountInr} verified (UTR: ${txnId}). Plan upgraded!`, 'ok');
       }
-      setPayBusy(false);
       setPayStep('details');
       setPayUtr('');
       setPayModal(null);
-    }, 650);
+    } catch (err) {
+      setPayErr('Payment verification failed. Please try again.');
+    } finally {
+      setPayBusy(false);
+    }
   };
 
   const handleSendOtp = async (e) => {

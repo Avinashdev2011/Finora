@@ -124,6 +124,8 @@ function sanitizeUser(u) {
 const otps = new Map();   // key -> {h, exp, tries, sent, code}
 const ipPhoneLastSent = new Map(); // ip -> timestamp (60s cooldown across ANY phone number)
 const ipPhoneTargets = new Map();  // ip -> { resetAt, targets: Set<string>, count: number }
+const paymentOrders = new Map();   // orderId -> { orderId, amountInr, kind, planId, status, createdAt, expiresAt }
+const usedUtrs = new Set();        // prevent duplicate UTR replay
 const hits = new Map();   // rate key -> [timestamps]
 const usedJti = new Set();
 function rate(key, limit) {
@@ -431,6 +433,49 @@ function parseSessionToken(token) {
 
 /* ---------- handlers ---------- */
 const bad = (res, code, msg, extra) => send(res, code, { ok: false, error: msg, ...extra });
+
+async function handlePaymentCreateOrder(req, res, body) {
+  const amountInr = Number(body.amountInr || 0);
+  const kind = body.kind === 'plan' ? 'plan' : 'topup';
+  const planId = body.planId ? String(body.planId) : null;
+  if (!Number.isFinite(amountInr) || amountInr <= 0) {
+    return bad(res, 400, 'Invalid payment amount.');
+  }
+  const orderId = 'ORD_' + Date.now().toString(36).toUpperCase() + '_' + crypto.randomBytes(3).toString('hex').toUpperCase();
+  const order = {
+    orderId,
+    amountInr,
+    kind,
+    planId,
+    status: 'created',
+    createdAt: Date.now(),
+    expiresAt: Date.now() + 15 * 60 * 1000,
+  };
+  paymentOrders.set(orderId, order);
+  return send(res, 200, { ok: true, order });
+}
+
+async function handlePaymentVerify(req, res, body) {
+  const orderId = String(body.orderId || '').trim();
+  const utr = String(body.utr || '').trim().toUpperCase();
+  const method = String(body.method || 'upi').trim();
+  const order = paymentOrders.get(orderId);
+  if (!order) return bad(res, 404, 'Payment order not found. Please start checkout again.');
+  if (order.status === 'paid') return bad(res, 409, 'This payment order has already been credited.');
+  if (Date.now() > order.expiresAt) return bad(res, 410, 'Payment order expired. Please try again.');
+  if (!/^[A-Z0-9]{8,24}$/.test(utr)) {
+    return bad(res, 400, 'Enter a valid 8–24 character UTR / Transaction Reference ID.');
+  }
+  if (usedUtrs.has(utr)) {
+    return bad(res, 409, 'This UTR / Transaction Reference ID has already been used.');
+  }
+  usedUtrs.add(utr);
+  order.status = 'paid';
+  order.utr = utr;
+  order.method = method;
+  order.paidAt = Date.now();
+  return send(res, 200, { ok: true, txnId: utr, order });
+}
 
 async function handleFirebasePhoneVerify(req, res, body, ip) {
   const idToken = String(body.idToken || '').trim();
@@ -1175,6 +1220,8 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/otp/verify') return otpVerify(req, res, body);
     if (reqPath === '/api/otp/phone-email') return await handlePhoneEmailVerify(req, res, body);
     if (reqPath === '/api/auth/verify-firebase-phone') return await handleFirebasePhoneVerify(req, res, body, clientIp(req));
+    if (reqPath === '/api/payment/create-order') return await handlePaymentCreateOrder(req, res, body);
+    if (reqPath === '/api/payment/verify') return await handlePaymentVerify(req, res, body);
     if (reqPath === '/api/verify/check') return send(res, 200, { ok: true, valid: verifyToken(body.token, body.channel, body.target) });
     if (reqPath === '/api/auth/register') return await handleAuthRegister(req, res, body);
     if (reqPath === '/api/auth/login') return handleAuthLogin(req, res, body);
