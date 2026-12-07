@@ -448,7 +448,7 @@ export default function AuthPage({ mode = 'login' }) {
           </div>
           <h2 className="auth-side-title">Analyze. Trade. Master the Markets.</h2>
           <p className="auth-side-desc">
-            Experience real-time market action with ₹10,00,000 in virtual funds. Test your trading strategies without risking real capital.
+            Experience real-time market action with ₹5,00,000 in virtual funds. Test your trading strategies without risking real capital.
           </p>
           <div className="auth-illustration-wrap">
             <img
@@ -516,7 +516,7 @@ export default function AuthPage({ mode = 'login' }) {
               {tab === 'login'
                 ? 'Sign in via Google, Mobile OTP, or Email'
                 : stage === 1
-                ? '₹10,00,000 virtual balance · Zero financial risk'
+                ? '₹5,00,000 virtual balance · Zero financial risk'
                 : stage === 2
                 ? 'Enter the 6-digit verification code sent to your email'
                 : 'Enter the verification code sent via SMS to your mobile'}

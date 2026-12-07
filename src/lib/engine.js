@@ -7,7 +7,7 @@ import { ymd, dayNum } from './util.js';
 
 const BASE_KEY = 'finora.react.v3';
 let KEY = BASE_KEY;
-export const START = 1000000;
+export const START = 500000;
 export const ACCOUNT_RESET_EPOCH = 1796377000000;
 const DEF_WL = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'ICICIBANK', 'SBIN', 'ITC'];
 
@@ -18,7 +18,7 @@ export const getPlatformConfig = () => {
     if (s) return JSON.parse(s);
   } catch (e) {}
   return {
-    startingCapital: 1000000,
+    startingCapital: 500000,
     brokeragePerOrder: 20,
     maxIntradayLeverage: 5,
     autoSquareOffTime: '15:15',
@@ -634,7 +634,7 @@ export async function processSIPs() {
 export function resetAccount(amount = START, epoch = Date.now()) {
   const f = fresh(Math.max(ACCOUNT_RESET_EPOCH, Number(epoch) || Date.now()));
   const keep = { name: S.name, theme: S.theme, wls: S.wls, wl: S.wl, tradingPrefs: S.tradingPrefs };
-  S = { ...f, ...keep, appliedCredits: [], start: amount, cash: amount, ledger: [{ ts: Date.now(), type: 'OPENING', amt: amount, note: 'Account reset to ₹10,00,000', bal: amount }] };
+  S = { ...f, ...keep, appliedCredits: [], start: amount, cash: amount, ledger: [{ ts: Date.now(), type: 'OPENING', amt: amount, note: 'Account reset to ₹5,00,000', bal: amount }] };
   S.dayStart = { d: ymd(new Date()), v: amount }; commit();
 }
 export async function syncServerWallet(email = '') {

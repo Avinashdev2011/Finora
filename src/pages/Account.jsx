@@ -612,7 +612,7 @@ export default function Account() {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
               {[
-                { pl: PLANS.free, price: '₹0', period: '/ forever', features: ['₹10,00,000 Virtual Capital', '14-day Pro trial on signup', '1 Chart · 3 Indicators'] },
+                { pl: PLANS.free, price: '₹0', period: '/ forever', features: ['₹5,00,000 Virtual Capital', '14-day Pro trial on signup', '1 Chart · 3 Indicators'] },
                 { pl: PLANS.pro, featured: true, price: billing === 'annual' ? '₹1,999' : '₹299', period: billing === 'annual' ? '/ year' : '/ month', features: ['₹25,00,000 Virtual Capital', '4-Chart Split · 123+ Studies', 'Option Greeks & Backtester'] },
                 { pl: PLANS.quant, price: billing === 'annual' ? '₹3,499' : '₹499', period: billing === 'annual' ? '/ year' : '/ month', features: ['₹50,00,000 Virtual Capital', '8-Chart Matrix Terminal', 'Python SDK & Webhooks'] },
               ].map(({ pl, featured, price, period, features }) => {

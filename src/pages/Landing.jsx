@@ -520,7 +520,7 @@ const STEPS = [
 ];
 
 const PLAN_COMPARISON = [
-  ['Virtual Trading Capital', '₹10,00,000', '₹25,00,000', '₹50,00,000'],
+  ['Virtual Trading Capital', '₹5,00,000', '₹25,00,000', '₹50,00,000'],
   ['Daily Trades & Alerts', 'Unlimited Trades · 5 Alerts', 'Unlimited Trades · 50 Alerts', 'Unlimited Everything'],
   ['Multi-Chart Workspaces', '1 Chart · 3 Indicators', '4-Chart Split · 123+ Studies', '8-Chart Matrix · Custom Formulas'],
   ['Option Chain & Live Greeks', 'LTP, OI & Volume', 'Live Delta/Gamma/Theta/Vega', 'Live Greeks + Payoff Simulator'],
@@ -1291,7 +1291,7 @@ export default function Landing() {
                   <span className="lp-plan-price">₹0</span>
                   <span className="lp-plan-period">/ forever</span>
                 </div>
-                <div className="lp-plan-cap">₹10,00,000 Virtual Capital</div>
+                <div className="lp-plan-cap">₹5,00,000 Virtual Capital</div>
               </div>
               <ul className="lp-plan-list">
                 <li><FiCheck size={14} /> 14-day full Pro trial included on signup</li>

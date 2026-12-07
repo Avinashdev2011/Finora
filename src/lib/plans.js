@@ -7,7 +7,7 @@ export const PLANS = {
     id: 'free',
     name: 'Starter Free',
     priceLabel: '₹0 / forever',
-    baseCapital: 1000000,
+    baseCapital: 500000,
     maxCharts: 1,
     maxIndicators: 3,
     maxWatchlist: 25,
