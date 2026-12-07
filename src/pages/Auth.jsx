@@ -1156,10 +1156,10 @@ export default function AuthPage({ mode = 'login' }) {
               )}
 
               <div style={{ textAlign: 'center', marginTop: 8 }}>
-                <span className="sm mut">Already have an account? </span>
+                <span className="sm" style={{ color: '#FFFFFF' }}>Already have an account? </span>
                 <Link
                   to="/login"
-                  style={{ color: '#6E52FA', fontWeight: 600, fontSize: 13 }}
+                  style={{ color: '#6E52FA', fontWeight: 700, fontSize: 13, textDecoration: 'underline' }}
                   onClick={() => { setTab('login'); setStage(1); setErr(''); setInfo(''); }}
                 >
                   Sign In
