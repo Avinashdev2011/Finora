@@ -96,7 +96,7 @@ export default function AuthPage({ mode = 'login' }) {
   useEffect(() => {
     getVerifyHealth().then((h) => {
       if (h && h.phoneEmailClientId) setPhoneEmailClientId(String(h.phoneEmailClientId));
-    }).catch(() => {});
+    }).catch(() => { });
   }, []);
 
   // Sync tab with prop
@@ -119,7 +119,7 @@ export default function AuthPage({ mode = 'login' }) {
       }
       const m = params.get('email');
       if (m) setEmail(m);
-    } catch (e) {}
+    } catch (e) { }
   }, []);
 
   // Cooldown countdown timer
@@ -507,19 +507,19 @@ export default function AuthPage({ mode = 'login' }) {
               {tab === 'login'
                 ? 'Welcome Back'
                 : stage === 1
-                ? 'Create Free Account'
-                : stage === 2
-                ? 'Sign Up'
-                : 'Verify Mobile Number'}
+                  ? 'Create Free Account'
+                  : stage === 2
+                    ? 'Sign Up'
+                    : 'Verify Mobile Number'}
             </h2>
             <p className="mut sm" style={{ margin: 0, fontSize: 12.5 }}>
               {tab === 'login'
                 ? 'Sign in via Google, Mobile OTP, or Email'
                 : stage === 1
-                ? '₹5,00,000 virtual balance · Zero financial risk'
-                : stage === 2
-                ? 'Enter the 6-digit verification code sent to your email'
-                : 'Enter the verification code sent via SMS to your mobile'}
+                  ? '₹5,00,000 virtual balance · Zero financial risk'
+                  : stage === 2
+                    ? 'Enter the 6-digit verification code sent to your email'
+                    : 'Enter the verification code sent via SMS to your mobile'}
             </p>
           </div>
 
@@ -736,7 +736,7 @@ export default function AuthPage({ mode = 'login' }) {
               )}
 
               <div style={{ textAlign: 'center', marginTop: 10 }}>
-                <span className="sm" style={{ color: '#FFFFFF' }}>New to Fiona? </span>
+                <span className="sm" style={{ color: '#000000' }}>New to Fiona? </span>
                 <Link
                   to="/signup"
                   style={{ color: '#6E52FA', fontWeight: 700, fontSize: 13, textDecoration: 'underline' }}
@@ -1156,7 +1156,7 @@ export default function AuthPage({ mode = 'login' }) {
               )}
 
               <div style={{ textAlign: 'center', marginTop: 8 }}>
-                <span className="sm" style={{ color: '#FFFFFF' }}>Already have an account? </span>
+                <span className="sm" style={{ color: '#000000' }}>Already have an account? </span>
                 <Link
                   to="/login"
                   style={{ color: '#6E52FA', fontWeight: 700, fontSize: 13, textDecoration: 'underline' }}
