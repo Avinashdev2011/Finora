@@ -37,8 +37,10 @@ export default function Account() {
 
   // Secure Payment Checkout Modal state
   const [payModal, setPayModal] = useState(null);
+  const [payStep, setPayStep] = useState('details'); // 'details' | 'verify'
   const [payMethod, setPayMethod] = useState('upi');
   const [payInput, setPayInput] = useState('trader@okaxis');
+  const [payUtr, setPayUtr] = useState('');
   const [payBusy, setPayBusy] = useState(false);
   const [payErr, setPayErr] = useState('');
 
@@ -125,7 +127,7 @@ export default function Account() {
     });
   };
 
-  const handleConfirmPayment = () => {
+  const handleProceedToVerify = () => {
     const v = payInput.trim();
     if (payMethod === 'upi' && !v.includes('@')) {
       setPayErr('Enter a valid UPI ID (e.g. name@okaxis)');
@@ -139,9 +141,20 @@ export default function Account() {
       setPayErr('Please enter payment details');
       return;
     }
+    setPayErr('');
+    setPayUtr('');
+    setPayStep('verify');
+  };
+
+  const handleConfirmPayment = () => {
+    const utr = payUtr.trim().toUpperCase();
+    if (!/^[A-Z0-9]{8,24}$/.test(utr)) {
+      setPayErr('Enter a valid 8–24 character UTR / Transaction Reference ID after completing payment');
+      return;
+    }
     setPayBusy(true);
     setTimeout(() => {
-      const txnId = 'PAY_' + Date.now().toString(36).toUpperCase();
+      const txnId = utr;
       if (payModal.kind === 'topup') {
         mutate((st) => {
           st.cash = (st.cash || 0) + TOPUP_AMOUNT;
@@ -149,12 +162,12 @@ export default function Account() {
           st.ledger.unshift({
             ts: Date.now(),
             type: 'TOPUP',
-            note: `Virtual Top-Up (+${inr(TOPUP_AMOUNT)}) · Paid ₹${payModal.amountInr} (${txnId})`,
+            note: `Virtual Top-Up (+${inr(TOPUP_AMOUNT)}) · Paid ₹${payModal.amountInr} (UTR: ${txnId})`,
             amt: TOPUP_AMOUNT,
             bal: st.cash,
           });
         });
-        notify(`Payment ₹${payModal.amountInr} verified (${txnId}). Added +${inr(TOPUP_AMOUNT)} virtual capital!`, 'ok');
+        notify(`Payment ₹${payModal.amountInr} verified (UTR: ${txnId}). Added +${inr(TOPUP_AMOUNT)} virtual capital!`, 'ok');
       } else {
         mutate((st) => {
           st.planId = payModal.planId;
@@ -162,16 +175,18 @@ export default function Account() {
           st.ledger.unshift({
             ts: Date.now(),
             type: 'PLAN',
-            note: `${payModal.title} · Paid ₹${payModal.amountInr} (${txnId})`,
+            note: `${payModal.title} · Paid ₹${payModal.amountInr} (UTR: ${txnId})`,
             amt: 0,
             bal: st.cash || 0,
           });
         });
-        notify(`Payment ₹${payModal.amountInr} verified (${txnId}). Plan upgraded!`, 'ok');
+        notify(`Payment ₹${payModal.amountInr} verified (UTR: ${txnId}). Plan upgraded!`, 'ok');
       }
       setPayBusy(false);
+      setPayStep('details');
+      setPayUtr('');
       setPayModal(null);
-    }, 850);
+    }, 650);
   };
 
   const handleSendOtp = async (e) => {
@@ -673,7 +688,7 @@ export default function Account() {
             backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center',
             justifyContent: 'center', zIndex: 1200, padding: 16,
           }}
-          onClick={() => { if (!payBusy) setPayModal(null); }}
+          onClick={() => { if (!payBusy) { setPayStep('details'); setPayUtr(''); setPayErr(''); setPayModal(null); } }}
         >
           <div style={{ ...cardStyle, width: '100%', maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
@@ -681,7 +696,7 @@ export default function Account() {
                 <FiShield size={15} style={{ color: '#6E52FA' }} />
                 <span>Fiona Secure Checkout</span>
               </div>
-              <button type="button" className="btn ghost sm" disabled={payBusy} onClick={() => setPayModal(null)}>Close</button>
+              <button type="button" className="btn ghost sm" disabled={payBusy} onClick={() => { setPayStep('details'); setPayUtr(''); setPayErr(''); setPayModal(null); }}>Close</button>
             </div>
             <div style={{
               background: 'rgba(110,82,250,0.12)', border: '1px solid rgba(110,82,250,0.3)',
@@ -690,50 +705,102 @@ export default function Account() {
             }}>
               <div>
                 <div style={{ fontSize: 13.5, fontWeight: 700 }}>{payModal.title}</div>
-                <div style={{ fontSize: 11.5, color: '#94A3B8' }}>Instant activation after payment</div>
+                <div style={{ fontSize: 11.5, color: '#94A3B8' }}>
+                  {payStep === 'details' ? 'Step 1 of 2 · Enter payment method' : 'Step 2 of 2 · Verify completed payment'}
+                </div>
               </div>
               <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: '#6E52FA' }}>₹{payModal.amountInr}</div>
             </div>
-            <div className="to-seg" style={{ marginBottom: 12, width: '100%' }}>
-              {[['upi', 'UPI'], ['card', 'Card'], ['nb', 'NetBanking']].map(([m, lbl]) => (
+
+            {payStep === 'details' ? (
+              <>
+                <div className="to-seg" style={{ marginBottom: 12, width: '100%' }}>
+                  {[['upi', 'UPI'], ['card', 'Card'], ['nb', 'NetBanking']].map(([m, lbl]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={payMethod === m ? 'active' : ''}
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        setPayMethod(m);
+                        setPayErr('');
+                        setPayInput(m === 'upi' ? 'trader@okaxis' : m === 'card' ? '4532 8910 2345 6789' : 'HDFC Bank');
+                      }}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: 12, marginBottom: 6, color: '#94A3B8' }}>
+                    {payMethod === 'upi' ? 'Enter UPI ID (GPay / PhonePe / Paytm)' : payMethod === 'card' ? 'Debit / Credit Card Number' : 'Select Bank'}
+                  </label>
+                  <input
+                    type="text"
+                    className="inp"
+                    style={{ width: '100%', boxSizing: 'border-box' }}
+                    value={payInput}
+                    disabled={payBusy}
+                    onChange={(e) => { setPayInput(e.target.value); setPayErr(''); }}
+                  />
+                  {payErr && <div style={{ color: '#F23645', fontSize: 12, marginTop: 6 }}>{payErr}</div>}
+                </div>
                 <button
-                  key={m}
                   type="button"
-                  className={payMethod === m ? 'active' : ''}
-                  style={{ flex: 1 }}
-                  onClick={() => {
-                    setPayMethod(m);
-                    setPayErr('');
-                    setPayInput(m === 'upi' ? 'trader@okaxis' : m === 'card' ? '4532 8910 2345 6789' : 'HDFC Bank');
-                  }}
+                  className="btn pri"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  disabled={payBusy}
+                  onClick={handleProceedToVerify}
                 >
-                  {lbl}
+                  Proceed to Pay ₹{payModal.amountInr}.00
                 </button>
-              ))}
-            </div>
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ display: 'block', fontSize: 12, marginBottom: 6, color: '#94A3B8' }}>
-                {payMethod === 'upi' ? 'Enter UPI ID (GPay / PhonePe / Paytm)' : payMethod === 'card' ? 'Debit / Credit Card Number' : 'Select Bank'}
-              </label>
-              <input
-                type="text"
-                className="inp"
-                style={{ width: '100%', boxSizing: 'border-box' }}
-                value={payInput}
-                disabled={payBusy}
-                onChange={(e) => { setPayInput(e.target.value); setPayErr(''); }}
-              />
-              {payErr && <div style={{ color: '#F23645', fontSize: 12, marginTop: 6 }}>{payErr}</div>}
-            </div>
-            <button
-              type="button"
-              className="btn pri"
-              style={{ width: '100%', justifyContent: 'center' }}
-              disabled={payBusy}
-              onClick={handleConfirmPayment}
-            >
-              {payBusy ? `Verifying ₹${payModal.amountInr} payment...` : `Pay ₹${payModal.amountInr}.00 Securely`}
-            </button>
+              </>
+            ) : (
+              <>
+                <div style={{
+                  background: '#080808', border: '1px solid #222', borderRadius: 10,
+                  padding: '12px 14px', marginBottom: 14, fontSize: 12, color: '#94A3B8', lineHeight: 1.5,
+                }}>
+                  <div>Payment request sent to <strong style={{ color: '#FFFFFF' }}>{payInput}</strong> ({payMethod.toUpperCase()}).</div>
+                  <div style={{ marginTop: 4 }}>Complete the ₹{payModal.amountInr}.00 payment in your app, then enter the <strong style={{ color: '#FFFFFF' }}>UTR / Transaction Reference ID</strong> below to credit your account.</div>
+                </div>
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: 12, marginBottom: 6, color: '#94A3B8' }}>
+                    UTR / Transaction Reference ID
+                  </label>
+                  <input
+                    type="text"
+                    className="inp mono"
+                    placeholder="e.g. 432198765432"
+                    style={{ width: '100%', boxSizing: 'border-box' }}
+                    value={payUtr}
+                    disabled={payBusy}
+                    onChange={(e) => { setPayUtr(e.target.value); setPayErr(''); }}
+                  />
+                  {payErr && <div style={{ color: '#F23645', fontSize: 12, marginTop: 6 }}>{payErr}</div>}
+                </div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    style={{ flex: 1, justifyContent: 'center' }}
+                    disabled={payBusy}
+                    onClick={() => { setPayStep('details'); setPayErr(''); }}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    className="btn pri"
+                    style={{ flex: 2, justifyContent: 'center' }}
+                    disabled={payBusy || payUtr.trim().length < 8}
+                    onClick={handleConfirmPayment}
+                  >
+                    {payBusy ? 'Verifying UTR...' : `Verify & Credit ₹${payModal.amountInr}`}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
