@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const angel = require('./angel.js');
 const history5y = require('./history5y.js');
+const { syncDocToFirestore } = require('./firestore.js');
 
 let nodemailer = null;
 try { nodemailer = require('nodemailer'); } catch (e) { /* optional unless smtp provider active */ }
@@ -106,6 +107,9 @@ function readUsers() {
 }
 function writeUsers(users) {
   fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
+  for (const [email, u] of Object.entries(users || {})) {
+    syncDocToFirestore('users', email, sanitizeUser(u));
+  }
 }
 function sanitizeUser(u) {
   return {
@@ -298,6 +302,17 @@ const senders = {
     },
   },
   sms: {
+    brevo: async (to, code) => {
+      if (!env.BREVO_API_KEY) throw new Error('BREVO_API_KEY is not configured in .env.');
+      await post('https://api.brevo.com/v3/transactionalSMS/sms', { 'api-key': env.BREVO_API_KEY }, {
+        sender: env.BREVO_SMS_SENDER || 'FIONA',
+        recipient: to,
+        content: `Your FIONA verification code is ${code}. Valid for 5 minutes.`,
+        type: 'transactional',
+      });
+      console.log(`[Brevo SMS delivered -> ${to}]`);
+      return { delivered: true, provider: 'brevo' };
+    },
     free_code: async (to, code) => {
       console.log(`[Free Mobile SMS OTP -> ${to}] ${code}`);
       return { delivered: true, free: true, provider: 'free_sms', devCode: code };
@@ -976,6 +991,9 @@ function readWalletState() {
 }
 function writeWalletState(st) {
   fs.writeFileSync(WALLET_FILE, JSON.stringify(st, null, 2), 'utf8');
+  for (const [email, w] of Object.entries(st?.users || {})) {
+    syncDocToFirestore('wallets', email, w);
+  }
 }
 function isAdminKeyValid(keyStr) {
   if (!ADMIN_PASSKEY) return false;
