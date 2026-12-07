@@ -150,6 +150,7 @@ export default function AuthPage({ mode = 'login' }) {
 
   // ── 1. Google One-Click Sign-In / Sign-Up ───────────────────────────
   const handleGoogleAuth = async () => {
+    if (loading) return;
     setLoading(true);
     setErr('');
     setInfo('');
