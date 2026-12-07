@@ -965,15 +965,7 @@ export default function AuthPage({ mode = 'login' }) {
                         We sent a 6-digit verification code to <b>{email}</b>.
                       </p>
 
-                      {emailOtpMeta && (
-                        <FreeOtpCard
-                          channel="email"
-                          target={emailOtpMeta.target}
-                          code={emailOtpMeta.code}
-                          previewUrl={emailOtpMeta.previewUrl}
-                          onAutoFill={(c) => { setEmailOtp(c); setErr(''); }}
-                        />
-                      )}
+
 
                       <div className="field" style={{ marginBottom: 12 }}>
                         <div className="auth-input-wrapper">
