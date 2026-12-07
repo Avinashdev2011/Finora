@@ -7,6 +7,7 @@ import {
 import { M, META, UNIVERSE, TF, ltp } from '../lib/market.js';
 import { fmt, inr, sg, pc, cl, arrow } from '../lib/util.js';
 import Chart from '../components/Chart.jsx';
+import OrderTicketModal from '../components/OrderTicketModal.jsx';
 import { SymbolPicker } from '../components/ui.jsx';
 import {
   FiZap, FiMaximize2, FiMinimize2, FiSettings, FiCheckCircle,
@@ -23,6 +24,7 @@ export default function Scalper() {
     try { return localStorage.getItem('finora.scalper_sym') || 'NIFTY'; } catch (e) { return 'NIFTY'; }
   });
   const [dualChart, setDualChart] = useState(true);
+  const [ticketSide, setTicketSide] = useState(null);
   const [tradeTarget, setTradeTarget] = useState('primary'); // 'primary' (sym) or 'secondary' (secSym)
   const [secSym, setSecSym] = useState('');
   const [secType, setSecType] = useState('CE'); // 'CE' or 'PE'
@@ -390,11 +392,11 @@ export default function Scalper() {
 
             {/* Quick Buy & Sell Buttons */}
             <div className="grid g2" style={{ gap: 8, marginBottom: 10 }}>
-              <button className="btn big buy" onClick={() => execQuick('BUY')}>
+              <button className="btn big buy" onClick={() => setTicketSide('BUY')}>
                 <div><b>BUY {qty}</b></div>
                 <div className="mono sm">₹{fmt(buyPx)}</div>
               </button>
-              <button className="btn big sell" onClick={() => execQuick('SELL')}>
+              <button className="btn big sell" onClick={() => setTicketSide('SELL')}>
                 <div><b>SELL {qty}</b></div>
                 <div className="mono sm">₹{fmt(sellPx)}</div>
               </button>
@@ -628,6 +630,16 @@ export default function Scalper() {
           )}
         </div>
       </div>
+
+      <OrderTicketModal
+        open={Boolean(ticketSide)}
+        onClose={() => setTicketSide(null)}
+        sym={activeTradeSym}
+        initialSide={ticketSide || 'BUY'}
+        initialQty={qty}
+        initialProduct={prod}
+        initialOrderType={ordType}
+      />
     </div>
   );
 }
