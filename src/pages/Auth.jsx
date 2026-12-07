@@ -736,7 +736,7 @@ export default function AuthPage({ mode = 'login' }) {
               )}
 
               <div style={{ textAlign: 'center', marginTop: 10 }}>
-                <span className="sm mut">New to Fiona? </span>
+                <span className="sm" style={{ color: '#FFFFFF' }}>New to Fiona? </span>
                 <Link
                   to="/signup"
                   style={{ color: '#6E52FA', fontWeight: 600, fontSize: 13 }}
