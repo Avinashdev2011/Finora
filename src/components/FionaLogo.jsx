@@ -1,4 +1,4 @@
-export default function FionaLogo({ size = 28, showText = true }) {
+export default function FionaLogo({ size = 28, showText = true, textColor = 'inherit' }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, userSelect: 'none' }}>
       <svg
@@ -15,7 +15,7 @@ export default function FionaLogo({ size = 28, showText = true }) {
         <rect x="38" y="39" width="8" height="9" rx="1.5" fill="#6E52FA" />
       </svg>
       {showText && (
-        <span style={{ fontWeight: 800, fontSize: Math.round(size * 0.62), letterSpacing: '-0.02em', color: '#FFFFFF' }}>
+        <span style={{ fontWeight: 800, fontSize: Math.round(size * 0.62), letterSpacing: '-0.02em', color: textColor }}>
           FIONA
         </span>
       )}
