@@ -267,21 +267,22 @@ export default function Admin() {
   const verifiedPhoneCount = users.filter((u) => u.phoneVerified).length;
 
   const cardStyle = {
-    background: '#0A0A0A',
-    border: '1px solid #1E1E1E',
+    background: '#FFFFFF',
+    border: '1px solid rgba(0,0,0,0.1)',
     borderRadius: 12,
     padding: 18,
+    color: '#000000',
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#000000', color: '#FFFFFF', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', background: '#FFFFFF', color: '#000000', display: 'flex', flexDirection: 'column' }}>
       {/* Top Bar */}
       <header style={{
-        height: 58, borderBottom: '1px solid #1E1E1E', background: '#050505',
+        height: 58, borderBottom: '1px solid rgba(0,0,0,0.1)', background: '#FFFFFF', color: '#000000',
         padding: '0 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <FionaLogo size={26} showText={true} textColor="#FFFFFF" />
+          <FionaLogo size={26} showText={true} textColor="#000000" />
           <span style={{
             fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 6,
             background: 'rgba(110,82,250,0.16)', color: '#6E52FA', border: '1px solid rgba(110,82,250,0.35)',
@@ -312,9 +313,9 @@ export default function Admin() {
 
       {/* Main Layout */}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        {/* Left Sidebar */}
+        {/* Left Sidebar (Dark Institutional Sidebar) */}
         <aside style={{
-          width: 220, borderRight: '1px solid #1E1E1E', background: '#050505',
+          width: 220, borderRight: '1px solid rgba(0,0,0,0.1)', background: '#000000', color: '#FFFFFF',
           padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: 6,
         }}>
           {[
