@@ -1,213 +1,448 @@
-import { useEffect, useState } from 'react';
-import { FiShield, FiKey, FiPlus, FiRefreshCw, FiArrowLeft, FiUsers } from 'react-icons/fi';
-import { useLive, resetAccount, syncServerWallet, notify, START } from '../lib/engine.js';
-import { useAuth } from '../lib/auth.js';
-import { go } from '../lib/router.jsx';
-import { inr, dt } from '../lib/util.js';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  FiShield, FiUsers, FiDollarSign, FiActivity, FiLogOut, FiRefreshCw,
+  FiSearch, FiCheckCircle, FiAlertTriangle, FiLock, FiPlusCircle,
+  FiRotateCcw, FiServer, FiDatabase, FiMail, FiSmartphone
+} from 'react-icons/fi';
+import FionaLogo from '../components/FionaLogo.jsx';
+import { inr } from '../lib/util.js';
+import { notify, toastErr } from '../lib/engine.js';
+
+const ADMIN_SESSION_KEY = 'fiona.admin.session.v1';
 
 export default function Admin() {
-  useLive();
-  const user = useAuth() || {};
-  const [adminKey, setAdminKey] = useState('');
-  const [unlocked, setUnlocked] = useState(false);
-  const [users, setUsers] = useState([]);
-  const [target, setTarget] = useState(user.email || '__all__');
-  const [amt, setAmt] = useState('100000');
-  const [busy, setBusy] = useState(false);
+  const [adminKey, setAdminKey] = useState(() => {
+    try { return sessionStorage.getItem(ADMIN_SESSION_KEY) || ''; } catch { return ''; }
+  });
+  const [adminEmail, setAdminEmail] = useState('admin@fiona.in');
+  const [passInput, setPassInput] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authErr, setAuthErr] = useState('');
 
-  const loadUsers = async (key = adminKey) => {
-    const r = await fetch('/api/admin/users', { headers: { 'x-admin-key': key }, cache: 'no-store' });
-    if (!r.ok) return false;
-    const j = await r.json();
-    if (j && j.ok) setUsers(j.users || []);
-    return true;
-  };
+  const [tab, setTab] = useState('overview'); // 'overview' | 'users' | 'funds' | 'system'
+  const [users, setUsers] = useState([]);
+  const [health, setHealth] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+
+  // Capital allocation form
+  const [targetEmail, setTargetEmail] = useState('__all__');
+  const [amount, setAmount] = useState('500000');
+  const [note, setNote] = useState('Admin capital allocation');
+  const [actionBusy, setActionBusy] = useState(false);
+
+  const loadData = useCallback(async (keyToUse) => {
+    const k = keyToUse || adminKey;
+    if (!k) return;
+    setLoading(true);
+    try {
+      const [uRes, hRes] = await Promise.all([
+        fetch('/api/admin/users', { headers: { 'x-admin-key': k } }),
+        fetch('/health').catch(() => null),
+      ]);
+      if (uRes.status === 401 || uRes.status === 403) {
+        setAdminKey('');
+        try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
+        setAuthErr('Admin session expired or invalid passkey.');
+        return;
+      }
+      const uData = await uRes.json();
+      if (uData?.ok) setUsers(uData.users || []);
+      if (hRes && hRes.ok) {
+        const hData = await hRes.json();
+        setHealth(hData);
+      }
+    } catch (err) {
+      toastErr('Failed to load admin data: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [adminKey]);
 
   useEffect(() => {
-    if (unlocked) loadUsers(adminKey);
-  }, [unlocked]);
+    if (adminKey) loadData(adminKey);
+  }, [adminKey, loadData]);
 
-  const handleUnlock = async (e) => {
+  const handleAdminLogin = async (e) => {
     e.preventDefault();
-    if (!adminKey.trim()) return notify('Enter Administrator Passkey', 'bad');
-    setBusy(true);
+    if (!passInput.trim()) {
+      setAuthErr('Enter the Administrator Passkey.');
+      return;
+    }
+    setAuthBusy(true);
+    setAuthErr('');
     try {
-      const r = await fetch('/api/admin/auth', {
+      const res = await fetch('/api/admin/auth', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-admin-key': adminKey.trim() },
-        body: JSON.stringify({}),
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': passInput.trim() },
+        body: JSON.stringify({ email: adminEmail.trim(), passkey: passInput.trim() }),
       });
-      const j = await r.json();
-      if (!r.ok || !j.ok) {
-        notify(j.error || 'Invalid Administrator Passkey', 'bad');
-        setUnlocked(false);
-      } else {
-        setUnlocked(true);
-        await loadUsers(adminKey.trim());
-        notify('Administrator Desk unlocked', 'ok');
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setAuthErr(data?.error || 'Invalid Administrator credentials.');
+        setAuthBusy(false);
+        return;
       }
+      const k = passInput.trim();
+      try { sessionStorage.setItem(ADMIN_SESSION_KEY, k); } catch {}
+      setAdminKey(k);
+      setPassInput('');
+      notify('Signed in to Fiona Administrator Console.', 'ok');
     } catch (err) {
-      notify('Admin backend unreachable', 'bad');
+      setAuthErr('Cannot reach verification server (:8787).');
     } finally {
-      setBusy(false);
+      setAuthBusy(false);
     }
   };
 
-  const handleCredit = async (val) => {
-    const num = Number(val);
-    if (!(num > 0)) return notify('Enter a valid amount', 'bad');
-    setBusy(true);
+  const handleLogout = () => {
+    try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
+    setAdminKey('');
+    setUsers([]);
+  };
+
+  const handleAddFunds = async (tgt = targetEmail, amtVal = amount, customNote = note) => {
+    const amt = Number(amtVal);
+    if (!(amt > 0) || amt > 1e8) {
+      toastErr('Enter an amount between ₹1 and ₹10,00,00,000.');
+      return;
+    }
+    setActionBusy(true);
     try {
-      const tgt = target || '__all__';
-      const r = await fetch('/api/admin/funds/add', {
+      const res = await fetch('/api/admin/funds/add', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-admin-key': adminKey.trim() },
-        body: JSON.stringify({ targetEmail: tgt, amount: num, note: 'Admin fund allocation' }),
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        body: JSON.stringify({ targetEmail: tgt, amount: amt, note: customNote }),
       });
-      const j = await r.json();
-      if (!r.ok || !j.ok) {
-        notify(j.error || 'Failed to add funds', 'bad');
-      } else {
-        await loadUsers(adminKey.trim());
-        await syncServerWallet(user.email || '');
-        notify(`Admin credited ${inr(num)} to ${tgt === '__all__' ? 'All Accounts' : tgt}`, 'ok');
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        toastErr(data?.error || 'Failed to allocate funds.');
+        return;
       }
+      notify(`Allocated +${inr(amt)} to ${tgt === '__all__' ? 'All Users' : tgt}`, 'ok');
+      loadData();
     } catch (err) {
-      notify('Could not reach admin endpoint', 'bad');
+      toastErr('Network error: ' + err.message);
     } finally {
-      setBusy(false);
+      setActionBusy(false);
     }
   };
 
-  const handleReset = async (tgt = '__all__') => {
-    setBusy(true);
+  const handleReset = async (tgt = targetEmail) => {
+    setActionBusy(true);
     try {
-      const r = await fetch('/api/admin/users/reset', {
+      const res = await fetch('/api/admin/users/reset', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-admin-key': adminKey.trim() },
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
         body: JSON.stringify({ targetEmail: tgt }),
       });
-      const j = await r.json();
-      if (r.ok && j.ok) {
-        if (tgt === '__all__' || !user.email || tgt.toLowerCase() === String(user.email).toLowerCase()) {
-          resetAccount(START, j.resetEpoch);
-        }
-        await loadUsers(adminKey.trim());
-        notify(tgt === '__all__' ? 'All user accounts reset to ₹10,00,000' : `Reset ${tgt} to ₹10,00,000`, 'ok');
-      } else {
-        notify(j.error || 'Reset failed', 'bad');
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        toastErr(data?.error || 'Failed to reset account(s).');
+        return;
       }
+      notify(tgt === '__all__' ? 'All user accounts reset to ₹5,00,000' : `Reset ${tgt} to ₹5,00,000`, 'ok');
+      loadData();
     } catch (err) {
-      notify('Could not reach admin reset endpoint', 'bad');
+      toastErr('Network error: ' + err.message);
     } finally {
-      setBusy(false);
+      setActionBusy(false);
     }
+  };
+
+  // ── Standalone Admin Login Gate ───────────────────────────────────────────
+  if (!adminKey) {
+    return (
+      <div style={{
+        minHeight: '100vh', background: '#000000', color: '#FFFFFF',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
+      }}>
+        <div style={{
+          width: '100%', maxWidth: 420, background: '#0A0A0A',
+          border: '1px solid #222222', borderRadius: 14, padding: '28px 26px',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+            <FionaLogo size={30} showText={true} textColor="#FFFFFF" />
+            <span style={{
+              fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 999,
+              background: 'rgba(110,82,250,0.16)', color: '#6E52FA', border: '1px solid rgba(110,82,250,0.4)',
+            }}>
+              ADMIN CONSOLE
+            </span>
+          </div>
+
+          <h1 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 6px' }}>Administrator Sign In</h1>
+          <p style={{ fontSize: 12.5, color: '#94A3B8', margin: '0 0 20px', lineHeight: 1.5 }}>
+            Restricted institutional access. Sign in with your separate Administrator credentials.
+          </p>
+
+          <form onSubmit={handleAdminLogin}>
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ display: 'block', fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>
+                Admin Email
+              </label>
+              <input
+                type="email"
+                className="inp"
+                style={{ width: '100%', boxSizing: 'border-box', background: '#000000', color: '#FFFFFF', border: '1px solid #2A2A2A' }}
+                value={adminEmail}
+                onChange={(e) => setAdminEmail(e.target.value)}
+                required
+              />
+            </div>
+
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>
+                Administrator Passkey
+              </label>
+              <input
+                type="password"
+                className="inp mono"
+                placeholder="Enter ADMIN_PASSKEY"
+                style={{ width: '100%', boxSizing: 'border-box', background: '#000000', color: '#FFFFFF', border: '1px solid #2A2A2A' }}
+                value={passInput}
+                onChange={(e) => { setPassInput(e.target.value); setAuthErr(''); }}
+                autoFocus
+                required
+              />
+            </div>
+
+            {authErr && (
+              <div style={{
+                background: 'rgba(242,54,69,0.12)', border: '1px solid rgba(242,54,69,0.4)',
+                color: '#F23645', fontSize: 12, padding: '8px 10px', borderRadius: 8, marginBottom: 14,
+              }}>
+                {authErr}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="btn pri"
+              style={{ width: '100%', justifyContent: 'center', height: 42, fontWeight: 700 }}
+              disabled={authBusy}
+            >
+              <FiLock size={14} />
+              <span>{authBusy ? 'Authenticating...' : 'Access Admin Console'}</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const filteredUsers = users.filter((u) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(u.name || '').toLowerCase().includes(q) ||
+      String(u.email || '').toLowerCase().includes(q) ||
+      String(u.phone || '').toLowerCase().includes(q)
+    );
+  });
+
+  const verifiedEmailCount = users.filter((u) => u.emailVerified).length;
+  const verifiedPhoneCount = users.filter((u) => u.phoneVerified).length;
+
+  const cardStyle = {
+    background: '#0A0A0A',
+    border: '1px solid #1E1E1E',
+    borderRadius: 12,
+    padding: 18,
   };
 
   return (
-    <div className="acct-page">
-      <div className="acct-top-bar">
-        <div className="acct-top-left">
-          <button className="to-btn-outline" onClick={() => go('/account')}>
-            <FiArrowLeft size={14} /> <span>Back to Account</span>
-          </button>
-          <div>
-            <h1 className="acct-title">Administrator Console</h1>
-            <p className="acct-sub">Authorized user fund allocation and account reset controls</p>
-          </div>
-        </div>
-      </div>
-
-      <section className="acct-card" style={{ maxWidth: 720 }}>
-        <div className="acct-card-hd">
-          <div className="acct-card-title">
-            <FiShield size={15} />
-            <span>Admin Capital &amp; Account Reset Desk</span>
-          </div>
-          <span className={'acct-badge-role ' + (unlocked ? 'ok' : '')}>
-            {unlocked ? 'Admin Verified' : 'Locked'}
+    <div style={{ minHeight: '100vh', background: '#000000', color: '#FFFFFF', display: 'flex', flexDirection: 'column' }}>
+      {/* Top Bar */}
+      <header style={{
+        height: 58, borderBottom: '1px solid #1E1E1E', background: '#050505',
+        padding: '0 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <FionaLogo size={26} showText={true} textColor="#FFFFFF" />
+          <span style={{
+            fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 6,
+            background: 'rgba(110,82,250,0.16)', color: '#6E52FA', border: '1px solid rgba(110,82,250,0.35)',
+          }}>
+            ENTERPRISE ADMIN
           </span>
         </div>
 
-        {!unlocked ? (
-          <form className="acct-admin-unlock" onSubmit={handleUnlock}>
-            <input
-              type="password"
-              placeholder="Enter Admin Passkey"
-              value={adminKey}
-              onChange={(e) => setAdminKey(e.target.value)}
-              aria-label="Admin Passkey"
-            />
-            <button type="submit" className="to-btn-primary sm" disabled={busy}>
-              <FiKey size={12} /> {busy ? 'Verifying...' : 'Unlock Admin Desk'}
-            </button>
-          </form>
-        ) : (
-          <div className="acct-admin-body">
-            <div className="acct-admin-row">
-              <select value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Target User Account">
-                <option value="__all__">All User Accounts</option>
-                {user.email && <option value={user.email}>Current ({user.email})</option>}
-                {users.filter((u) => u.email && u.email !== user.email).map((u) => (
-                  <option key={u.uid || u.email} value={u.email}>{u.name} ({u.email})</option>
-                ))}
-              </select>
-              <input
-                type="number"
-                className="mono"
-                min="1"
-                max="100000000"
-                value={amt}
-                onChange={(e) => setAmt(e.target.value)}
-                aria-label="Admin Add Funds Amount"
-              />
-              <button type="button" className="to-btn-buy sm" disabled={busy} onClick={() => handleCredit(amt)}>
-                <FiPlus size={13} /> Admin Add Funds
-              </button>
-            </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{
+            fontSize: 11.5, padding: '4px 10px', borderRadius: 999,
+            background: 'rgba(8,153,129,0.14)', color: '#089981', border: '1px solid rgba(8,153,129,0.35)',
+            display: 'inline-flex', alignItems: 'center', gap: 6,
+          }}>
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#089981' }} />
+            API :8787 Online
+          </span>
+          <button type="button" className="btn ghost sm" onClick={() => loadData()} disabled={loading}>
+            <FiRefreshCw size={13} />
+            <span>{loading ? 'Syncing...' : 'Refresh'}</span>
+          </button>
+          <button type="button" className="btn ghost sm" style={{ color: '#F23645' }} onClick={handleLogout}>
+            <FiLogOut size={13} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </header>
 
-            <div className="acct-quick-pills">
-              {[50000, 100000, 500000, 1000000].map((v) => (
-                <button key={v} type="button" className="to-pill-btn" disabled={busy} onClick={() => handleCredit(v)}>
-                  +{inr(v)}
-                </button>
-              ))}
+      {/* Main Layout */}
+      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+        {/* Left Sidebar */}
+        <aside style={{
+          width: 220, borderRight: '1px solid #1E1E1E', background: '#050505',
+          padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: 6,
+        }}>
+          {[
+            ['overview', 'Overview', FiActivity],
+            ['users', 'Users & Accounts', FiUsers],
+            ['funds', 'Capital & Resets', FiDollarSign],
+            ['system', 'System Health', FiServer],
+          ].map(([id, label, Icon]) => {
+            const active = tab === id;
+            return (
               <button
+                key={id}
                 type="button"
-                className="to-btn-danger sm"
-                disabled={busy}
-                onClick={() => handleReset('__all__')}
-                aria-label="Admin Reset All User Accounts"
+                onClick={() => setTab(id)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
+                  borderRadius: 8, border: 'none', cursor: 'pointer', textAlign: 'left',
+                  fontSize: 13, fontWeight: active ? 700 : 500,
+                  background: active ? 'rgba(110,82,250,0.16)' : 'transparent',
+                  color: active ? '#FFFFFF' : '#94A3B8',
+                  borderLeft: active ? '3px solid #6E52FA' : '3px solid transparent',
+                }}
               >
-                <FiRefreshCw size={12} /> Reset All User Accounts
+                <Icon size={15} style={{ color: active ? '#6E52FA' : '#94A3B8' }} />
+                <span>{label}</span>
               </button>
-            </div>
+            );
+          })}
+        </aside>
 
-            {users.length > 0 && (
-              <div className="acct-ledger-wrap" style={{ marginTop: 10 }}>
-                <div className="row sm mut" style={{ marginBottom: 6 }}>
-                  <FiUsers size={12} /> Registered Accounts ({users.length})
+        {/* Workspace */}
+        <main style={{ flex: 1, padding: 24, overflowY: 'auto' }}>
+          {tab === 'overview' && (
+            <div>
+              <h2 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 16px' }}>Platform Overview</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+                <div style={cardStyle}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Registered Users</div>
+                  <div className="mono" style={{ fontSize: 26, fontWeight: 800 }}>{users.length}</div>
                 </div>
-                <table className="acct-table">
+                <div style={cardStyle}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Email Verified</div>
+                  <div className="mono" style={{ fontSize: 26, fontWeight: 800, color: '#089981' }}>{verifiedEmailCount}</div>
+                </div>
+                <div style={cardStyle}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Mobile Verified</div>
+                  <div className="mono" style={{ fontSize: 26, fontWeight: 800, color: '#6E52FA' }}>{verifiedPhoneCount}</div>
+                </div>
+                <div style={cardStyle}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Default Trial Capital</div>
+                  <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: '#F59E0B' }}>₹5,00,000</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+                <div style={cardStyle}>
+                  <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>Quick Capital Allocation</div>
+                  <p style={{ fontSize: 12.5, color: '#94A3B8', margin: '0 0 14px' }}>
+                    Credit virtual capital to all active accounts or a specific trader.
+                  </p>
+                  <button type="button" className="btn pri sm" onClick={() => setTab('funds')}>
+                    <FiPlusCircle size={14} /> Open Capital Controls
+                  </button>
+                </div>
+                <div style={cardStyle}>
+                  <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>Cloud & Messaging Providers</div>
+                  <div style={{ fontSize: 12.5, color: '#94A3B8', lineHeight: 1.7 }}>
+                    <div>Email OTP: <strong style={{ color: '#FFFFFF' }}>{health?.providers?.email || 'brevo'}</strong></div>
+                    <div>Database Sync: <strong style={{ color: '#089981' }}>Cloud Firestore (fiona-7432f)</strong></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'users' && (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
+                <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Users & Accounts ({filteredUsers.length})</h2>
+                <div style={{ position: 'relative', width: 280 }}>
+                  <FiSearch size={14} style={{ position: 'absolute', left: 10, top: 11, color: '#94A3B8' }} />
+                  <input
+                    type="text"
+                    className="inp"
+                    placeholder="Search name, email, phone..."
+                    style={{ width: '100%', paddingLeft: 32, boxSizing: 'border-box', background: '#0A0A0A', border: '1px solid #222' }}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div style={{ ...cardStyle, padding: 0, overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                   <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th className="r">Admin Added</th>
-                      <th>Joined</th>
-                      <th className="r">Action</th>
+                    <tr style={{ borderBottom: '1px solid #1E1E1E', color: '#94A3B8', textAlign: 'left' }}>
+                      <th style={{ padding: '12px 14px' }}>Trader</th>
+                      <th style={{ padding: '12px 14px' }}>Mobile</th>
+                      <th style={{ padding: '12px 14px' }}>Verification</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {users.map((u) => (
-                      <tr key={u.uid || u.email}>
-                        <td><b>{u.name}</b></td>
-                        <td className="mono">{u.email}</td>
-                        <td className="r mono up">{inr(u.adminAdded || 0)}</td>
-                        <td className="mut mono">{u.createdAt ? dt(u.createdAt) : '—'}</td>
-                        <td className="r">
-                          <button type="button" className="to-btn-outline sm" onClick={() => handleReset(u.email)}>
-                            Reset ₹10L
+                    {filteredUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} style={{ padding: 24, textAlign: 'center', color: '#94A3B8' }}>
+                          No users found.
+                        </td>
+                      </tr>
+                    ) : filteredUsers.map((u) => (
+                      <tr key={u.email} style={{ borderBottom: '1px solid #141414' }}>
+                        <td style={{ padding: '12px 14px' }}>
+                          <div style={{ fontWeight: 700 }}>{u.name || 'Trader'}</div>
+                          <div style={{ fontSize: 11.5, color: '#94A3B8' }}>{u.email}</div>
+                        </td>
+                        <td className="mono" style={{ padding: '12px 14px', fontSize: 12.5 }}>{u.phone || '—'}</td>
+                        <td style={{ padding: '12px 14px' }}>
+                          <span style={{
+                            fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, marginRight: 6,
+                            background: u.emailVerified ? 'rgba(8,153,129,0.14)' : 'rgba(242,54,69,0.14)',
+                            color: u.emailVerified ? '#089981' : '#F23645',
+                          }}>
+                            {u.emailVerified ? 'Email Verified' : 'Email Unverified'}
+                          </span>
+                          <span style={{
+                            fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6,
+                            background: u.phoneVerified ? 'rgba(110,82,250,0.14)' : 'rgba(245,158,11,0.14)',
+                            color: u.phoneVerified ? '#6E52FA' : '#F59E0B',
+                          }}>
+                            {u.phoneVerified ? 'Phone Verified' : 'Phone Added'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            className="btn ghost sm"
+                            style={{ color: '#089981', marginRight: 6 }}
+                            disabled={actionBusy}
+                            onClick={() => handleAddFunds(u.email, 500000, 'Admin +₹5L top-up')}
+                          >
+                            +₹5L
+                          </button>
+                          <button
+                            type="button"
+                            className="btn ghost sm"
+                            style={{ color: '#F23645' }}
+                            disabled={actionBusy}
+                            onClick={() => handleReset(u.email)}
+                          >
+                            Reset
                           </button>
                         </td>
                       </tr>
@@ -215,10 +450,94 @@ export default function Admin() {
                   </tbody>
                 </table>
               </div>
-            )}
-          </div>
-        )}
-      </section>
+            </div>
+          )}
+
+          {tab === 'funds' && (
+            <div style={{ maxWidth: 640 }}>
+              <h2 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 16px' }}>Capital Allocation & Account Resets</h2>
+              <div style={cardStyle}>
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Target Account</label>
+                  <select
+                    className="inp"
+                    style={{ width: '100%', background: '#000000', color: '#FFFFFF', border: '1px solid #2A2A2A' }}
+                    value={targetEmail}
+                    onChange={(e) => setTargetEmail(e.target.value)}
+                  >
+                    <option value="__all__">All Users (__all__)</option>
+                    {users.map((u) => (
+                      <option key={u.email} value={u.email}>{u.name} ({u.email})</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Amount (INR)</label>
+                  <input
+                    type="number"
+                    className="inp mono"
+                    style={{ width: '100%', boxSizing: 'border-box', background: '#000000', color: '#FFFFFF', border: '1px solid #2A2A2A' }}
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                    {[50000, 100000, 500000, 1000000].map((v) => (
+                      <button key={v} type="button" className="btn ghost sm" onClick={() => setAmount(String(v))}>
+                        {inr(v)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: 16 }}>
+                  <label style={{ display: 'block', fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Ledger Note</label>
+                  <input
+                    type="text"
+                    className="inp"
+                    style={{ width: '100%', boxSizing: 'border-box', background: '#000000', color: '#FFFFFF', border: '1px solid #2A2A2A' }}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button type="button" className="btn pri" disabled={actionBusy} onClick={() => handleAddFunds()}>
+                    <FiPlusCircle size={14} /> Allocate Capital
+                  </button>
+                  <button type="button" className="btn ghost" style={{ color: '#F23645' }} disabled={actionBusy} onClick={() => handleReset()}>
+                    <FiRotateCcw size={14} /> Reset to ₹5,00,000
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'system' && (
+            <div style={{ maxWidth: 680 }}>
+              <h2 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 16px' }}>System Health & Integrations</h2>
+              <div style={{ display: 'grid', gap: 12 }}>
+                <div style={cardStyle}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, marginBottom: 6 }}>
+                    <FiMail size={15} style={{ color: '#6E52FA' }} /> Email OTP Engine
+                  </div>
+                  <div style={{ fontSize: 13, color: '#94A3B8' }}>
+                    Active Provider: <strong style={{ color: '#FFFFFF' }}>{health?.providers?.email || 'brevo'}</strong> (fionapapertrade@gmail.com)
+                  </div>
+                </div>
+                <div style={cardStyle}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, marginBottom: 6 }}>
+                    <FiDatabase size={15} style={{ color: '#089981' }} /> Cloud Firestore Sync
+                  </div>
+                  <div style={{ fontSize: 13, color: '#94A3B8' }}>
+                    Project: <strong style={{ color: '#FFFFFF' }}>fiona-7432f</strong> · Collections: <code>users</code>, <code>wallets</code>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

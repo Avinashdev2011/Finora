@@ -150,6 +150,15 @@ function AppRoutes() {
     );
   }
 
+  // Dedicated Standalone Commercial Admin Console (separate credentials, direct URL)
+  if (path === '/admin') {
+    return (
+      <Boundary k="/admin">
+        <Admin />
+      </Boundary>
+    );
+  }
+
   // Dedicated Login & Sign Up Pages
   if (path === '/login') {
     if (user) return <Redirect to="/dashboard" />;
