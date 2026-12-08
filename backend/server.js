@@ -96,7 +96,8 @@ function checkPassword(pw, salt, expectedHash) {
 }
 
 /* ---------- persistent user store (backend/users.json) ---------- */
-const USERS_FILE = path.join(__dirname, 'users.json');
+const DATA_DIR = process.env.VERCEL ? require('os').tmpdir() : __dirname;
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
 function readUsers() {
   try {
     if (!fs.existsSync(USERS_FILE)) return {};
@@ -1023,7 +1024,7 @@ function safeProxyUrl(baseOrigin, prefixLen, rawPath, rawSearch) {
 }
 
 /* ---------- Admin-only Wallet Credits & Account Reset Store ---------- */
-const WALLET_FILE = path.join(__dirname, 'wallet_state.json');
+const WALLET_FILE = path.join(DATA_DIR, 'wallet_state.json');
 const ADMIN_PASSKEY = String(env.ADMIN_KEY || (PROD ? '' : 'FIONA-ADMIN-2026'));
 if (PROD && (!ADMIN_PASSKEY || ADMIN_PASSKEY === 'FIONA-ADMIN-2026')) {
   console.error('Strong ADMIN_KEY environment variable is required in production.');
