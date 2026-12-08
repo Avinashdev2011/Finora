@@ -1098,7 +1098,7 @@ export default function AuthPage({ mode = 'login' }) {
                         onError={(m) => setErr(m)}
                       />
                     </div>
-                  ) : !phoneOtpSent ? (
+                  ) : (
                   <form onSubmit={handleCompleteSignupWithPhone}>
                       <div className="field" style={{ marginBottom: 12 }}>
                         <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
@@ -1131,88 +1131,6 @@ export default function AuthPage({ mode = 'login' }) {
                         {loading ? 'Finalizing Account...' : <>Complete Sign Up &amp; Access Trading Desk <FiArrowRight size={14} /></>}
                       </button>
                   </form>
-                      <div className="field" style={{ marginBottom: 12 }}>
-                        <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
-                          Mobile Number <span style={{ color: '#dc2626' }}>*</span>
-                        </label>
-                        <div className="auth-input-wrapper auth-phone-wrapper">
-                          <span className="input-prefix-tag">+91</span>
-                          <input
-                            type="tel"
-                            required
-                            maxLength={10}
-                            placeholder="9876543210"
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                            autoComplete="tel"
-                            autoFocus
-                          />
-                        </div>
-                        <span className="mut sm" style={{ display: 'block', marginTop: 4, fontSize: 11.5 }}>
-                          A 6-digit SMS verification code will be sent to your mobile via Firebase.
-                        </span>
-                      </div>
-
-                      <button
-                        type="submit"
-                        className="btn big pri auth-submit-btn"
-                        style={{ width: '100%', marginBottom: 10 }}
-                        disabled={loading || phone.length < 10}
-                      >
-                        {loading ? 'Sending SMS Code...' : <>Send Mobile SMS OTP <FiArrowRight size={14} /></>}
-                      </button>
-                    </form>
-                  ) : (
-                    <form onSubmit={handleVerifyMobileAndComplete}>
-                      <div className="field" style={{ marginBottom: 12 }}>
-                        <div className="row between" style={{ marginBottom: 4 }}>
-                          <label className="sm" style={{ fontWeight: 600, color: '#334155', fontSize: 13 }}>
-                            Enter 6-Digit Mobile SMS Code
-                          </label>
-                          <span className="sm mut" style={{ fontSize: 11.5 }}>
-                            Sent to +91 {phone}
-                          </span>
-                        </div>
-                        <div className="auth-input-wrapper">
-                          <input
-                            type="text"
-                            required
-                            maxLength={6}
-                            className="auth-otp-input phone-otp-input"
-                            placeholder="••••••"
-                            value={phoneOtp}
-                            onChange={(e) => setPhoneOtp(e.target.value.replace(/\D/g, ''))}
-                            autoFocus
-                          />
-                        </div>
-                        <div className="auth-resend-row">
-                          <button
-                            type="button"
-                            className="auth-resend-link"
-                            disabled={phoneResendTimer > 0 || loading}
-                            onClick={handleSendMobileOtp}
-                          >
-                            {phoneResendTimer > 0 ? `Resend SMS in ${phoneResendTimer}s` : 'Resend Mobile SMS'}
-                          </button>
-                          <button
-                            type="button"
-                            style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 11.5, cursor: 'pointer' }}
-                            onClick={() => { setPhoneOtpSent(false); setPhoneOtp(''); }}
-                          >
-                            Change Number
-                          </button>
-                        </div>
-                      </div>
-
-                      <button
-                        type="submit"
-                        className="btn big pri auth-submit-btn"
-                        style={{ width: '100%', marginBottom: 10 }}
-                        disabled={loading || phoneOtp.length !== 6}
-                      >
-                        {loading ? 'Finalizing Account...' : <>Verify Mobile &amp; Access Trading Desk <FiArrowRight size={14} /></>}
-                      </button>
-                    </form>
                   )}
                 </div>
               )}
