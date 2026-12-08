@@ -128,6 +128,28 @@ export default function Admin() {
     }
   };
 
+  const handleSetPlan = async (email, planId) => {
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/admin/users/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        body: JSON.stringify({ targetEmail: email, planId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        toastErr(data?.error || 'Failed to update plan.');
+        return;
+      }
+      notify(`Updated ${email} to ${planId.toUpperCase()} plan`, 'ok');
+      loadData();
+    } catch (err) {
+      toastErr('Network error: ' + err.message);
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const handleReset = async (tgt = targetEmail) => {
     setActionBusy(true);
     try {
@@ -298,6 +320,7 @@ export default function Admin() {
           {[
             ['overview', 'Overview', FiActivity],
             ['users', 'Users & Accounts', FiUsers],
+            ['subscriptions', 'Subscription Center', FiShield],
             ['funds', 'Capital & Resets', FiDollarSign],
             ['system', 'System Health', FiServer],
           ].map(([id, label, Icon]) => {
@@ -452,6 +475,88 @@ export default function Admin() {
               </div>
             </div>
           )}
+
+          {tab === 'subscriptions' && (() => {
+            const freeCount = users.filter((u) => !u.planId || u.planId === 'free').length;
+            const proCount = users.filter((u) => u.planId === 'pro').length;
+            const quantCount = users.filter((u) => u.planId === 'quant').length;
+            const estMrr = proCount * 299 + quantCount * 499;
+            return (
+              <div>
+                <h2 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 16px' }}>Subscription Center</h2>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14, marginBottom: 20 }}>
+                  <div style={cardStyle}>
+                    <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Starter Free (₹0)</div>
+                    <div className="mono" style={{ fontSize: 24, fontWeight: 800 }}>{freeCount}</div>
+                  </div>
+                  <div style={cardStyle}>
+                    <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Pro Trader (₹299/mo)</div>
+                    <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: '#6E52FA' }}>{proCount}</div>
+                  </div>
+                  <div style={cardStyle}>
+                    <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Quant Desk (₹499/mo)</div>
+                    <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: '#F59E0B' }}>{quantCount}</div>
+                  </div>
+                  <div style={cardStyle}>
+                    <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>Estimated MRR</div>
+                    <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: '#089981' }}>{inr(estMrr)}</div>
+                  </div>
+                </div>
+
+                <div style={{ ...cardStyle, padding: 0, overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid #1E1E1E', color: '#94A3B8', textAlign: 'left' }}>
+                        <th style={{ padding: '12px 14px' }}>Subscriber</th>
+                        <th style={{ padding: '12px 14px' }}>Current Plan</th>
+                        <th style={{ padding: '12px 14px', textAlign: 'right' }}>Assign Plan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users.map((u) => {
+                        const p = u.planId || 'free';
+                        return (
+                          <tr key={u.email} style={{ borderBottom: '1px solid #141414' }}>
+                            <td style={{ padding: '12px 14px' }}>
+                              <div style={{ fontWeight: 700 }}>{u.name || 'Trader'}</div>
+                              <div style={{ fontSize: 11.5, color: '#94A3B8' }}>{u.email}</div>
+                            </td>
+                            <td style={{ padding: '12px 14px' }}>
+                              <span style={{
+                                fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 6,
+                                background: p === 'quant' ? 'rgba(245,158,11,0.16)' : p === 'pro' ? 'rgba(110,82,250,0.16)' : 'rgba(255,255,255,0.08)',
+                                color: p === 'quant' ? '#F59E0B' : p === 'pro' ? '#6E52FA' : '#FFFFFF',
+                              }}>
+                                {p === 'quant' ? 'Quant Desk' : p === 'pro' ? 'Pro Trader' : 'Starter Free'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                              {['free', 'pro', 'quant'].map((pid) => (
+                                <button
+                                  key={pid}
+                                  type="button"
+                                  className="btn ghost sm"
+                                  disabled={actionBusy || p === pid}
+                                  style={{
+                                    marginLeft: 6,
+                                    color: p === pid ? '#089981' : '#FFFFFF',
+                                    opacity: p === pid ? 0.6 : 1,
+                                  }}
+                                  onClick={() => handleSetPlan(u.email, pid)}
+                                >
+                                  {pid.toUpperCase()}
+                                </button>
+                              ))}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
 
           {tab === 'funds' && (
             <div style={{ maxWidth: 640 }}>

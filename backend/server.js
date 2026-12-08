@@ -1276,6 +1276,18 @@ const server = http.createServer(async (req, res) => {
       writeWalletState(ws);
       return send(res, 200, { ok: true, credit, target });
     }
+    if (reqPath === '/api/admin/users/plan') {
+      if (!requireAdmin(req, res, body)) return;
+      const email = normEmail(body?.targetEmail || '');
+      const planId = ['free', 'pro', 'quant'].includes(body?.planId) ? body.planId : '';
+      if (!email || !planId) return bad(res, 400, 'Valid targetEmail and planId (free, pro, quant) are required.');
+      const users = readUsers();
+      if (!users[email]) return bad(res, 404, 'User not found.');
+      users[email].planId = planId;
+      users[email].planUpdatedAt = Date.now();
+      writeUsers(users);
+      return send(res, 200, { ok: true, email, planId });
+    }
     if (reqPath === '/api/admin/users/reset') {
       if (!requireAdmin(req, res, body)) return;
       const nowEpoch = Date.now();
