@@ -150,6 +150,16 @@ function Palette() {
 
 /* ------------------------------------------------------------------ SHELL */
 export default function Shell({ children, fill }) {
+  const [showWelcome, setShowWelcome] = useState(() => {
+    try { return localStorage.getItem('fiona.welcome.pending') === '1'; } catch { return false; }
+  });
+  const dismissWelcome = () => {
+    try {
+      localStorage.removeItem('fiona.welcome.pending');
+      localStorage.setItem('fiona.welcome.seen', '1');
+    } catch {}
+    setShowWelcome(false);
+  };
   useLive();
   const S = getS();
   const ui = useUI();
@@ -525,6 +535,45 @@ export default function Shell({ children, fill }) {
       {/* ── Main Content Surface ───────────────────────────────── */}
       <main id="main" className={'to-main' + (fill ? ' fill' : '')}>
         {children}
+      {showWelcome && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,0.82)',
+          backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+        }}>
+          <div style={{
+            width: '100%', maxWidth: 460, background: '#0A0A0A', border: '1px solid #222222',
+            borderRadius: 16, padding: '28px 26px', color: '#FFFFFF', textAlign: 'center',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+              <FionaLogo size={36} showText={true} textColor="#FFFFFF" />
+            </div>
+            <h2 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 8px' }}>Welcome to Fiona!</h2>
+            <p style={{ fontSize: 13.5, color: '#94A3B8', margin: '0 0 20px', lineHeight: 1.5 }}>
+              Your account is verified and ready. You have been credited with <strong style={{ color: '#089981' }}>₹5,00,000</strong> virtual capital and a <strong style={{ color: '#6E52FA' }}>14-Day Pro Trial</strong>.
+            </p>
+            <div style={{
+              display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 22, textAlign: 'left',
+            }}>
+              <div style={{ background: '#000000', border: '1px solid #1E1E1E', borderRadius: 10, padding: 12 }}>
+                <div style={{ fontSize: 11, color: '#94A3B8' }}>Virtual Capital</div>
+                <div className="mono" style={{ fontSize: 16, fontWeight: 800, color: '#089981', marginTop: 2 }}>₹5,00,000</div>
+              </div>
+              <div style={{ background: '#000000', border: '1px solid #1E1E1E', borderRadius: 10, padding: 12 }}>
+                <div style={{ fontSize: 11, color: '#94A3B8' }}>Active Trial</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#6E52FA', marginTop: 2 }}>14-Day Pro</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn pri"
+              style={{ width: '100%', justifyContent: 'center', height: 44, fontSize: 14, fontWeight: 700 }}
+              onClick={dismissWelcome}
+            >
+              Start Trading →
+            </button>
+          </div>
+        </div>
+      )}
       </main>
 
       {/* Mobile Bottom Tab Bar */}

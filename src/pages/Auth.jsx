@@ -412,6 +412,7 @@ export default function AuthPage({ mode = 'login' }) {
             st.cash = PLANS[selectedPlan].baseCapital;
           }
         });
+        try { localStorage.setItem('fiona.welcome.pending', '1'); } catch {}
         go('/dashboard');
       } else {
         setErr(r.msg || 'Could not finalize account registration.');
@@ -1098,39 +1099,39 @@ export default function AuthPage({ mode = 'login' }) {
                         onError={(m) => setErr(m)}
                       />
                     </div>
-                  ) : (
-                  <form onSubmit={handleCompleteSignupWithPhone}>
-                      <div className="field" style={{ marginBottom: 12 }}>
-                        <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
-                          Mobile Number <span style={{ color: '#dc2626' }}>*</span>
-                        </label>
-                        <div className="auth-input-wrapper auth-phone-wrapper">
-                          <span className="input-prefix-tag">+91</span>
-                          <input
-                            type="tel"
-                            required
-                            maxLength={10}
-                            placeholder="9876543210"
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                            autoComplete="tel"
-                            autoFocus
-                          />
+                      ) : (
+                      <form onSubmit={handleCompleteSignupWithPhone}>
+                        <div className="field" style={{ marginBottom: 12 }}>
+                          <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
+                            Mobile Number <span style={{ color: '#dc2626' }}>*</span>
+                          </label>
+                          <div className="auth-input-wrapper auth-phone-wrapper">
+                            <span className="input-prefix-tag">+91</span>
+                            <input
+                              type="tel"
+                              required
+                              maxLength={10}
+                              placeholder="9876543210"
+                              value={phone}
+                              onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                              autoComplete="tel"
+                              autoFocus
+                            />
+                          </div>
+                          <span className="mut sm" style={{ display: 'block', marginTop: 4, fontSize: 11.5 }}>
+                            Add your 10-digit mobile number to complete your account setup.
+                          </span>
                         </div>
-                        <span className="mut sm" style={{ display: 'block', marginTop: 4, fontSize: 11.5 }}>
-                          Add your 10-digit mobile number to complete your account setup.
-                        </span>
-                      </div>
 
-                      <button
-                        type="submit"
-                        className="btn big pri auth-submit-btn"
-                        style={{ width: '100%', marginBottom: 10 }}
-                        disabled={loading || phone.length < 10}
-                      >
-                        {loading ? 'Finalizing Account...' : <>Complete Sign Up &amp; Access Trading Desk <FiArrowRight size={14} /></>}
-                      </button>
-                  </form>
+                        <button
+                          type="submit"
+                          className="btn big pri auth-submit-btn"
+                          style={{ width: '100%', marginBottom: 10 }}
+                          disabled={loading || phone.length < 10}
+                        >
+                          {loading ? 'Finalizing Account...' : <>Complete Sign Up &amp; Access Trading Desk <FiArrowRight size={14} /></>}
+                        </button>
+                    </form>
                   )}
                 </div>
               )}
