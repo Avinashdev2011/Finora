@@ -34,7 +34,7 @@ try {
       }
     }
   }
-} catch (e) {}
+} catch (e) { }
 
 const env = process.env;
 const PROD = env.NODE_ENV === 'production';
@@ -54,12 +54,12 @@ const smsProv =
   (PHONE_EMAIL_CLIENT_ID
     ? 'phone_email'
     : env.FAST2SMS_API_KEY
-    ? 'fast2sms'
-    : env.TWILIO_SID
-    ? 'twilio'
-    : env.MSG91_AUTHKEY
-    ? 'msg91'
-    : 'firebase');
+      ? 'fast2sms'
+      : env.TWILIO_SID
+        ? 'twilio'
+        : env.MSG91_AUTHKEY
+          ? 'msg91'
+          : 'firebase');
 
 const CFG = {
   port: +env.PORT || 8787,
@@ -159,7 +159,7 @@ async function post(url, headers, body, asForm) {
       const j = JSON.parse(txt);
       if (j && (j.message || j.error)) detail = j.message || (typeof j.error === 'string' ? j.error : JSON.stringify(j.error));
       else if (txt) detail = txt.slice(0, 200);
-    } catch (e) {}
+    } catch (e) { }
     throw new Error(detail);
   }
 }
@@ -254,15 +254,15 @@ const senders = {
       const b = emailBody(code);
       const transportCfg = env.SMTP_HOST
         ? {
-            host: env.SMTP_HOST,
-            port: Number(env.SMTP_PORT || 587),
-            secure: Number(env.SMTP_PORT) === 465,
-            auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
-          }
+          host: env.SMTP_HOST,
+          port: Number(env.SMTP_PORT || 587),
+          secure: Number(env.SMTP_PORT) === 465,
+          auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+        }
         : {
-            service: env.SMTP_SERVICE || 'gmail',
-            auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
-          };
+          service: env.SMTP_SERVICE || 'gmail',
+          auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+        };
       const transporter = nodemailer.createTransport(transportCfg);
       const fromAddr = env.EMAIL_FROM && !env.EMAIL_FROM.includes('resend.dev')
         ? env.EMAIL_FROM
@@ -664,8 +664,8 @@ async function otpSend(req, res, body, ip) {
       hint: ch === 'phone' && isFree
         ? `Free Mobile OTP ready for ${target}`
         : ch === 'email' && isFree
-        ? `Free Email OTP ready for ${target}`
-        : `6-digit verification code sent to ${target}. Check your inbox (and spam folder).`,
+          ? `Free Email OTP ready for ${target}`
+          : `6-digit verification code sent to ${target}. Check your inbox (and spam folder).`,
     });
   } catch (err) {
     otps.delete(key); // Do NOT leave an undelivered OTP active
@@ -778,7 +778,7 @@ function handleAuthLogin(req, res, body) {
   const userRec = users[email];
   if (!userRec || !userRec.pwHash) {
     // Perform constant-time dummy scrypt comparison to defeat email timing enumeration
-    try { checkPassword(password, DUMMY_PW.salt, DUMMY_PW.hash); } catch (e) {}
+    try { checkPassword(password, DUMMY_PW.salt, DUMMY_PW.hash); } catch (e) { }
     return bad(res, 401, 'Invalid email or password.');
   }
   if (!checkPassword(password, userRec.salt, userRec.pwHash)) {
@@ -1039,7 +1039,7 @@ function readWalletState() {
         users: parsed.users && typeof parsed.users === 'object' ? parsed.users : {},
       };
     }
-  } catch (e) {}
+  } catch (e) { }
   return { globalResetEpoch: 1796377000000, users: {} };
 }
 function writeWalletState(st) {
@@ -1082,7 +1082,16 @@ function requireSessionOrAdmin(req, res, body) {
   return true;
 }
 function send(res, code, obj) { applySecurityHeaders(res); res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); }
-const readBody = (req) => new Promise((ok, no) => { let n = 0; const c = []; req.on('data', (d) => { n += d.length; if (n > 16384) { no(new Error('big')); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch (e) { no(new Error('json')); } }); req.on('error', no); });
+const readBody = (req) => {
+  if (req.body !== undefined) {
+    try {
+      return Promise.resolve(typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {}));
+    } catch (e) {
+      return Promise.reject(new Error('json'));
+    }
+  }
+  return new Promise((ok, no) => { let n = 0; const c = []; req.on('data', (d) => { n += d.length; if (n > 16384) { no(new Error('big')); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch (e) { no(new Error('json')); } }); req.on('error', no); });
+};
 const clientIp = (req) => (CFG.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'x';
 
 const snapCache = new Map();
@@ -1137,7 +1146,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, globalResetEpoch: ws.globalResetEpoch, users: list });
     }
     if (reqPath === '/api/angel/status') {
-      await angel.ensureScripTokens().catch(() => {});
+      await angel.ensureScripTokens().catch(() => { });
       return send(res, 200, angel.getStatus(env));
     }
     if (reqPath === '/api/angel/stream') {
@@ -1251,7 +1260,7 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { ok: true, cached: false, items: parsed });
           }
         }
-      } catch (e) {}
+      } catch (e) { }
       return send(res, 200, { ok: true, fallback: true, items: FALLBACK_NEWS });
     }
     if (reqPath === '/snapshot') {
@@ -1274,7 +1283,7 @@ const server = http.createServer(async (req, res) => {
           const j = await r.json();
           const resData = j && j.chart && j.chart.result && j.chart.result[0];
           if (resData) out[sym] = resData;
-        } catch (e) {}
+        } catch (e) { }
       }));
       const payload = JSON.stringify(out);
       snapCache.set(cacheKey, { t: Date.now(), data: payload });
