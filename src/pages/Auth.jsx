@@ -385,7 +385,45 @@ export default function AuthPage({ mode = 'login' }) {
     }
   };
 
-  // ── 7. Sign-Up STAGE 3: Verify Mobile SMS OTP & Complete ───────────
+  // ── 7. Sign-Up STAGE 3: Save Mobile Number & Complete ───────────
+  const handleCompleteSignupWithPhone = async (e) => {
+    if (e) e.preventDefault();
+    if (!phone || phone.replace(/\D/g, '').length !== 10) {
+      setErr('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    setLoading(true);
+    setErr('');
+    try {
+      const r = await completeVerifiedSignup({
+        name,
+        email,
+        phone,
+        password,
+        emailToken,
+        firebaseEmailIdToken,
+        firebaseGoogleIdToken
+      });
+      if (r.ok) {
+        mutate((st) => {
+          st.planId = selectedPlan;
+          st.trialStartedAt = Date.now();
+          if (PLANS[selectedPlan]?.baseCapital) {
+            st.cash = PLANS[selectedPlan].baseCapital;
+          }
+        });
+        go('/dashboard');
+      } else {
+        setErr(r.msg || 'Could not finalize account registration.');
+      }
+    } catch (ex) {
+      setErr(ex.message || 'Error completing registration.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ── 7b. Legacy Mobile SMS OTP handler (kept for compatibility) ────
   const handleVerifyMobileAndComplete = async (e) => {
     if (e) e.preventDefault();
     if (!phoneOtp || phoneOtp.trim().length !== 6) {
@@ -1061,7 +1099,38 @@ export default function AuthPage({ mode = 'login' }) {
                       />
                     </div>
                   ) : !phoneOtpSent ? (
-                    <form onSubmit={handleSendMobileOtp}>
+                  <form onSubmit={handleCompleteSignupWithPhone}>
+                      <div className="field" style={{ marginBottom: 12 }}>
+                        <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
+                          Mobile Number <span style={{ color: '#dc2626' }}>*</span>
+                        </label>
+                        <div className="auth-input-wrapper auth-phone-wrapper">
+                          <span className="input-prefix-tag">+91</span>
+                          <input
+                            type="tel"
+                            required
+                            maxLength={10}
+                            placeholder="9876543210"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                            autoComplete="tel"
+                            autoFocus
+                          />
+                        </div>
+                        <span className="mut sm" style={{ display: 'block', marginTop: 4, fontSize: 11.5 }}>
+                          Add your 10-digit mobile number to complete your account setup.
+                        </span>
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="btn big pri auth-submit-btn"
+                        style={{ width: '100%', marginBottom: 10 }}
+                        disabled={loading || phone.length < 10}
+                      >
+                        {loading ? 'Finalizing Account...' : <>Complete Sign Up &amp; Access Trading Desk <FiArrowRight size={14} /></>}
+                      </button>
+                  </form>
                       <div className="field" style={{ marginBottom: 12 }}>
                         <label className="sm" style={{ fontWeight: 600, display: 'block', marginBottom: 4, color: '#334155', fontSize: 13 }}>
                           Mobile Number <span style={{ color: '#dc2626' }}>*</span>

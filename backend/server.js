@@ -302,6 +302,21 @@ const senders = {
     },
   },
   sms: {
+    textbelt: async (to, code) => {
+      const r = await fetch('https://textbelt.com/text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: to,
+          message: `Your FIONA verification code is ${code}. Valid for 5 minutes.`,
+          key: env.TEXTBELT_KEY || 'textbelt',
+        }),
+      });
+      const d = await r.json();
+      if (!d.success) throw new Error(d.error || 'Textbelt free quota reached.');
+      console.log(`[Textbelt free SMS delivered -> ${to}] quotaRemaining=${d.quotaRemaining}`);
+      return { delivered: true, provider: 'textbelt' };
+    },
     brevo: async (to, code) => {
       if (!env.BREVO_API_KEY) throw new Error('BREVO_API_KEY is not configured in .env.');
       await post('https://api.brevo.com/v3/transactionalSMS/sms', { 'api-key': env.BREVO_API_KEY }, {
@@ -661,17 +676,14 @@ async function handleAuthRegister(req, res, body) {
     return bad(res, 400, 'Email OTP verification is mandatory before creating an account.');
   }
 
-  // 2. Verify mandatory Mobile Phone proof (Backend phone OTP token OR Firebase Phone ID token)
-  let phoneProof = parseVerifyToken(body.phoneToken, 'phone', phone);
+  // 2. Mobile number is required & unique, but Mobile OTP is no longer mandatory
+  let phoneProof = body.phoneToken ? parseVerifyToken(body.phoneToken, 'phone', phone) : null;
   let phoneVerifiedViaFirebase = false;
   if (!phoneProof && body.firebasePhoneIdToken) {
     const fbPhoneUser = await lookupFirebaseToken(body.firebasePhoneIdToken);
     if (fbPhoneUser && normPhone(fbPhoneUser.phoneNumber || '') === phone) {
       phoneVerifiedViaFirebase = true;
     }
-  }
-  if (!phoneProof && !phoneVerifiedViaFirebase) {
-    return bad(res, 400, 'Mobile number OTP verification is mandatory before creating an account.');
   }
 
   // 3. Enforce uniqueness on both email and mobile number
