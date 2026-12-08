@@ -1,4 +1,5 @@
 import { Component, useEffect } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import Shell from './components/Shell.jsx';
 import { useRoute, go, getQuery } from './lib/router.jsx';
 import { useAuth } from './lib/auth.js';
@@ -67,7 +68,7 @@ class Boundary extends Component {
   }
 }
 
-export default function App() {
+function AppRoutes() {
   const { path, rawPath, parts, query } = useRoute();
   const user = useAuth();
 
@@ -202,5 +203,14 @@ export default function App() {
         <Page />
       </Boundary>
     </Shell>
+  );
+}
+
+export default function App() {
+  return (
+    <>
+      <AppRoutes />
+      <Analytics />
+    </>
   );
 }
