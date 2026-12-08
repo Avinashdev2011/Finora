@@ -38,7 +38,7 @@ export default function Account() {
   // Secure Payment Checkout Modal state
   const [payModal, setPayModal] = useState(null);
   const [payStep, setPayStep] = useState('details'); // 'details' | 'verify'
-  const [payMethod, setPayMethod] = useState('upi');
+  const [payMethod, setPayMethod] = useState('phonepe');
   const [payInput, setPayInput] = useState('trader@okaxis');
   const [payUtr, setPayUtr] = useState('');
   const [payBusy, setPayBusy] = useState(false);
@@ -157,6 +157,10 @@ export default function Account() {
       if (!res.ok || !data?.ok || !data?.order?.orderId) {
         setPayErr(data?.error || 'Could not create payment order. Try again.');
         setPayBusy(false);
+        return;
+      }
+      if (data.redirectUrl) {
+        window.location.href = data.redirectUrl;
         return;
       }
       setPayModal((prev) => (prev ? { ...prev, orderId: data.order.orderId } : prev));
@@ -757,7 +761,7 @@ export default function Account() {
             {payStep === 'details' ? (
               <>
                 <div className="to-seg" style={{ marginBottom: 12, width: '100%' }}>
-                  {[['upi', 'UPI'], ['card', 'Card'], ['nb', 'NetBanking']].map(([m, lbl]) => (
+                  {[['phonepe', 'PhonePe'], ['upi', 'UPI'], ['card', 'Card'], ['nb', 'NetBanking']].map(([m, lbl]) => (
                     <button
                       key={m}
                       type="button"

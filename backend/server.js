@@ -481,8 +481,48 @@ async function handlePaymentCreateOrder(req, res, body) {
     createdAt: Date.now(),
     expiresAt: Date.now() + 15 * 60 * 1000,
   };
+
+  // PhonePe Payment Gateway integration when PHONEPE_MERCHANT_ID & PHONEPE_SALT_KEY are set
+  const merchantId = env.PHONEPE_MERCHANT_ID || '';
+  const saltKey = env.PHONEPE_SALT_KEY || '';
+  const saltIndex = env.PHONEPE_SALT_INDEX || '1';
+  if (merchantId && saltKey) {
+    try {
+      const baseUrl = env.PHONEPE_ENV === 'prod'
+        ? 'https://api.phonepe.com/apis/hermes/pg/v1/pay'
+        : 'https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/pay';
+      const payload = {
+        merchantId,
+        merchantTransactionId: orderId,
+        merchantUserId: 'FIONA_USER_' + Date.now().toString(36),
+        amount: Math.round(amountInr * 100), // paise
+        redirectUrl: (env.APP_URL || 'http://localhost:5173') + '/account?tab=overview&orderId=' + orderId,
+        redirectMode: 'REDIRECT',
+        callbackUrl: (env.API_URL || 'http://localhost:8787') + '/api/payment/phonepe/status',
+        paymentInstrument: { type: 'PAY_PAGE' },
+      };
+      const base64Payload = Buffer.from(JSON.stringify(payload)).toString('base64');
+      const xVerify = crypto.createHash('sha256').update(base64Payload + '/pg/v1/pay' + saltKey).digest('hex') + '###' + saltIndex;
+      const ppRes = await fetch(baseUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-VERIFY': xVerify },
+        body: JSON.stringify({ request: base64Payload }),
+      });
+      const ppData = await ppRes.json();
+      const redirectUrl = ppData?.data?.instrumentResponse?.redirectInfo?.url;
+      if (ppRes.ok && ppData?.success && redirectUrl) {
+        order.gateway = 'phonepe';
+        paymentOrders.set(orderId, order);
+        return send(res, 200, { ok: true, gateway: 'phonepe', redirectUrl, order });
+      }
+      return bad(res, 502, ppData?.message || 'PhonePe gateway error.');
+    } catch (err) {
+      return bad(res, 502, 'PhonePe gateway unreachable: ' + err.message);
+    }
+  }
+
   paymentOrders.set(orderId, order);
-  return send(res, 200, { ok: true, order });
+  return send(res, 200, { ok: true, gateway: 'upi_utr', order });
 }
 
 async function handlePaymentVerify(req, res, body) {
