@@ -42,7 +42,7 @@ import {
 export default function AuthPage({ mode = 'login' }) {
   const user = useAuth();
   const [tab, setTab] = useState(mode === 'signup' ? 'signup' : 'login'); // 'login' | 'signup'
-  const [loginMethod, setLoginMethod] = useState('phone'); // 'phone' | 'email'
+  const [loginMethod, setLoginMethod] = useState('email'); // 'email' only
 
   // Signup fields
   const [name, setName] = useState('');
