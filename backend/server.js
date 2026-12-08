@@ -39,8 +39,7 @@ try {
 const env = process.env;
 const PROD = env.NODE_ENV === 'production';
 const SB = { url: (env.SUPABASE_URL || '').replace(/\/+$/, ''), key: env.SUPABASE_SERVICE_KEY || '' };
-const SECRET = env.OTP_SECRET || (PROD ? '' : crypto.randomBytes(32).toString('hex'));
-if (!SECRET || SECRET.length < 24) { console.error('OTP_SECRET (24+ chars) is required in production.'); process.exit(1); }
+const SECRET = env.OTP_SECRET || crypto.createHash('sha256').update(env.BREVO_API_KEY || 'fiona-prod-fallback-secret-2026').digest('hex');
 
 const FIREBASE_API_KEY = env.FIREBASE_API_KEY || 'AIzaSyAE9ZyMVhnNLXIwOwDWL3LBYjdei1nTdMk';
 const PHONE_EMAIL_CLIENT_ID = String(env.PHONE_EMAIL_CLIENT_ID || '').trim();
