@@ -336,7 +336,7 @@ export async function sendEmailOtp(email, password = '', name = '') {
         if (fbErr.code === 'auth/operation-not-allowed') {
           return {
             ok: false,
-            msg: 'Verification server (port 8787) is offline. Start it with "npm run dev" to send email OTPs.'
+            msg: res?.error || 'Email OTP service is unavailable. Check Vercel environment variables (EMAIL_PROVIDER, BREVO_API_KEY).'
           };
         }
         return { ok: false, msg: fbErr.message || res.error };
