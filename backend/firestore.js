@@ -45,4 +45,36 @@ async function syncDocToFirestore(collection, docId, data) {
   }
 }
 
-module.exports = { syncDocToFirestore };
+function fromFsValue(v) {
+  if (!v || 'nullValue' in v) return null;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('stringValue' in v) return v.stringValue;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFsValue);
+  if ('mapValue' in v) {
+    const out = {};
+    for (const [k, val] of Object.entries(v.mapValue.fields || {})) out[k] = fromFsValue(val);
+    return out;
+  }
+  return null;
+}
+
+async function listCollectionFromFirestore(collection) {
+  if (!API_KEY || !PROJECT_ID) return [];
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${collection}?pageSize=500&key=${encodeURIComponent(API_KEY)}`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.documents || []).map((doc) => {
+      const out = {};
+      for (const [k, val] of Object.entries(doc.fields || {})) out[k] = fromFsValue(val);
+      return out;
+    });
+  } catch {
+    return [];
+  }
+}
+
+module.exports = { syncDocToFirestore, listCollectionFromFirestore };
