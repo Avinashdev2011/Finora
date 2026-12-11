@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const angel = require('./angel.js');
 const history5y = require('./history5y.js');
-const { syncDocToFirestore } = require('./firestore.js');
+const { syncDocToFirestore, listCollectionFromFirestore } = require('./firestore.js');
 
 let nodemailer = null;
 try { nodemailer = require('nodemailer'); } catch (e) { /* optional unless smtp provider active */ }
@@ -1132,6 +1132,11 @@ const server = http.createServer(async (req, res) => {
       const usersMap = readUsers();
       const ws = readWalletState();
       const list = Object.values(usersMap).map((usr) => {
+      const fsUsers = await listCollectionFromFirestore('users');
+      const byEmail = new Map();
+      for (const u of fsUsers) if (u?.email) byEmail.set(normEmail(u.email), u);
+      for (const u of Object.values(readUsers())) if (u?.email) byEmail.set(normEmail(u.email), u);
+      const list = Array.from(byEmail.values()).map((usr) => {
         const em = normEmail(usr.email);
         const uw = ws.users[em] || { credits: [], resetEpoch: ws.globalResetEpoch };
         const effReset = Math.max(ws.globalResetEpoch || 0, uw.resetEpoch || 0);
