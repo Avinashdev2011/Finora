@@ -1131,7 +1131,6 @@ const server = http.createServer(async (req, res) => {
       if (!requireAdmin(req, res, null)) return;
       const usersMap = readUsers();
       const ws = readWalletState();
-      const list = Object.values(usersMap).map((usr) => {
       const fsUsers = await listCollectionFromFirestore('users');
       const byEmail = new Map();
       for (const u of fsUsers) if (u?.email) byEmail.set(normEmail(u.email), u);
