@@ -17,6 +17,10 @@
     {
       "source": "/mf/:path*",
       "destination": "https://api.mfapi.in/:path*"
+    },
+    {
+      "source": "/((?!api/|assets/|icons/|favicon|logo|manifest|robots|sitemap|sw\\.js|config\\.js).*)",
+      "destination": "/index.html"
     }
   ]
 }
